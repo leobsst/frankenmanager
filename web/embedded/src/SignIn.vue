@@ -4,6 +4,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INSTANCES_PATH } from '@app/lib/instances'
 import { session, signIn } from './session'
+import { installed } from './pwa'
 
 const { t } = useI18n()
 
@@ -35,8 +36,8 @@ async function submit() {
           <PasswordInput v-model="password" autocomplete="current-password" autofocus size="lg" class="w-full" @update:model-value="error = ''" />
         </UFormField>
         <UButton type="submit" :label="t('common.signIn')" size="lg" block :loading="busy" :disabled="!password" />
-        <!-- The other instances do not need this machine's password. -->
-        <UButton icon="i-lucide-server-cog" :label="t('sidebar.switchInstance')" color="neutral" variant="ghost" size="lg" block :to="INSTANCES_PATH" />
+        <!-- The other instances (installed dashboard) do not need this machine's password. -->
+        <UButton v-if="installed" icon="i-lucide-server-cog" :label="t('sidebar.switchInstance')" color="neutral" variant="ghost" size="lg" block :to="INSTANCES_PATH" />
       </form>
     </UCard>
   </div>

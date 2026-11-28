@@ -11,6 +11,7 @@ import { loadPage, pause, refresh, resume, state, toast } from '@app/composables
 import { shell } from '@app/lib/shell'
 import { currentInstance, displayAddress, displayName, INSTANCES_PATH, noteVersion, signInPath } from '@app/lib/instances'
 import { closeInstance, openInstance } from './session'
+import { installed } from './pwa'
 
 // Dashboard layout (web/app pages), on the instance chosen in the list: this machine by default.
 const { t } = useI18n()
@@ -19,10 +20,10 @@ const router = useRouter()
 const inst = currentInstance()!
 
 // What the shared sidebar shows: the instance (this machine: its name and address, read from the API), and the way
-// to the list.
+// to the list (installed dashboard only: a browser tab manages this machine alone).
 shell.name = inst.home ? '' : displayName(inst)
 shell.address = inst.home ? '' : displayAddress(inst)
-shell.switchTo = INSTANCES_PATH
+shell.switchTo = installed ? INSTANCES_PATH : null
 
 // Hidden tab: the streams stop, and resume on return.
 const onVisibility = () => (document.hidden ? pause() : resume())

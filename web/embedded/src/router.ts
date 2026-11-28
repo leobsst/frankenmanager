@@ -1,19 +1,28 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import { NAV, SETTINGS } from '@app/nav'
 import { ADD_INSTANCE_PATH, currentInstance, INSTANCES_PATH, signInPath } from '@app/lib/instances'
 // The first screen: in the main bundle, as when App.vue showed it directly.
 import DashboardLayout from './DashboardLayout.vue'
+import { installed } from './pwa'
+
+/** Instance pages (shared with the mobile app): the installed dashboard (PWA) only. */
+const instanceRoutes: RouteRecordRaw[] = installed
+  ? [
+      { name: 'instances', path: INSTANCES_PATH, component: () => import('@app/pages/InstancesPage.vue') },
+      { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/InstanceForm.vue') },
+      { path: signInPath(':id'), component: () => import('@app/pages/InstanceForm.vue'), props: true },
+    ]
+  : []
 
 /**
  * The dashboard pages (web/app), in hash mode: the daemon serves a single page, index.html. They show the instance
- * chosen in the instance list (shared with the mobile app): this machine by default.
+ * chosen in the instance list (shared with the mobile app, installed dashboard only): this machine by default, and
+ * always in a browser tab.
  */
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
-    { name: 'instances', path: INSTANCES_PATH, component: () => import('@app/pages/InstancesPage.vue') },
-    { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/InstanceForm.vue') },
-    { path: signInPath(':id'), component: () => import('@app/pages/InstanceForm.vue'), props: true },
+    ...instanceRoutes,
     {
       path: '/',
       component: DashboardLayout,

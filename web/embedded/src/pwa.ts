@@ -1,4 +1,17 @@
 /**
+ * The dashboard runs as an installed application (PWA added to the home screen or installed from the browser), not
+ * in a browser tab: the manifest opens it `standalone` (fullscreen, minimal-ui or window-controls-overlay depending on
+ * the browser), Safari on iOS says it through `navigator.standalone`. Read once: a tab stays a tab, the installed app
+ * opens in its own window.
+ *
+ * Only the installed dashboard manages several instances, like the mobile app; in a browser tab it shows this machine
+ * only.
+ */
+export const installed =
+  ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay'].some((m) => window.matchMedia?.(`(display-mode: ${m})`).matches) ||
+  (navigator as Navigator & { standalone?: boolean }).standalone === true
+
+/**
  * Service worker of the installable dashboard (PWA, sw/sw.js), registered on the remote access only: that is where a
  * phone installs the dashboard and needs it to open without the daemon. The pages of this machine
  * (https://frankenmanager.test, https://127.0.0.1:DASHBOARD_HTTPS_PORT) gain nothing from it, and a service worker
