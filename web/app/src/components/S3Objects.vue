@@ -7,6 +7,7 @@ import NameCell from './NameCell.vue'
 import SideForm from './SideForm.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { formatBytes, formatDateTime, formatNumber } from '../i18n'
+import { shell } from '../lib/shell'
 import { actions, bucketObjects, loadObjects, objectDownloadUrl, objectLink, objectPublic, state, toast, type S3Object } from '../composables/useFm'
 
 // Object browser (v0.11.0): `GET /api/v1/s3/buckets/{bucket}/objects?prefix=` (one folder at a time),
@@ -42,6 +43,9 @@ const rows = computed<Row[]>(() => {
   for (const o of bucketObjects(bucket.value)) {
     if (!o.key.startsWith(prefix.value)) continue
     const rest = o.key.slice(prefix.value.length)
+    // The open folder itself: its entry in the parent's listing (still there while this folder is read for the first
+    // time) or its marker object, never a file.
+    if (!rest) continue
     const slash = rest.indexOf('/')
     // A subfolder comes in as a "folder/" entry: its content is only read when it is opened.
     if (slash >= 0) folders.set(rest.slice(0, slash + 1), (folders.get(rest.slice(0, slash + 1)) ?? 0) + (o.size || o.modified ? 1 : 0))
@@ -75,6 +79,14 @@ watch(() => [link.open, link.key, link.expires] as const, async ([open, key, exp
 async function openObject(o: S3Object) {
   try { window.open((await objectLink(bucket.value, o)).url, '_blank') } catch (e) { toast('error', t('s3Objects.openFailed'), e instanceof Error ? e.message : String(e)) }
 }
+// Download: the browser opens it; the mobile app (shell.saveUrl) downloads the object and opens the share sheet.
+async function download(o: S3Object) {
+  const url = objectDownloadUrl(bucket.value, o.key)
+  if (!shell.saveUrl) { window.open(url, '_blank'); return }
+  const name = o.key.split('/').pop() || o.key
+  toast('info', t('s3Objects.downloading'), name)
+  try { await shell.saveUrl(name, url) } catch (e) { toast('error', t('s3Objects.downloadFailed'), e instanceof Error ? e.message : String(e)) }
+}
 const expiries = computed(() => [
   { label: t('s3Objects.expiry15m'), value: 900 },
   { label: t('s3Objects.expiry1h'), value: 3600 },
@@ -91,7 +103,7 @@ function menu(r: Row): DropdownMenuItem[][] {
     [
       { label: pub ? t('s3Objects.copyPublicUrl') : t('s3Objects.presignedLink'), icon: pub ? 'i-lucide-link' : 'i-lucide-clock', onSelect: () => Object.assign(link, { open: true, key: o.key }) },
       { label: t('s3Objects.open'), icon: 'i-lucide-external-link', onSelect: () => void openObject(o) },
-      { label: t('s3Objects.download'), icon: 'i-lucide-download', onSelect: () => { window.open(objectDownloadUrl(bucket.value, o.key), '_blank') } },
+      { label: t('s3Objects.download'), icon: 'i-lucide-download', onSelect: () => void download(o) },
     ],
     [
       o.public

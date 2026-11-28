@@ -338,6 +338,8 @@
     "presignedLink": "Lien temporaire…",
     "open": "Ouvrir",
     "download": "Télécharger",
+    "downloading": "Téléchargement…",
+    "downloadFailed": "Téléchargement impossible",
     "makePrivate": "Rendre privé",
     "makePublic": "Rendre public (public-read)",
     "columnName": "Objet / taille",

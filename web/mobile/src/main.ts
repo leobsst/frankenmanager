@@ -18,11 +18,15 @@ import { registerDemo } from './demo'
 import { loadAppLock } from './lib/appLock'
 import { setUpDisplay } from './lib/display'
 import { setSettingsCard, shell } from '@app/lib/shell'
-import { shareText } from './lib/share'
+import { shareText, shareUrl } from './lib/share'
+import { openLinksInApp } from './lib/externalLinks'
 import AppLockSettings from './components/AppLockSettings.vue'
 import { allowPinchZoom } from '@app/lib/viewport'
 
 allowPinchZoom()
+
+// External links (documentation, S3 objects, sites…): the browser built into the app, not the phone's default one.
+openLinksInApp()
 
 // The HTML splash screen is already displayed (index.html): the native one can go.
 handOffNativeSplash()
@@ -56,11 +60,15 @@ async function loadPhoneLanguage() {
   }
 }
 
+// The database admin interfaces (phpMyAdmin, pgAdmin) are meant for a computer: no link to them in the app.
+shell.dbAdmin = false
+
 // Settings › the lock of the app, only where it exists (iPhone, iPad, Android). The WebView ignores downloads: the
-// logs export opens the share sheet.
+// logs export and the S3 object downloads open the share sheet.
 if (Capacitor.isNativePlatform()) {
   setSettingsCard(AppLockSettings)
   shell.saveText = shareText
+  shell.saveUrl = shareUrl
 }
 
 // Before mounting: the lock (nothing shows before LockScreen) and the interface size (the first screen has it).

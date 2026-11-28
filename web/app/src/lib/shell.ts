@@ -26,6 +26,16 @@ export const shell = reactive({
    * download.
    */
   saveText: null as ((name: string, text: string) => Promise<boolean | null>) | null,
+  /**
+   * Saves the file at `url` (an S3 object streamed by the daemon) through the application: the mobile app downloads
+   * it and opens the share sheet of the system. Resolves like saveText. Null: the browser opens the download.
+   */
+  saveUrl: null as ((name: string, url: string) => Promise<boolean | null>) | null,
+  /**
+   * The link to the database admin interface (phpMyAdmin, pgAdmin) when the daemon gives one. False in the mobile
+   * app: those interfaces are meant for a computer.
+   */
+  dbAdmin: true,
 })
 
 /** A tab of a page: its label and the value it selects. */

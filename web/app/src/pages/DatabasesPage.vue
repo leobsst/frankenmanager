@@ -15,6 +15,7 @@ import ConfirmModal from '../components/ConfirmModal.vue'
 import { focusField } from '../composables/focus'
 import { actions, dbEngines, state, toast, type Db, type DbUser, type FieldErrors } from '../composables/useFm'
 import { formatMegabytes } from '../i18n'
+import { shell } from '../lib/shell'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -55,8 +56,9 @@ async function submit() {
   else if (!err) Object.assign(form, { name: '', user: '', password: '' })
 }
 
-// phpMyAdmin or pgAdmin URL provided by the daemon (dev only); empty: no admin interface to open.
-const adminUrl = computed(() => state.adminUrl)
+// phpMyAdmin or pgAdmin URL provided by the daemon (dev only); empty: no admin interface to open. Never in the mobile
+// app (shell.dbAdmin), even when the daemon publishes its port (EXPOSE_SERVICES).
+const adminUrl = computed(() => (shell.dbAdmin ? state.adminUrl : ''))
 const openAdmin = (_e: Db['engine']) => { if (adminUrl.value) window.open(adminUrl.value, '_blank') }
 
 function menuFor(d: Db): DropdownMenuItem[][] {

@@ -338,6 +338,8 @@
     "presignedLink": "Temporary link…",
     "open": "Open",
     "download": "Download",
+    "downloading": "Downloading…",
+    "downloadFailed": "Couldn’t download the object",
     "makePrivate": "Make private",
     "makePublic": "Make public (public-read)",
     "columnName": "Object / size",
