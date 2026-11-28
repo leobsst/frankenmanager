@@ -223,8 +223,12 @@ const dot: Record<Probe['state'], string> = {
                 <span class="flex flex-wrap gap-1.5 pt-1">
                   <UBadge v-if="isDemo(inst)" color="primary" variant="solid" icon="i-lucide-flask-conical" :label="t('mobile.demo.badge')" />
                   <UBadge v-if="inst.home && probes[inst.id]?.hostname" color="neutral" variant="soft" icon="i-lucide-house" :label="t('instances.homeBadge')" />
+                  <!-- The badges to come, invisible: each skeleton takes their exact size (height, padding, text). -->
                   <template v-if="probing(inst)">
-                    <USkeleton class="h-5 w-24 rounded-md" /><USkeleton class="h-5 w-20 rounded-md" />
+                    <USkeleton as="span" class="flex rounded-md"><UBadge class="invisible" variant="subtle" :label="t('mobile.instances.stackOnline')" /></USkeleton>
+                    <USkeleton as="span" class="flex rounded-md">
+                      <UBadge class="invisible" variant="outline" :label="t('mobile.instances.domains', { n: formatNumber(10) }, 10)" />
+                    </USkeleton>
                   </template>
                   <template v-else-if="probes[inst.id]?.state === 'online'">
                     <UBadge :color="probes[inst.id]?.running ? 'success' : 'neutral'" variant="subtle" :label="probes[inst.id]?.running ? t('mobile.instances.stackOnline') : t('mobile.instances.stackStopped')" />
