@@ -18,7 +18,8 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 | `src/lib/nativeTabBar.ts`, `src/lib/nativeSegments.ts`, `src/lib/overlays.ts` | Native iOS tab bar and page tabs, hidden while a modal, the menu or a toast is open |
 | `src/lib/splash.ts`, `src/lib/display.ts` | Splash screen hand-off, automatic text size of the iPad app on a Mac |
 | `src/lib/localNetwork.ts` | Private IPv4 network of the phone, for the address placeholder of the add form (`192.168.0.x`) |
-| `src/lib/share.ts` | Share sheet of a text file: the logs export (the WebView ignores the downloads of the page) |
+| `src/lib/share.ts` | Share sheet of a file (the WebView ignores the downloads of the page): the logs export, and the S3 object downloads, fetched natively into a temporary file first |
+| `src/lib/externalLinks.ts` | External links (documentation, S3 objects, sites…) opened in the browser built into the app (`@capacitor/browser`: SFSafariViewController on iOS, Custom Tabs on Android), not the phone's default browser |
 | `ios/`, `android/` | Native projects, with the app's own plugins (`NativeTabBarPlugin.swift`, `NativeSegmentsPlugin.swift`, `SecureStorePlugin.swift`, `SecureStorePlugin.java`, `LocalNetworkPlugin.swift`, `LocalNetworkPlugin.java`, `FileSharePlugin.swift`, `FileSharePlugin.java`) |
 | `scripts/` | Version and build number, iOS signing, extra icons |
 | `assets/` | Sources of the icons and splash screens |
