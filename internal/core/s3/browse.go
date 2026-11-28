@@ -201,16 +201,16 @@ func (o *Objects) Download(ctx context.Context, bucket, key string) (*http.Respo
 	return o.open(ctx, http.MethodGet, bucket+"/"+key, nil, nil, -1, nil)
 }
 
-// PublicObjectURL is where everyone reads a public object (path style,
-// through the reverse proxy).
+// PublicObjectURL is where everyone reads a public object (virtual-host
+// style, https://<bucket>.Domain/<key>, through the reverse proxy).
 func PublicObjectURL(bucket, key string) string {
-	return "https://" + Domain + "/" + sigv4.EncodePath(bucket+"/"+key)
+	return "https://" + BucketHost(bucket) + "/" + sigv4.EncodePath(key)
 }
 
-// PresignedURL is a temporary link to a private object, through the
-// reverse proxy, valid for expires.
+// PresignedURL is a temporary link to a private object (virtual-host
+// style, through the reverse proxy), valid for expires.
 func (o *Objects) PresignedURL(bucket, key string, expires time.Duration) string {
 	c := sigv4.Credentials{AccessKey: o.AccessKey, SecretKey: o.SecretKey, Region: o.Region}
-	uri := "/" + sigv4.EncodePath(bucket+"/"+key)
-	return "https://" + Domain + uri + "?" + sigv4.Presign(c, http.MethodGet, Domain, uri, expires, o.Now())
+	host, uri := BucketHost(bucket), "/"+sigv4.EncodePath(key)
+	return "https://" + host + uri + "?" + sigv4.Presign(c, http.MethodGet, host, uri, expires, o.Now())
 }
