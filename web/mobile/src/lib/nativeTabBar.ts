@@ -4,13 +4,14 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import { language, t } from '@app/i18n'
 import { splashDone } from './splash'
 import { dialogOpen, watchOverlays } from './overlays'
+import { hexColor } from './color'
 
 /**
  * Native iOS tab bar (ios/App/App/NativeTabBarPlugin.swift): Liquid Glass from iOS 26 on. It replaces BottomNav on
  * iPhone; the HTML bar stays on Android, in the browser, and if the plugin does not answer.
  */
 interface NativeTabBarPlugin {
-  show(options: { items: { id: string; title: string; icon: string }[]; selected?: string }): Promise<{ height: number }>
+  show(options: { items: { id: string; title: string; icon: string; separate?: boolean }[]; selected?: string }): Promise<{ height: number }>
   select(options: { id?: string }): Promise<void>
   setHidden(options: { hidden: boolean }): Promise<void>
   remove(): Promise<void>
@@ -20,25 +21,25 @@ interface NativeTabBarPlugin {
 }
 const NativeTabBar = registerPlugin<NativeTabBarPlugin>('NativeTabBar')
 
-/** The BottomNav tabs, with the SF Symbols closest to their Lucide icons; the id is the route. */
+/**
+ * The BottomNav tabs, with the SF Symbols closest to their Lucide icons; the id is the route. Settings stands apart
+ * from the pages of the instance (iOS 26: its own glass button at the end of the bar).
+ */
 const TABS = [
   { id: '/', labelKey: 'tabs.overview', icon: 'square.grid.2x2' },
   { id: '/projets', labelKey: 'tabs.projects', icon: 'globe' },
   { id: '/conteneurs', labelKey: 'tabs.services', icon: 'shippingbox' },
-  { id: '/parametres', labelKey: 'tabs.settings', icon: 'slider.horizontal.3' },
+  { id: '/parametres', labelKey: 'tabs.settings', icon: 'slider.horizontal.3', separate: true },
 ]
 
 /** The tabs with their titles in the active language. */
-const items = () => TABS.map(({ id, labelKey, icon }) => ({ id, title: t(labelKey), icon }))
+const items = () => TABS.map(({ id, labelKey, icon, separate }) => ({ id, title: t(labelKey), icon, ...(separate ? { separate } : {}) }))
 
 /** The native bar is displayed: BottomNav hides and the content leaves its height free at the bottom. */
 export const nativeTabs = ref(false)
 
 /** Phone: above that width, the dashboard sidebar replaces the bottom bar. */
 const phone = () => window.matchMedia('(max-width: 719px)')
-
-/** A canvas pixel: resolves any CSS colour (oklch, color-mix…) to sRGB. */
-let pixel: CanvasRenderingContext2D | null = null
 
 /** Colour of a CSS variable of the page, as it shows it now (light or dark), as #RRGGBB; null when unreadable. */
 function cssColor(variable: string): string | null {
@@ -47,13 +48,7 @@ function cssColor(variable: string): string | null {
   document.body.append(probe)
   const value = getComputedStyle(probe).color
   probe.remove()
-  pixel ??= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
-  if (!pixel || !value) return null
-  pixel.clearRect(0, 0, 1, 1)
-  pixel.fillStyle = value
-  pixel.fillRect(0, 0, 1, 1)
-  const [r = 0, g = 0, b = 0] = pixel.getImageData(0, 0, 1, 1).data
-  return `#${[r, g, b].map((x) => x.toString(16).padStart(2, '0')).join('')}`
+  return hexColor(value)?.slice(0, 7) ?? null
 }
 
 /**
@@ -110,7 +105,8 @@ export async function mountNativeTabBar(router: Router): Promise<() => void> {
   const sync = () => {
     if (dialogOpen.value !== hidden) { hidden = dialogOpen.value; void NativeTabBar.setHidden({ hidden }) }
   }
-  const stopHidden = watch(dialogOpen, sync, { immediate: true })
+  // Synchronous: the call leaves as soon as the overlay is in the DOM, while it starts its enter animation.
+  const stopHidden = watch(dialogOpen, sync, { immediate: true, flush: 'sync' })
 
   // Language changed (Settings): the bar is shown again with the new titles. show() reuses the bar and makes it
   // visible, so the hidden state is synced again afterwards.

@@ -80,7 +80,11 @@ watch(() => inst.expired, (expired) => {
   <div class="fixed inset-0 flex flex-col overflow-hidden">
     <AppSidebar />
     <div class="flex min-h-0 flex-1 flex-col" :class="sidebarCollapsed ? 'md:ml-[72px]' : 'md:ml-[228px]'">
-      <AppHeader />
+      <!-- The area of the native page tabs, below the header: what the page lays over it is measured (overlays.ts). -->
+      <div class="relative z-10 shrink-0">
+        <AppHeader />
+        <div v-if="nativeSegments" data-native-segments-area aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-full h-(--native-segments-height)" />
+      </div>
       <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" :class="nativeSegments && 'pt-(--native-segments-height)'">
         <main
           class="mx-auto w-full max-w-7xl px-gutter pt-6 [--gutter:1.25rem] md:pt-7 md:[--gutter:1.5rem] md:pb-[calc(2.5rem+var(--sab))] xl:pt-[30px] xl:[--gutter:2rem]"

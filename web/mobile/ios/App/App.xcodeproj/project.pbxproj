@@ -24,6 +24,8 @@
 		F1A1B2CE2DB0000100EA8C5F /* NativeSegmentsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2CD2DB0000100EA8C5F /* NativeSegmentsPlugin.swift */; };
 		F1A1B2D52DB0000100EA8C5F /* LocalNetworkPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2D42DB0000100EA8C5F /* LocalNetworkPlugin.swift */; };
 		F1A1B2D72DB0000100EA8C5F /* FileSharePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2D62DB0000100EA8C5F /* FileSharePlugin.swift */; };
+		F1A1B2D92DB0000100EA8C5F /* InAppBrowserPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2D82DB0000100EA8C5F /* InAppBrowserPlugin.swift */; };
+		F1A1B2DB2DB0000100EA8C5F /* BackSwipePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2DA2DB0000100EA8C5F /* BackSwipePlugin.swift */; };
 		F1A1B2D32DB0000100EA8C5F /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F1A1B2D02DB0000100EA8C5F /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
@@ -48,6 +50,8 @@
 		F1A1B2CD2DB0000100EA8C5F /* NativeSegmentsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSegmentsPlugin.swift; sourceTree = "<group>"; };
 		F1A1B2D42DB0000100EA8C5F /* LocalNetworkPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkPlugin.swift; sourceTree = "<group>"; };
 		F1A1B2D62DB0000100EA8C5F /* FileSharePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSharePlugin.swift; sourceTree = "<group>"; };
+		F1A1B2D82DB0000100EA8C5F /* InAppBrowserPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppBrowserPlugin.swift; sourceTree = "<group>"; };
+		F1A1B2DA2DB0000100EA8C5F /* BackSwipePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackSwipePlugin.swift; sourceTree = "<group>"; };
 		F1A1B2D12DB0000100EA8C5F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		F1A1B2D22DB0000100EA8C5F /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -94,6 +98,8 @@
 				F1A1B2CD2DB0000100EA8C5F /* NativeSegmentsPlugin.swift */,
 				F1A1B2D42DB0000100EA8C5F /* LocalNetworkPlugin.swift */,
 				F1A1B2D62DB0000100EA8C5F /* FileSharePlugin.swift */,
+				F1A1B2D82DB0000100EA8C5F /* InAppBrowserPlugin.swift */,
+				F1A1B2DA2DB0000100EA8C5F /* BackSwipePlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -200,6 +206,8 @@
 				F1A1B2CE2DB0000100EA8C5F /* NativeSegmentsPlugin.swift in Sources */,
 				F1A1B2D52DB0000100EA8C5F /* LocalNetworkPlugin.swift in Sources */,
 				F1A1B2D72DB0000100EA8C5F /* FileSharePlugin.swift in Sources */,
+				F1A1B2D92DB0000100EA8C5F /* InAppBrowserPlugin.swift in Sources */,
+				F1A1B2DB2DB0000100EA8C5F /* BackSwipePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

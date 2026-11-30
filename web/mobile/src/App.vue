@@ -11,6 +11,7 @@ import { bindNotifier, state } from '@app/composables/useFm'
 import { useApplyPrefs } from '@app/composables/usePrefs'
 import { hideSplash } from './lib/splash'
 import { listenPairingLinks } from './lib/pairing'
+import { mountBackSwipe } from './lib/backSwipe'
 
 const router = useRouter()
 
@@ -58,6 +59,8 @@ onMounted(() => {
   }
   // Pairing links (frankenmanager://pair?…) opening the app: system camera, link from another app.
   void listenPairingLinks(router)
+  // iOS: swipe from the left edge to go back to the previous page.
+  mountBackSwipe(router)
 })
 </script>
 

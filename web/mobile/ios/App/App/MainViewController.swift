@@ -12,6 +12,8 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(DisplayPlugin())
         bridge?.registerPluginInstance(LocalNetworkPlugin())
         bridge?.registerPluginInstance(FileSharePlugin())
+        bridge?.registerPluginInstance(InAppBrowserPlugin())
+        bridge?.registerPluginInstance(BackSwipePlugin())
 
         // iOS 26: the scroll view of the web view shades the status bar (scroll edge effect), for content scrolling
         // beneath it. The web view itself never scrolls (capacitor.config.ts, scrollEnabled: false): each screen

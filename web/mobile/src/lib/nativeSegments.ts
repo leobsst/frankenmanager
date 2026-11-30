@@ -2,7 +2,7 @@ import { markRaw, ref, watch } from 'vue'
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { state } from '@app/composables/useFm'
 import { shell, type PageTab } from '@app/lib/shell'
-import { dialogOpen, toastShown, watchOverlays } from './overlays'
+import { backdropColor, segmentsCover, watchOverlays, type Cover } from './overlays'
 
 /**
  * Native page tabs on iOS (ios/App/App/NativeSegmentsPlugin.swift): a UISegmentedControl in a bar pinned below the
@@ -10,9 +10,11 @@ import { dialogOpen, toastShown, watchOverlays } from './overlays'
  * if the plugin does not answer, PageTabs draws them in HTML.
  */
 interface NativeSegmentsPlugin {
-  show(options: { items: { id: string; title: string }[]; selected: string; top: number; hidden: boolean }): Promise<{ height: number }>
+  show(options: { items: { id: string; title: string }[]; selected: string; top: number; hidden: boolean; dim: string }): Promise<{ height: number }>
   hide(): Promise<void>
   setHidden(options: { hidden: boolean }): Promise<void>
+  /** Darkens the bar with `color` (#RRGGBBAA, the backdrop of a modal), or lights it up again (empty). */
+  setDimmed(options: { color: string }): Promise<void>
   setAppearance(options: { theme: 'light' | 'dark' | 'system' }): Promise<void>
   addListener(event: 'segmentSelected', fn: (data: { id: string }) => void): Promise<PluginListenerHandle>
 }
@@ -41,20 +43,27 @@ export async function mountNativeSegments(): Promise<() => void> {
     return () => {}
   }
 
-  // Hidden while a modal, the menu or a toast (top of the screen, under the bar) is open. Plain variable: show() is
-  // called from a watchEffect of the page, which must not depend on it.
-  let hidden = false
+  // Hidden when a toast, the menu or a modal reaches it, darkened under the backdrop of a modal that leaves it free
+  // (overlays.ts). Plain variables: show() is called from a watchEffect of the page, which must not depend on them.
+  // Synchronous: the call leaves as soon as the overlay is in the DOM, while it starts its enter animation.
+  let cover: Cover = 'none'
+  const dim = () => (cover === 'dim' ? backdropColor.value : '')
   const stopOverlays = watchOverlays()
-  const stopHidden = watch([dialogOpen, toastShown], ([dialog, toast]) => {
-    hidden = dialog || toast
-    if (current) void NativeSegments.setHidden({ hidden }).catch(() => {})
-  }, { immediate: true })
+  const stopCover = watch(segmentsCover, (next) => {
+    cover = next
+    if (!current) return
+    // The calls reach the plugin in order: hidden before it lights up again, darkened before it reappears, never
+    // shown in between.
+    const hide = () => void NativeSegments.setHidden({ hidden: next === 'hide' }).catch(() => {})
+    const darken = () => void NativeSegments.setDimmed({ color: dim() }).catch(() => {})
+    if (next === 'hide') { hide(); darken() } else { darken(); hide() }
+  }, { immediate: true, flush: 'sync' })
   const stopAppearance = watch(() => state.prefs.theme, (theme) => { void NativeSegments.setAppearance({ theme }).catch(() => {}) }, { immediate: true })
 
   shell.pageTabs = markRaw({
     show(owner: object, items: PageTab[], selected: string, onSelect: (value: string) => void) {
       current = { owner, onSelect }
-      const options = { items: items.map((i) => ({ id: i.value, title: i.label })), selected, top: headerOffset(), hidden }
+      const options = { items: items.map((i) => ({ id: i.value, title: i.label })), selected, top: headerOffset(), hidden: cover === 'hide', dim: dim() }
       void NativeSegments.show(options).then(({ height }) => {
         if (current?.owner !== owner) return
         // Screen points: divided by the interface zoom (main.css) to stay the same on screen.
@@ -79,7 +88,7 @@ export async function mountNativeSegments(): Promise<() => void> {
     current = null
     nativeSegments.value = false
     document.documentElement.style.removeProperty('--native-segments-height')
-    stopHidden()
+    stopCover()
     stopAppearance()
     stopOverlays()
     void tap.remove()

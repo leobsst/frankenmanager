@@ -1,10 +1,17 @@
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
+
+/** Safari in a sheet, or full screen (iOS: ios/App/App/InAppBrowserPlugin.swift). */
+const InAppBrowser = registerPlugin<{ open(options: { url: string; fullscreen: boolean }): Promise<void> }>('InAppBrowser')
+
+/** GitHub (repository, releases, issues) is read at length: full screen. The other sites open in a sheet. */
+const fullscreen = (url: string) => /^(.+\.)?github\.com$/i.test(new URL(url).hostname)
 
 /**
  * External links of the app (documentation, S3 objects, sites, phpMyAdmin / pgAdmin, release notes…) open in the
- * browser built into the app (@capacitor/browser: SFSafariViewController on iOS, Custom Tabs on Android), not in the
- * phone's default browser: the user stays in the app and comes back to it by closing the sheet.
+ * browser built into the app, not in the phone's default browser: the user stays in the app and comes back to it by
+ * closing it. On iOS, Safari in a sheet over the app, full screen for GitHub (InAppBrowser); on Android, Custom Tabs
+ * (@capacitor/browser).
  *
  * Every way the shared pages (web/app) open a link goes through here, so a new link needs nothing: `window.open()`
  * and the clicks on an `<a href>` (ULink, menus, sidebar) whose address is an http(s) one of another origin than the
@@ -25,9 +32,12 @@ export function openLinksInApp() {
   }
 
   const nativeOpen = window.open.bind(window)
+  const browser = (url: string) => Browser.open({ url }).catch(() => nativeOpen(url, '_blank'))
   const open = (url: string) => {
-    // Browser unavailable (plugin missing in an old native build): the system's default browser, as before.
-    Browser.open({ url }).catch(() => nativeOpen(url, '_blank'))
+    // Plugins unavailable (missing in an older native build): the full-screen browser, then the system's default
+    // browser, as before.
+    if (Capacitor.getPlatform() === 'ios') InAppBrowser.open({ url, fullscreen: fullscreen(url) }).catch(() => browser(url))
+    else void browser(url)
   }
 
   window.open = (href?: string | URL, target?: string, features?: string) => {
