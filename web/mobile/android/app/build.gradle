@@ -10,7 +10,15 @@ if (envFile.exists()) {
         if (m.matches()) localEnv[m.group(1)] = m.group(2).replaceAll(/^["']|["']$/, '')
     }
 }
-def setting = { String key -> System.getenv(key) ?: localEnv[key] ?: null }
+def lookup = { String key -> System.getenv(key) ?: localEnv[key] ?: null }
+// A ${NAME} reference is expanded as a shell would (ANDROID_APPLICATION_ID=${IOS_BUNDLE_ID}): left as is, it ended
+// up in the manifests that use ${applicationId} (Firebase, for the push notifications) and broke their merge.
+def setting = { String key -> lookup(key)?.replaceAll(/\$\{([A-Za-z0-9_]+)\}/) { all, name -> lookup(name) ?: '' } }
+
+// OneSignal without its location module, unused by the app (push notifications only): the same as
+// ONESIGNAL_DISABLE_LOCATION=true, but whatever the environment of the build (Android Studio opened from the Dock
+// included), which the plugin reads to choose its modules.
+configurations.configureEach { exclude group: 'com.onesignal', module: 'location' }
 
 // Version and build number written by scripts/app-version.mjs (before `pnpm android`, or `pnpm version:sync`):
 // APP_VERSION and APP_BUILD, otherwise the last mobile-vX.Y.Z git tag and the commit count.

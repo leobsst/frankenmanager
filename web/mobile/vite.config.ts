@@ -8,13 +8,20 @@ import { appVersion } from './scripts/app-version.mjs'
 
 const { version, build } = appVersion()
 
+// OneSignal App ID of the update notifications (src/lib/push.ts), from the environment or .env.local (loaded by
+// app-version.mjs). Not a secret: it ships in every app. Empty: no push.
+const oneSignalAppId = process.env.ONESIGNAL_APP_ID?.trim() ?? ''
+if (oneSignalAppId && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(oneSignalAppId)) {
+  throw new Error(`Invalid ONESIGNAL_APP_ID ("${oneSignalAppId}"): the App ID of OneSignal is a UUID.`)
+}
+
 /**
  * Mobile app (Capacitor). The pages, components and store come from web/app (@app alias), shared with the embedded
  * dashboard; this package only adds the instance list, pairing, the native shell (tab bar, splash screen, secure
  * storage) and its own router.
  *
  * Same Nuxt UI settings as the embedded dashboard (mockup colours, bundled Lucide icons): the app makes no network
- * call besides the FrankenManager instances.
+ * call besides the FrankenManager instances, and OneSignal once the update notifications are set up (src/lib/push.ts).
  */
 export default defineConfig({
   plugins: [
@@ -31,6 +38,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
     __APP_BUILD__: JSON.stringify(build),
+    __ONESIGNAL_APP_ID__: JSON.stringify(oneSignalAppId),
     __VUE_I18N_FULL_INSTALL__: true,
     __VUE_I18N_LEGACY_API__: false,
     __INTLIFY_PROD_DEVTOOLS__: false,

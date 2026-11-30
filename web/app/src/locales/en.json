@@ -1464,6 +1464,16 @@
       "try": "Try the demo",
       "help": "No FrankenManager instance at hand? Explore the app with simulated projects and services: nothing is sent anywhere."
     },
+    "push": {
+      "settingsTitle": "Notifications",
+      "toggle": "New versions",
+      "toggleHelp": "Get notified when a new daemon version is out for one of your instances, or a new version of the app.",
+      "enabled": "Notifications on",
+      "disabled": "Notifications off",
+      "blocked": "Notifications are refused for this app: allow them in the phone settings.",
+      "error": "Could not change the notifications",
+      "privacy": "Only the versions of your instances and of the app are sent (OneSignal), never their addresses or names."
+    },
     "lock": {
       "reason": "Unlock FrankenManager",
       "title": "FrankenManager is locked",

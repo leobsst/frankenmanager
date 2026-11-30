@@ -8,6 +8,11 @@ overrides:
   esbuild: 0.28.2
   uuid: 11.1.1
 
+patchedDependencies:
+  '@onesignal/capacitor-plugin@1.2.3':
+    hash: 277c19a5602a2dc63bc7b0429befc660d2ec5a6dc3a04c29265f0d67ba1a2b0c
+    path: patches/@onesignal__capacitor-plugin@1.2.3.patch
+
 importers:
 
   .: {}
@@ -139,6 +144,9 @@ importers:
       '@nuxt/ui':
         specifier: 4.12.0
         version: 4.12.0(a50b459873bc368f53f7678f3ff7c574)
+      '@onesignal/capacitor-plugin':
+        specifier: 1.2.3
+        version: 1.2.3(patch_hash=277c19a5602a2dc63bc7b0429befc660d2ec5a6dc3a04c29265f0d67ba1a2b0c)(@capacitor/core@8.5.3)
       '@vueuse/core':
         specifier: 14.4.0
         version: 14.4.0(vue@3.5.45(typescript@5.9.3))
@@ -865,6 +873,11 @@ packages:
 
   '@nuxtjs/color-mode@4.1.0':
     resolution: {integrity: sha512-RWXqS42JJjw6ngewTnWRlSsxajGKWEiI10zN4syr7p32HDIkQtwUr5qVqRpBnXcRXznu+2sZ0m40u2S/p8J2Hw==}
+
+  '@onesignal/capacitor-plugin@1.2.3':
+    resolution: {integrity: sha512-x8zw8OzMW9OF5Lz3L+TOtErYYIIHcTBjVIpgpCGI9ouoT3F6IP6X+l8VAxZBq5dgALn8jZsHhG1nYbI34WO3Mw==}
+    peerDependencies:
+      '@capacitor/core': '>=7.0.0'
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -3986,6 +3999,10 @@ snapshots:
       - oxc-parser
       - rolldown
       - unplugin
+
+  '@onesignal/capacitor-plugin@1.2.3(patch_hash=277c19a5602a2dc63bc7b0429befc660d2ec5a6dc3a04c29265f0d67ba1a2b0c)(@capacitor/core@8.5.3)':
+    dependencies:
+      '@capacitor/core': 8.5.3
 
   '@oxc-project/types@0.156.0': {}
 

@@ -14,6 +14,7 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 | `src/pages/PairPage.vue` | QR code pairing (the instance list and the sign-in with the password are shared with the dashboard: `web/app/src/pages/InstancesPage.vue`, `InstanceForm.vue`, `web/app/src/lib/instances.ts`) |
 | `src/lib/instances.ts` | Storage of the instance list (Capacitor Preferences) and of their tokens (secure store), QR code scan and demo for the shared list |
 | `src/lib/secureStore.ts` | Keychain / Keystore access (`SecureStore` plugin of the app) |
+| `src/lib/push.ts`, `src/components/PushSettings.vue` | Update notifications (OneSignal): version tags, Settings › Notifications |
 | `src/lib/pairing.ts` | Pairing link parsing, QR code scanner, `frankenmanager://` links |
 | `src/lib/nativeTabBar.ts`, `src/lib/nativeSegments.ts`, `src/lib/overlays.ts` | Native iOS tab bar and page tabs: the tab bar hides while a modal or the menu is open; the page tabs hide when an overlay reaches them (toast, menu, tall modal) and darken under the backdrop of a modal that leaves them free |
 | `src/lib/backSwipe.ts` | Swipe from the left edge to go back to the previous page (iOS) |
@@ -135,6 +136,42 @@ registered by `MainViewController.swift` and `MainActivity.java`):
 The demo app (0.1.0) stored the tokens in Preferences: at first launch, they are moved to the secure store, then
 removed from Preferences.
 
+## Update notifications
+
+Push notifications (OneSignal, `@onesignal/capacitor-plugin`) only say that a new version is out: of the daemon, when
+at least one instance of the list runs an older one, and of the app itself. They are turned on in Settings ›
+Notifications; the system permission is asked once, at the first launch (once the splash screen is gone).
+
+- **Targeting without personal data**: the app keeps two tags of its OneSignal subscription up to date, versions as
+  numbers (`X.Y.Z` → `X × 1 000 000 + Y × 1 000 + Z`): `daemon_min`, the oldest daemon version among its instances
+  (as last contacted, the demo left out), and `app_version`. No address, name or user id leaves the phone.
+- **Sending**: `.github/workflows/notify.yml`. A daemon release (`vX.Y.Z`, not a prerelease) notifies by itself once
+  published, the devices whose `daemon_min` is lower; a tap opens the instance list. A new app version is announced
+  from the Actions UI (Notify › Run workflow: `app`, the version, the stores where it is live), the devices whose
+  `app_version` is lower; a tap opens the store page (`APP_STORE_URL`, `PLAY_STORE_URL` variables).
+
+Setup, once:
+
+1. **OneSignal**: create an app, set up iOS (an APNs `.p8` key of your team) and Android (a Firebase project, its
+   service account). Its App ID (Settings › Keys & IDs) goes to `ONESIGNAL_APP_ID` in `.env.local`, and to the
+   `ONESIGNAL_APP_ID` variable of the GitHub repository; an App API key of the same app to the `ONESIGNAL_API_KEY`
+   secret.
+2. **iOS**: with `ONESIGNAL_APP_ID` set, `pnpm ios` signs the app with the Push Notifications capability
+   (`ios/App/App/App.entitlements`, through `signing.local.xcconfig`): a paid Apple Developer team is needed, a free
+   account has no push. `Info.plist` declares the `remote-notification` background mode. No Notification Service
+   Extension: the notifications are plain text (no images, no badge).
+3. **Android**: `google-services.json` of the Firebase project, in `android/app/` (git-ignored); Capacitor applies the
+   Google Services plugin when the file is there. The notifications use the app's small icon (`ic_stat_notification`).
+
+The SDK is built without its location module (unused by the app), whatever the environment of the build (Xcode or
+Android Studio opened from the Dock, command line, CI): no `ONESIGNAL_DISABLE_LOCATION` to export.
+
+- **iOS**: `web/patches/@onesignal__capacitor-plugin@1.2.3.patch` (pnpm, declared in `web/pnpm-workspace.yaml`) makes
+  the plugin's `Package.swift` always leave `OneSignalLocation` out, instead of reading the variable from the
+  environment of Xcode. On an update of the plugin, the patch is made again (`pnpm patch`); pnpm refuses to install
+  if it no longer applies.
+- **Android**: the app excludes `com.onesignal:location` itself (`android/app/build.gradle`).
+
 ## Pairing with a QR code
 
 The dashboard of an instance shows a pairing QR code (remote access on, `DASHBOARD_ACCESS=lan` or `internet`). It
@@ -211,6 +248,9 @@ Signing and version settings are personal and never committed: they come from th
 | `ANDROID_APPLICATION_ID` | Identifier of the installed Android app (default `dev.frankenmanager.mobile`) |
 | `ANDROID_KEYSTORE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Signing of the Android release build |
 | `APP_VERSION`, `APP_BUILD` | Version and build number (see below) |
+| `ONESIGNAL_APP_ID` | OneSignal App ID of the update notifications (see below); empty: no push |
+
+A value may reference another one, as a shell would expand it (`ANDROID_APPLICATION_ID=${IOS_BUNDLE_ID}`).
 
 ### iOS
 
@@ -306,10 +346,11 @@ Composer (`.icon` file), which the generator does not produce.
 Committed: the sources, the native projects (as generated by Capacitor, plus the app's own plugins and settings) and
 the icon sources. Ignored: `node_modules/`, `dist/`, the web assets copied into the native projects
 (`ios/App/App/public`, `android/app/src/main/assets/public`), Xcode and Gradle build outputs, `.env` / `.env.local`,
-the local signing and version files, and signing keys (`*.jks`, `*.keystore`, `*.p12`, `*.mobileprovision`, `*.p8`).
+the local signing and version files, `android/app/google-services.json`, and signing keys (`*.jks`, `*.keystore`, `*.p12`, `*.mobileprovision`, `*.p8`).
 
 ## Limits
 
 - No biometric lock of the app yet.
 - No API versioning: the app expects a daemon with the routes of this repository.
 - Not built by the CI nor published to the stores yet.
+- The notifications are text only (no Notification Service Extension: no images, no confirmed delivery, no badge).

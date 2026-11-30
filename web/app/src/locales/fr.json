@@ -1464,6 +1464,16 @@
       "try": "Essayer la démo",
       "help": "Pas d’instance FrankenManager sous la main ? Découvrez l’app avec des projets et des services simulés : rien n’est envoyé nulle part."
     },
+    "push": {
+      "settingsTitle": "Notifications",
+      "toggle": "Nouvelles versions",
+      "toggleHelp": "Être prévenu quand une nouvelle version du daemon est disponible pour une de vos instances, ou une nouvelle version de l’app.",
+      "enabled": "Notifications activées",
+      "disabled": "Notifications désactivées",
+      "blocked": "Les notifications sont refusées pour cette app : autorisez-les dans les réglages du téléphone.",
+      "error": "Impossible de changer les notifications",
+      "privacy": "Seules les versions de vos instances et de l’app sont transmises (OneSignal), jamais leurs adresses ni leurs noms."
+    },
     "lock": {
       "reason": "Déverrouillez FrankenManager",
       "title": "FrankenManager est verrouillé",

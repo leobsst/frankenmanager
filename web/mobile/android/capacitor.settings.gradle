@@ -25,3 +25,6 @@ project(':capacitor-preferences').projectDir = new File('../../node_modules/.pnp
 
 include ':capacitor-splash-screen'
 project(':capacitor-splash-screen').projectDir = new File('../../node_modules/.pnpm/@capacitor+splash-screen@8.0.2_@capacitor+core@8.5.3/node_modules/@capacitor/splash-screen/android')
+
+include ':onesignal-capacitor-plugin'
+project(':onesignal-capacitor-plugin').projectDir = new File('../../node_modules/.pnpm/@onesignal+capacitor-plugin@1.2.3_patch_hash=277c19a5602a2dc63bc7b0429befc660d2ec5a6dc3_7ea31d5bc9bedd63cb793c56c6d357ab/node_modules/@onesignal/capacitor-plugin/android')

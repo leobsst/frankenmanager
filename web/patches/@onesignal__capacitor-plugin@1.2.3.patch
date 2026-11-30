@@ -1,0 +1,15 @@
+diff --git a/Package.swift b/Package.swift
+index 8f82e204ca3e0be98d35119f024268e9afc09815..4d9e2f88ccb20ebad69159bcf83b7b778f75a0c8 100644
+--- a/Package.swift
++++ b/Package.swift
+@@ -8,7 +8,9 @@ func oneSignalEnvFlag(_ name: String) -> Bool {
+     return value == "true" || value == "1"
+ }
+ 
+-let oneSignalDisableLocation = oneSignalEnvFlag("ONESIGNAL_DISABLE_LOCATION")
++// FrankenManager: the location module is always left out (the app sends update notifications only), without
++// depending on ONESIGNAL_DISABLE_LOCATION in the environment of Xcode (patched by pnpm, web/patches).
++let oneSignalDisableLocation = true
+ 
+ // InAppMessages, Location, and Extension are separate library products in
+ // OneSignal-XCFramework and must be linked explicitly under SPM. Location can

@@ -12,6 +12,7 @@ import { useApplyPrefs } from '@app/composables/usePrefs'
 import { hideSplash } from './lib/splash'
 import { listenPairingLinks } from './lib/pairing'
 import { mountBackSwipe } from './lib/backSwipe'
+import { setUpPush } from './lib/push'
 
 const router = useRouter()
 
@@ -61,6 +62,8 @@ onMounted(() => {
   void listenPairingLinks(router)
   // iOS: swipe from the left edge to go back to the previous page.
   mountBackSwipe(router)
+  // Update notifications (OneSignal), started once the app is mounted.
+  void setUpPush(router)
 })
 </script>
 

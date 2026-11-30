@@ -20,7 +20,7 @@ import { setUpDisplay } from './lib/display'
 import { setSettingsCard, shell } from '@app/lib/shell'
 import { shareText, shareUrl } from './lib/share'
 import { openLinksInApp } from './lib/externalLinks'
-import AppLockSettings from './components/AppLockSettings.vue'
+import AppSettings from './components/AppSettings.vue'
 import { allowPinchZoom } from '@app/lib/viewport'
 
 allowPinchZoom()
@@ -67,10 +67,10 @@ shell.dbAdmin = false
 // sizes.
 shell.logo = 'assets/icons/icon-128.webp'
 
-// Settings › the lock of the app, only where it exists (iPhone, iPad, Android). The WebView ignores downloads: the
+// Settings › the lock of the app and the update notifications, only where they exist (iPhone, iPad, Android). The WebView ignores downloads: the
 // logs export and the S3 object downloads open the share sheet.
 if (Capacitor.isNativePlatform()) {
-  setSettingsCard(AppLockSettings)
+  setSettingsCard(AppSettings)
   shell.saveText = shareText
   shell.saveUrl = shareUrl
 }

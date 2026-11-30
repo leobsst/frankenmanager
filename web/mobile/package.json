@@ -34,6 +34,7 @@
     "@frankenmanager/app": "workspace:*",
     "@iconify-json/lucide": "^1.2.154",
     "@nuxt/ui": "4.12.0",
+    "@onesignal/capacitor-plugin": "1.2.3",
     "@vueuse/core": "14.4.0",
     "tailwindcss": "4.3.5",
     "uqr": "0.1.3",
