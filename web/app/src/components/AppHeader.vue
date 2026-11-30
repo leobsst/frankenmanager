@@ -7,6 +7,7 @@ import { defineShortcuts } from '@nuxt/ui/composables'
 import { SETTINGS, visibleNav } from '../nav'
 import { domainIcon, envLabel, state } from '../composables/useFm'
 import { navBurger } from '../composables/useSidebar'
+import { shell } from '../lib/shell'
 import SidebarContent from './SidebarContent.vue'
 
 const { t } = useI18n()
@@ -43,7 +44,8 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
     <!-- Burger (phone, tablet icon bar) + logo (phone only: the sidebar shows it elsewhere) -->
     <div v-if="navBurger" class="flex items-center gap-2.5">
       <UButton color="neutral" variant="ghost" icon="i-lucide-menu" class="-ml-1.5" :aria-label="t('header.openMenu')" :aria-expanded="menuOpen" @click="menuOpen = true" />
-      <span class="grid size-8 place-items-center rounded-lg bg-primary text-inverted md:hidden"><UIcon name="i-lucide-square-terminal" class="size-5" /></span>
+      <img v-if="shell.logo" :src="shell.logo" alt="" class="size-8 rounded-lg md:hidden">
+      <span v-else class="grid size-8 place-items-center rounded-lg bg-primary text-inverted md:hidden"><UIcon name="i-lucide-square-terminal" class="size-5" /></span>
       <span class="text-[15px] font-semibold text-highlighted md:hidden">frankenmanager</span>
     </div>
 

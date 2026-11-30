@@ -58,7 +58,8 @@ const navUi = {
   <!-- Logo, then the trailing control (sidebar toggle, menu close button): beside it, or below it on the icon bar. -->
   <div class="flex shrink-0 items-center" :class="collapsed ? 'flex-col gap-3' : 'h-8 px-2.5'">
     <RouterLink to="/" class="flex items-center gap-2.5 rounded-lg" :aria-label="t('sidebar.homeLabel')">
-      <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-inverted">
+      <img v-if="shell.logo" :src="shell.logo" alt="" class="size-8 shrink-0 rounded-lg">
+      <span v-else class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-inverted">
         <UIcon name="i-lucide-square-terminal" class="size-5" />
       </span>
       <span v-if="!collapsed" class="text-base font-semibold text-highlighted">frankenmanager</span>

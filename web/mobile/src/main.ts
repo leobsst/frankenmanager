@@ -63,6 +63,10 @@ async function loadPhoneLanguage() {
 // The database admin interfaces (phpMyAdmin, pgAdmin) are meant for a computer: no link to them in the app.
 shell.dbAdmin = false
 
+// The app's icon as the logo (header, menu), drawn from assets/icon-only.png (pnpm assets); 128 px for the larger text
+// sizes.
+shell.logo = 'assets/icons/icon-128.webp'
+
 // Settings › the lock of the app, only where it exists (iPhone, iPad, Android). The WebView ignores downloads: the
 // logs export and the S3 object downloads open the share sheet.
 if (Capacitor.isNativePlatform()) {

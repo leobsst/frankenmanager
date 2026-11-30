@@ -76,7 +76,15 @@ export const uiTheme = {
       },
     },
     compoundVariants: [
-      { position: ['top-left', 'top-center', 'top-right'], class: { viewport: 'top-[calc(1rem_+_var(--sat))]' } },
+      {
+        // Closed or swiped up: off the top of the screen, fading out. Nuxt UI's keyframes only move it up by its own
+        // height: below the status bar, it stopped at the edge of the screen and vanished at once (main.css).
+        position: ['top-left', 'top-center', 'top-right'],
+        class: {
+          viewport: 'top-[calc(1rem_+_var(--sat))]',
+          base: 'data-[state=closed]:animate-[fm-toast-out-top_200ms_var(--ease-out)] data-[swipe=end]:animate-[fm-toast-out-top_200ms_var(--ease-out)]',
+        },
+      },
       { position: ['bottom-left', 'bottom-center', 'bottom-right'], class: { viewport: 'bottom-[calc(1rem_+_var(--fm-bottom-inset))]' } },
     ],
   },

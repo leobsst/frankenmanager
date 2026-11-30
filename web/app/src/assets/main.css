@@ -152,6 +152,21 @@ body {
 }
 .fm-fade-in { animation: fm-fade-in 400ms ease; }
 
+/*
+ * A toast at the top leaving (closed, or swiped up): out of the screen, above its offset below the status bar, fading
+ * out (theme.ts). Reduced motion: only the fade.
+ */
+@keyframes fm-toast-out-top {
+  from { transform: var(--transform); opacity: 1; }
+  to { transform: translateY(calc(var(--translate) - 100% - 1rem - var(--sat))); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes fm-toast-out-top {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+}
+
 /* Mockup breakpoints: mobile < 720px ≤ tablet < 1180px ≤ desktop */
 @theme {
   --breakpoint-md: 45rem;
