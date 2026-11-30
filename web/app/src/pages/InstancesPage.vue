@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { useResizeObserver, useScroll } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { client, logout, type HostInfo, type Status } from '../lib/api'
 import { formatNumber } from '../i18n'
 import {
-  addDemoInstance, ADD_INSTANCE_PATH, current, displayAddress, displayName, homeInstance, instancePlatform, isDemo, noteVersion,
-  removeInstance, setCurrent, signInPath, store, type Instance,
+  addDemoInstance, ADD_INSTANCE_PATH, allTags, current, displayAddress, displayName, homeInstance, instancePlatform, instancesFull, isDemo,
+  MAX_INSTANCES, noteVersion, removeInstance, setCurrent, signInPath, store, tagFilter, type Instance,
 } from '../lib/instances'
+import { shell } from '../lib/shell'
 
-// Instance list, shared by the mobile app and the dashboard (PWA): each one opens, signs in again or is removed.
+// Instance list, shared by the mobile app and the dashboard (PWA): each one opens, is edited or is removed.
 const { t } = useI18n()
 const router = useRouter()
 const platform = instancePlatform()
@@ -26,6 +28,15 @@ interface Probe {
 }
 const probes = reactive<Record<string, Probe>>({})
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+/**
+ * Least time a row shows its skeleton: a quick answer did not always leave it time to show, so that the rows changed
+ * from nothing to their badges or through the skeleton depending on the network. Every row now goes through it.
+ */
+const MIN_LOADING = 500
+/** Probe in progress of each instance: an earlier answer arriving late is ignored. */
+const runs: Record<string, number> = {}
+
 async function probe(inst: Instance) {
   if (inst.expired) {
     probes[inst.id] = { state: 'expired' }
@@ -37,18 +48,38 @@ async function probe(inst: Instance) {
     probes[inst.id] = { state: home }
     return
   }
-  probes[inst.id] = { ...probes[inst.id], state: 'loading' }
+  const run = (runs[inst.id] = (runs[inst.id] ?? 0) + 1)
+  // Back to the skeleton, on a refresh too: every row shows the same states. The host name stays (name of the
+  // dashboard's machine).
+  const hostname = probes[inst.id]?.hostname
+  probes[inst.id] = hostname ? { state: 'loading', hostname } : { state: 'loading' }
+  const started = Date.now()
+  let result: Probe
   try {
     const api = client(inst)
     const [host, status] = await Promise.all([api.get<HostInfo>('/api/v1/host'), api.get<Status>('/api/v1/status')])
-    probes[inst.id] = { state: 'online', hostname: host.hostname, running: status.running, hosts: status.hosts.length }
+    result = { state: 'online', hostname: host.hostname, running: status.running, hosts: status.hosts.length }
     void noteVersion(inst.id, host.version)
   } catch (e) {
-    probes[inst.id] = { state: inst.expired ? 'expired' : 'offline', error: e instanceof Error ? e.message : String(e) }
+    result = { state: 'offline', error: e instanceof Error ? e.message : String(e) }
   }
+  await sleep(MIN_LOADING - (Date.now() - started))
+  if (runs[inst.id] !== run) return
+  probes[inst.id] = inst.expired ? { state: 'expired' } : result
 }
-const probeAll = () => store.list.forEach(probe)
-onMounted(probeAll)
+
+/** Every instance asked again; the icon of the button turns meanwhile, whole turns (animate-spin: 1 s each). */
+const refreshing = ref(false)
+async function refresh() {
+  if (refreshing.value) return
+  refreshing.value = true
+  const started = Date.now()
+  await Promise.allSettled(store.list.map(probe))
+  const elapsed = Date.now() - started
+  await sleep(Math.max(1, Math.ceil(elapsed / 1000)) * 1000 - elapsed)
+  refreshing.value = false
+}
+onMounted(refresh)
 // The dashboard's machine signed in, or lost its session: asked again.
 watch(() => platform.homeState?.(), () => {
   const home = homeInstance()
@@ -84,11 +115,42 @@ async function scan() {
 /** The dashboard's machine stays in the list: its session is the one of the page. */
 const removable = (inst: Instance) => !inst.home
 
-const menu = (inst: Instance): DropdownMenuItem[] => (removable(inst) ? [
-  // The demo has no session to open again.
-  ...(isDemo(inst) ? [] : [{ label: t('mobile.instances.reconnect'), icon: 'i-lucide-key-round', onSelect: () => router.push(signInPath(inst.id)) }]),
-  { label: web ? t('instances.remove') : t('mobile.instances.remove'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => { removing.value = inst } },
+/** Actions of an instance: in a native list where the platform has one (the mobile app), in an HTML menu otherwise. */
+interface Action { label: string; icon: string; destructive?: boolean; run: () => void }
+const actions = (inst: Instance): Action[] => (removable(inst) ? [
+  // Name, tags, address and sign-in of the instance (the demo has none).
+  ...(isDemo(inst) ? [] : [{ label: t('mobile.instances.edit'), icon: 'i-lucide-pencil', run: () => void router.push(signInPath(inst.id)) }]),
+  { label: web ? t('instances.remove') : t('mobile.instances.remove'), icon: 'i-lucide-trash-2', destructive: true, run: () => { removing.value = inst } },
 ] : [])
+const menu = (inst: Instance): DropdownMenuItem[] =>
+  actions(inst).map((a) => ({ label: a.label, icon: a.icon, onSelect: a.run, ...(a.destructive ? { color: 'error' as const } : {}) }))
+
+/** The list is full (MAX_INSTANCES): adding is replaced by a note. */
+const full = computed(instancesFull)
+
+/**
+ * Tag chips: « Toutes » stays in place, the others scroll beside it, faded out at the edge where more of them are
+ * hidden (the left one next to « Toutes », as if they slid under it).
+ */
+const tagScroller = useTemplateRef<HTMLElement>('tagScroller')
+const { arrivedState, measure } = useScroll(tagScroller)
+useResizeObserver(tagScroller, () => measure())
+const tagMask = computed(() => {
+  const left = arrivedState.left ? '0px' : '1.5rem'
+  const right = arrivedState.right ? '0px' : '1.5rem'
+  const gradient = `linear-gradient(to right, transparent, #000 ${left}, #000 calc(100% - ${right}), transparent)`
+  return { maskImage: gradient, WebkitMaskImage: gradient }
+})
+
+/** Tags of the list, and the instances shown: those carrying the chosen tag, or all of them. */
+const tags = computed(allTags)
+const activeTag = computed(() => tags.value.find((tag) => tag.toLowerCase() === tagFilter.value.toLowerCase()) ?? '')
+// New or removed tags: the fades follow.
+watch(tags, () => void nextTick(measure))
+const shown = computed(() => {
+  const tag = activeTag.value.toLowerCase()
+  return tag ? store.list.filter((i) => i.tags?.some((x) => x.toLowerCase() === tag)) : store.list
+})
 
 // Removal, from the menu or a swipe: always confirmed first.
 const removing = ref<Instance | null>(null)
@@ -106,54 +168,94 @@ async function confirmRemove() {
   if (current.id === inst.id) setCurrent(null)
 }
 
+/** Instance whose HTML actions menu is open: from its button, a long press or a right click on its row. */
+const menuOpen = ref('')
+async function showMenu(inst: Instance) {
+  if (!removable(inst)) return
+  if (!platform.actions) {
+    menuOpen.value = inst.id
+    return
+  }
+  const list = actions(inst)
+  const items = list.map((a) => ({ label: a.label, destructive: !!a.destructive }))
+  const chosen = await platform.actions({ title: nameOf(inst), message: displayAddress(inst), items }).catch(() => null)
+  if (chosen !== null) list[chosen]?.run()
+}
+
 /**
- * Swipe of a row: to the right opens the instance, to the left asks to remove it, once released past SWIPE. The
- * direction is decided after a few pixels: a vertical move stays a scroll of the list (touch-action: pan-y).
+ * Swipe of a row to the left: asks to remove the instance, once released past SWIPE. The direction is decided after a
+ * few pixels: a vertical move stays a scroll of the list (touch-action: pan-y). A press held still for LONG_PRESS
+ * opens the actions menu (iOS fires no contextmenu event on a long press; Android does, handled the same way).
  */
 const SWIPE = 96
+const LONG_PRESS = 500
 const swipe = reactive({ id: '', dx: 0, dragging: false })
 let gesture: { id: string; x: number; y: number; axis: '' | 'x' | 'y' } | null = null
-/** A swipe just ended: the click that follows it does not open the instance. */
-let swiped = false
+let pressTimer: ReturnType<typeof setTimeout> | undefined
+/** A swipe or a long press just ended: the click that follows it does not open the instance. */
+let handled = false
 function down(e: PointerEvent, inst: Instance) {
   if (e.pointerType === 'mouse' && e.button !== 0) return
   gesture = { id: inst.id, x: e.clientX, y: e.clientY, axis: '' }
-  swiped = false
+  handled = false
+  clearTimeout(pressTimer)
+  if (e.pointerType !== 'mouse' && removable(inst)) {
+    pressTimer = setTimeout(() => longPress(inst), LONG_PRESS)
+  }
 }
 function move(e: PointerEvent, inst: Instance) {
   if (!gesture) return
-  // An instance that cannot be removed only follows the finger to the right.
-  const dx = removable(inst) ? e.clientX - gesture.x : Math.max(0, e.clientX - gesture.x)
+  // Only to the left (removal), and only for an instance that can be removed.
+  const dx = Math.min(0, e.clientX - gesture.x)
   const dy = e.clientY - gesture.y
   if (!gesture.axis) {
     if (Math.abs(e.clientX - gesture.x) < 8 && Math.abs(dy) < 8) return
-    gesture.axis = Math.abs(e.clientX - gesture.x) > Math.abs(dy) ? 'x' : 'y'
+    clearTimeout(pressTimer)
+    gesture.axis = removable(inst) && Math.abs(e.clientX - gesture.x) > Math.abs(dy) ? 'x' : 'y'
     if (gesture.axis === 'x') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }
   if (gesture.axis !== 'x') return
-  swiped = true
+  handled = true
   // Past the threshold the row follows the finger less: the action is armed.
-  const past = Math.max(0, Math.abs(dx) - SWIPE)
-  Object.assign(swipe, { id: gesture.id, dx: Math.sign(dx) * (Math.min(Math.abs(dx), SWIPE) + past * 0.3), dragging: true })
+  const past = Math.max(0, -dx - SWIPE)
+  Object.assign(swipe, { id: gesture.id, dx: -(Math.min(-dx, SWIPE) + past * 0.3), dragging: true })
 }
 function up(inst: Instance) {
+  clearTimeout(pressTimer)
   if (!gesture) return
   const dx = swipe.id === inst.id ? swipe.dx : 0
   gesture = null
   Object.assign(swipe, { dx: 0, dragging: false })
-  if (dx >= SWIPE) void open(inst)
-  else if (dx <= -SWIPE && removable(inst)) removing.value = inst
+  if (dx <= -SWIPE) removing.value = inst
 }
 const dxOf = (inst: Instance) => (swipe.id === inst.id ? swipe.dx : 0)
 function click(inst: Instance) {
-  if (swiped) { swiped = false; return }
+  if (handled) { handled = false; return }
   void open(inst)
 }
+/** Long press (or Android's contextmenu, whichever comes first): a haptic click, as on a link, then the actions. */
+function longPress(inst: Instance) {
+  clearTimeout(pressTimer)
+  gesture = null
+  handled = true
+  platform.pressFeedback?.()
+  void showMenu(inst)
+}
+function contextMenu(e: Event, inst: Instance) {
+  if (!removable(inst)) return
+  e.preventDefault()
+  // The long press already opened the menu.
+  if (handled && !gesture) return
+  if (e instanceof PointerEvent && e.pointerType === 'mouse') {
+    handled = true
+    void showMenu(inst)
+  } else longPress(inst)
+}
 
-/** Badges not known yet (first probe): skeletons of their size, so that the row does not jump. */
+/** Badges not known yet (probe in progress, MIN_LOADING at least): skeletons of their size, so that the row does not jump. */
 const probing = (inst: Instance) => {
   const p = probes[inst.id]
-  return !inst.expired && (!p || p.state === 'loading') && p?.hosts === undefined
+  return !inst.expired && (!p || p.state === 'loading')
 }
 
 const dot: Record<Probe['state'], string> = {
@@ -166,11 +268,13 @@ const dot: Record<Probe['state'], string> = {
 </script>
 
 <template>
-  <div class="fixed inset-0 overflow-y-auto pt-safe pb-safe">
+  <!-- No text selection nor iOS callout: the rows react to long presses (actions menu). -->
+  <div class="fixed inset-0 overflow-y-auto pt-safe pb-safe select-none [-webkit-touch-callout:none]">
     <div class="mx-auto w-full max-w-2xl">
       <header class="px-safe flex items-center justify-between gap-3 pt-4 pb-2">
         <div class="flex items-center gap-2">
-          <div class="size-9 rounded-md bg-primary grid place-items-center text-white">
+          <img v-if="shell.logo" :src="shell.logo" alt="" class="size-9 rounded-lg">
+          <div v-else class="size-9 rounded-md bg-primary grid place-items-center text-white">
             <UIcon name="i-lucide-server-cog" class="size-5" />
           </div>
           <div>
@@ -178,8 +282,27 @@ const dot: Record<Probe['state'], string> = {
             <p class="text-xs text-muted">{{ t('mobile.instances.title') }}</p>
           </div>
         </div>
-        <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" size="lg" :aria-label="t('mobile.instances.refresh')" @click="probeAll" />
+        <UButton
+          icon="i-lucide-refresh-cw" color="neutral" variant="ghost" size="lg" :aria-label="t('mobile.instances.refresh')"
+          :aria-busy="refreshing" :ui="{ leadingIcon: refreshing ? 'animate-spin' : '' }" @click="refresh"
+        />
       </header>
+
+      <!-- Filter on a tag: all the instances by default. -->
+      <nav v-if="tags.length" class="px-safe flex items-center gap-2 pt-1 pb-2" :aria-label="t('mobile.instances.filter')">
+        <UButton
+          :label="t('mobile.instances.allTags')" size="sm" class="shrink-0 rounded-full"
+          :color="activeTag ? 'neutral' : 'primary'" :variant="activeTag ? 'outline' : 'solid'" :aria-pressed="!activeTag"
+          @click="tagFilter = ''"
+        />
+        <div ref="tagScroller" class="-my-1 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1 scrollbar-none" :style="tagMask">
+          <UButton
+            v-for="tag in tags" :key="tag" :label="tag" icon="i-lucide-tag" size="sm" class="shrink-0 rounded-full"
+            :color="tag === activeTag ? 'primary' : 'neutral'" :variant="tag === activeTag ? 'solid' : 'outline'" :aria-pressed="tag === activeTag"
+            @click="tagFilter = tag === activeTag ? '' : tag"
+          />
+        </div>
+      </nav>
 
       <main class="px-safe space-y-3 py-3">
         <UAlert v-if="scanError" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="scanError" />
@@ -198,22 +321,22 @@ const dot: Record<Probe['state'], string> = {
           </div>
         </div>
 
-        <div v-for="inst in store.list" :key="inst.id" class="relative overflow-hidden rounded-lg border border-default">
-          <!-- Action revealed under the row by a swipe: open (to the right) or remove (to the left). -->
+        <div v-for="inst in shown" :key="inst.id" class="relative overflow-hidden rounded-lg border border-default">
+          <!-- Action revealed under the row by a swipe to the left: remove. -->
           <div
             v-if="dxOf(inst)" aria-hidden="true"
-            class="absolute inset-0 flex items-center px-5 text-sm font-semibold text-inverted"
-            :class="dxOf(inst) > 0 ? 'justify-start bg-primary' : 'justify-end bg-error'"
+            class="absolute inset-0 flex items-center justify-end bg-error px-5 text-sm font-semibold text-inverted"
           >
-            <span class="flex items-center gap-2" :class="Math.abs(dxOf(inst)) < SWIPE && 'opacity-60'">
-              <template v-if="dxOf(inst) > 0"><UIcon name="i-lucide-log-in" class="size-5" />{{ t('mobile.instances.connect') }}</template>
-              <template v-else>{{ t('mobile.instances.swipeRemove') }}<UIcon name="i-lucide-trash-2" class="size-5" /></template>
+            <span class="flex items-center gap-2" :class="-dxOf(inst) < SWIPE && 'opacity-60'">
+              {{ t('mobile.instances.swipeRemove') }}<UIcon name="i-lucide-trash-2" class="size-5" />
             </span>
           </div>
+          <!-- No iOS callout on a long press (it opens the actions menu). -->
           <div
-            class="relative flex items-stretch bg-default touch-pan-y select-none active:bg-elevated"
+            class="relative flex items-stretch bg-default touch-pan-y select-none [-webkit-touch-callout:none] active:bg-elevated"
             :style="{ transform: `translateX(${dxOf(inst)}px)`, transition: swipe.dragging && swipe.id === inst.id ? 'none' : 'transform 200ms ease' }"
             @pointerdown="down($event, inst)" @pointermove="move($event, inst)" @pointerup="up(inst)" @pointercancel="up(inst)"
+            @contextmenu="contextMenu($event, inst)"
           >
             <button type="button" class="flex-1 min-w-0 text-left p-4 flex gap-3 items-start" @click="click(inst)">
               <span class="mt-1.5 size-2.5 shrink-0 rounded-full" :class="dot[probes[inst.id]?.state ?? 'loading']" />
@@ -237,16 +360,25 @@ const dot: Record<Probe['state'], string> = {
                   <UBadge v-else-if="probes[inst.id]?.state === 'expired'" color="warning" variant="subtle" :label="t('mobile.instances.expired')" />
                   <UBadge v-else-if="probes[inst.id]?.state === 'signIn'" color="warning" variant="subtle" :label="t('instances.signInRequired')" />
                   <UBadge v-else-if="probes[inst.id]?.state === 'offline'" color="error" variant="subtle" :label="t('mobile.instances.unreachable')" />
+                  <UBadge v-for="tag in inst.tags" :key="tag" color="neutral" variant="soft" icon="i-lucide-tag" :label="tag" />
                 </span>
               </span>
             </button>
-            <UDropdownMenu v-if="removable(inst)" :items="menu(inst)" :content="{ align: 'end' }">
+            <UButton
+              v-if="removable(inst) && platform.actions" icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" class="rounded-none px-3"
+              :aria-label="t('common.actions')" @click="showMenu(inst)"
+            />
+            <UDropdownMenu
+              v-else-if="removable(inst)" :items="menu(inst)" :content="{ align: 'end' }"
+              :open="menuOpen === inst.id" @update:open="(v: boolean) => { menuOpen = v ? inst.id : '' }"
+            >
               <UButton icon="i-lucide-ellipsis-vertical" color="neutral" variant="ghost" class="rounded-none px-3" :aria-label="t('common.actions')" />
             </UDropdownMenu>
           </div>
         </div>
 
-        <template v-if="store.list.length">
+        <p v-if="full" class="px-2 pt-1 text-center text-sm text-muted">{{ t('mobile.instances.full', { n: MAX_INSTANCES }) }}</p>
+        <template v-else-if="store.list.length">
           <UButton v-if="platform.scan" icon="i-lucide-scan-qr-code" :label="t('mobile.pair.scan')" size="lg" block @click="scan" />
           <UButton
             :to="ADD_INSTANCE_PATH" icon="i-lucide-plus" :label="platform.scan ? t('mobile.instances.addWithPassword') : t('mobile.form.add')"

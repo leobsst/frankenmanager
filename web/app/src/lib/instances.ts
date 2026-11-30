@@ -1,4 +1,4 @@
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import type { Router } from 'vue-router'
 import type { Instance as ApiInstance } from './api'
 import { t } from '../i18n'
@@ -27,6 +27,8 @@ export interface Instance extends ApiInstance {
   added: number
   /** The machine serving the dashboard's pages (embedded dashboard only). */
   home?: boolean
+  /** Labels to sort the list by (production, client…), chosen when adding or editing it: the list filters on them. */
+  tags?: string[]
 }
 
 /** What an application provides to store and add its instances. */
@@ -60,6 +62,13 @@ export interface InstancePlatform {
   homeState?(): 'loading' | 'ready' | 'signIn' | 'offline'
   /** Private IPv4 address of this device and the prefix length of its network, for the address placeholder; null when unknown. */
   localNetwork?(): Promise<LocalNetwork | null>
+  /**
+   * The actions of an instance in a native list (the mobile app: action sheet of iOS, bottom sheet of Android).
+   * Resolves the index of the chosen action, null when cancelled. Absent: a menu drawn in HTML.
+   */
+  actions?(options: { title: string; message?: string; items: { label: string; destructive?: boolean }[] }): Promise<number | null>
+  /** Haptic click of a long press (the mobile app), as on a link; absent where there is none. */
+  pressFeedback?(): void
 }
 
 export interface LocalNetwork {
@@ -106,7 +115,33 @@ export const homeInstance = () => store.list.find((i) => i.home)
 export const findInstance = (id: string) => store.list.find((i) => i.id === id)
 export const findByUrl = (url: string) => store.list.find((i) => i.url === url)
 
+/** Most instances a list holds (the dashboard's machine included). */
+export const MAX_INSTANCES = 20
+/** The list is full: no new instance until one is removed. */
+export const instancesFull = () => store.list.length >= MAX_INSTANCES
+/** Throws the message to show when the list is full, unless `url` is already in it (signing in again, pairing again). */
+export function assertRoom(url?: string) {
+  if (url && findByUrl(url)) return
+  if (instancesFull()) throw new Error(t('mobile.instances.full', { n: MAX_INSTANCES }))
+}
+
+/** Longest tag, in characters. */
+export const TAG_MAX_LENGTH = 24
+/** A typed tag, trimmed and shortened; empty when there is nothing left. */
+export const cleanTag = (tag: string) => tag.trim().replace(/\s+/g, ' ').slice(0, TAG_MAX_LENGTH)
+/** Tags without blanks or duplicates (whatever their case: the first spelling stays). */
+export function cleanTags(tags: string[]): string[] {
+  const seen = new Set<string>()
+  return tags.map(cleanTag).filter((tag) => tag && !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()))
+}
+/** Tag the instance list is filtered on (empty: every instance), kept while the app runs. */
+export const tagFilter = ref('')
+/** Every tag of the list, sorted: the filters of the list and the suggestions of the form. */
+export const allTags = () =>
+  cleanTags(store.list.flatMap((i) => i.tags ?? [])).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+
 export async function upsertInstance(inst: Instance) {
+  if (!findInstance(inst.id)) assertRoom()
   await instancePlatform().setToken?.(inst.id, inst.token)
   const i = store.list.findIndex((x) => x.id === inst.id)
   if (i >= 0) store.list[i] = inst
@@ -148,6 +183,7 @@ export const isDemo = (inst: Pick<Instance, 'url'>) => !!platform?.demo?.isDemo(
 export async function addDemoInstance(): Promise<Instance> {
   const existing = store.list.find(isDemo)
   if (existing) return existing
+  assertRoom()
   const demo = instancePlatform().demo
   if (!demo) throw new Error('no demo on this platform')
   const inst = demo.create()

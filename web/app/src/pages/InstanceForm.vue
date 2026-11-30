@@ -5,12 +5,12 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ApiError, health, hostInfo, login, logout } from '../lib/api'
 import {
-  ADDRESS_PLACEHOLDER, DEFAULT_REMOTE_PORT, findInstance, instancePlatform, INSTANCES_PATH, newId, originParts, remoteOrigin, setCurrent,
-  splitAddress, subnetPlaceholder, upsertInstance,
+  ADDRESS_PLACEHOLDER, allTags, assertRoom, cleanTag, cleanTags, DEFAULT_REMOTE_PORT, findInstance, instancePlatform, INSTANCES_PATH, newId,
+  originParts, patchInstance, remoteOrigin, setCurrent, splitAddress, subnetPlaceholder, upsertInstance,
 } from '../lib/instances'
 
-// Adds an instance, or signs in again to an instance whose session expired (props.id). Shared by the mobile app and
-// the dashboard (PWA).
+// Adds an instance, or edits one (props.id): its name and tags, kept as they are, and its address and session, opened
+// again with the password (the way back of an expired session too). Shared by the mobile app and the dashboard (PWA).
 const props = defineProps<{ id?: string }>()
 const { t } = useI18n()
 const router = useRouter()
@@ -27,6 +27,30 @@ const host = ref(parts.host)
 const port = ref(parts.port)
 const name = ref(existing.value?.name ?? '')
 const password = ref('')
+
+/** Tags of the instance; the suggestions are those of the whole list, a new one is created by typing it. */
+const tags = ref<string[]>([...(existing.value?.tags ?? [])])
+const tagItems = computed(() => cleanTags([...allTags(), ...tags.value]))
+function addTag(tag: string) {
+  if (cleanTag(tag)) tags.value = cleanTags([...tags.value, tag])
+}
+
+/**
+ * The session has to be opened (password required): a new instance, an expired session or another address. Otherwise
+ * the name and the tags are saved as they are, and a password typed in signs in again.
+ */
+const addressChanged = computed(() => {
+  try {
+    return remoteOrigin(host.value, port.value) !== existing.value?.url
+  } catch {
+    return true
+  }
+})
+const signIn = computed(() => !existing.value || !!existing.value.expired || !existing.value.token || addressChanged.value)
+const passwordHelp = computed(() => {
+  if (!existing.value || existing.value.expired) return undefined
+  return addressChanged.value ? t('mobile.form.editAddressHelp') : t('mobile.form.editHelp')
+})
 const busy = ref(false)
 const error = ref('')
 
@@ -50,14 +74,18 @@ async function submit() {
   error.value = ''
   let origin: string
   try {
-    if (existing.value) {
-      origin = existing.value.url
-    } else {
-      splitTyped()
-      origin = remoteOrigin(host.value, port.value)
-    }
+    splitTyped()
+    origin = remoteOrigin(host.value, port.value)
+    if (!existing.value) assertRoom()
   } catch (e) {
     error.value = (e as Error).message
+    return
+  }
+  // Edited from the list, it goes back to the list; added, or signed in again from an expired session, it opens.
+  const back = !!existing.value && !existing.value.expired
+  if (existing.value && !signIn.value && !password.value) {
+    await patchInstance(existing.value.id, { name: name.value.trim() || existing.value.name, tags: cleanTags(tags.value) })
+    await router.replace(INSTANCES_PATH)
     return
   }
   busy.value = true
@@ -65,7 +93,7 @@ async function submit() {
     await health(origin)
     const { token, session } = await login(origin, password.value, await platform.deviceName())
     const host = await hostInfo(origin, token).catch(() => null)
-    // Signing in again: the previous session is closed on the daemon side, if it is still open.
+    // Signing in again: the previous session is closed on the daemon side (at its previous address), if still open.
     if (existing.value?.token) await logout(existing.value)
     const id = existing.value?.id ?? newId()
     await upsertInstance({
@@ -77,7 +105,12 @@ async function submit() {
       version: host?.version,
       expired: false,
       added: existing.value?.added ?? Date.now(),
+      tags: cleanTags(tags.value),
     })
+    if (back) {
+      await router.replace(INSTANCES_PATH)
+      return
+    }
     setCurrent(id)
     await router.replace('/')
   } catch (e) {
@@ -105,7 +138,9 @@ async function scan() {
     <div class="mx-auto w-full max-w-2xl">
       <header class="px-safe flex items-center gap-2 pt-3 pb-2">
         <UButton icon="i-lucide-chevron-left" color="neutral" variant="ghost" size="lg" :aria-label="t('common.back')" :to="INSTANCES_PATH" />
-        <h1 class="text-lg font-semibold text-highlighted">{{ existing ? t('mobile.instances.reconnect') : t('mobile.form.add') }}</h1>
+        <h1 class="text-lg font-semibold text-highlighted">
+          {{ !existing ? t('mobile.form.add') : existing.expired ? t('mobile.instances.reconnect') : t('mobile.instances.editTitle') }}
+        </h1>
       </header>
 
       <main class="px-safe space-y-5 py-3">
@@ -131,7 +166,6 @@ async function scan() {
                   autocapitalize="off"
                   autocorrect="off"
                   spellcheck="false"
-                  :disabled="!!existing"
                   @blur="splitTyped"
                 />
               </UFormField>
@@ -144,24 +178,29 @@ async function scan() {
                   inputmode="numeric"
                   maxlength="5"
                   autocomplete="off"
-                  :disabled="!!existing"
                 />
               </UFormField>
             </div>
             <p class="mt-2 text-sm text-muted">{{ t('mobile.form.addressHelp') }}</p>
           </div>
-          <UFormField v-if="!existing" :label="t('common.name')" :help="t('mobile.form.nameHelp')">
+          <UFormField :label="t('common.name')" :help="t('mobile.form.nameHelp')">
             <UInput v-model="name" placeholder="MacBook-Pro" size="xl" class="w-full" />
           </UFormField>
-          <UFormField :label="t('signIn.password')" required>
+          <UFormField :label="t('mobile.form.tags')" :help="t('mobile.form.tagsHelp')">
+            <UInputMenu
+              v-model="tags" :items="tagItems" multiple create-item icon="i-lucide-tag" size="xl" class="w-full"
+              :placeholder="tags.length ? undefined : t('mobile.form.tagsPlaceholder')" @create="addTag"
+            />
+          </UFormField>
+          <UFormField :label="t('signIn.password')" :help="passwordHelp" :required="signIn">
             <PasswordInput v-model="password" size="xl" class="w-full" autocomplete="current-password" />
           </UFormField>
 
           <UAlert v-if="error" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="error" />
 
           <UButton
-            type="submit" :label="t('common.signIn')" :color="platform.scan ? 'neutral' : 'primary'" :variant="platform.scan ? 'outline' : 'solid'"
-            size="xl" block :loading="busy" :disabled="!host || !port || !password"
+            type="submit" :label="signIn ? t('common.signIn') : t('common.save')" :color="platform.scan ? 'neutral' : 'primary'" :variant="platform.scan ? 'outline' : 'solid'"
+            size="xl" block :loading="busy" :disabled="!host || !port || (signIn && !password)"
           />
 
           <div class="rounded-lg bg-elevated p-4 text-sm text-muted space-y-2">

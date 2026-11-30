@@ -11,6 +11,8 @@ export const shell = reactive({
   address: '',
   /** Route of the instance list, null if there is only one. */
   switchTo: null as string | null,
+  /** Image of the application's icon, shown as the logo (header, menu); null: the terminal icon. */
+  logo: null as string | null,
   /**
    * Interface scale of the `auto` text size. 1 everywhere, except where the app knows the system shrinks it: the iPad
    * app running on a Mac (macOS draws it at 77 %).

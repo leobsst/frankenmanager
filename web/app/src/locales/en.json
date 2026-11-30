@@ -1390,13 +1390,17 @@
       "expired": "Session expired: sign in again",
       "unreachable": "Unreachable",
       "reconnect": "Sign in again",
+      "edit": "Edit",
+      "editTitle": "Edit the instance",
       "remove": "Remove from the app",
       "version": "FrankenManager mobile {version} ({build})",
-      "connect": "Connect",
       "removeTitle": "Remove {name} from the app?",
       "removeHelp": "Its session is closed on the machine, where FrankenManager keeps running. Pair it again to get it back.",
       "removeDemoHelp": "The demo and its simulated data are removed; you can start it again.",
-      "swipeRemove": "Remove"
+      "swipeRemove": "Remove",
+      "full": "{n} instances at most: remove one to add another.",
+      "filter": "Filter by tag",
+      "allTags": "All"
     },
     "form": {
       "add": "Add an instance",
@@ -1407,6 +1411,11 @@
       "port": "Port",
       "nameHelp": "Defaults to the machine's name.",
       "wrongPassword": "Wrong password.",
+      "tags": "Tags",
+      "tagsHelp": "To sort and filter the instance list.",
+      "tagsPlaceholder": "production, client…",
+      "editHelp": "Leave it empty to keep the current session; filled in, the instance signs in again.",
+      "editAddressHelp": "New address: the dashboard password is required to sign in there.",
       "firstTime": {
         "title": "First connection from this phone",
         "access": "On the machine: {access} and a password with {password}.",

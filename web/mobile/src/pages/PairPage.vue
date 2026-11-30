@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ApiError, hostInfo, logout, pair } from '@app/lib/api'
 import { deviceName } from '../lib/device'
-import { findByUrl, newId, setCurrent, upsertInstance } from '@app/lib/instances'
+import { assertRoom, findByUrl, newId, setCurrent, upsertInstance } from '@app/lib/instances'
 import { formatFingerprint, parsePairLink, type PairRequest } from '../lib/pairing'
 
 /**
@@ -48,6 +48,8 @@ async function confirm() {
   busy.value = true
   error.value = ''
   try {
+    // List full: refused before the code opens a session on the machine.
+    assertRoom(req.url)
     const { token, session } = await pair(req.url, req.code, await deviceName())
     const host = await hostInfo(req.url, token).catch(() => null)
     const prev = findByUrl(req.url)
@@ -62,6 +64,7 @@ async function confirm() {
       version: host?.version,
       expired: false,
       added: prev?.added ?? Date.now(),
+      ...(prev?.tags ? { tags: prev.tags } : {}),
     })
     setCurrent(id)
     await router.replace('/')
