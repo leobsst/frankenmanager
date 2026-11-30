@@ -15,12 +15,13 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 | `src/lib/instances.ts` | Storage of the instance list (Capacitor Preferences) and of their tokens (secure store), QR code scan and demo for the shared list |
 | `src/lib/secureStore.ts` | Keychain / Keystore access (`SecureStore` plugin of the app) |
 | `src/lib/pairing.ts` | Pairing link parsing, QR code scanner, `frankenmanager://` links |
-| `src/lib/nativeTabBar.ts`, `src/lib/nativeSegments.ts`, `src/lib/overlays.ts` | Native iOS tab bar and page tabs, hidden while a modal, the menu or a toast is open |
+| `src/lib/nativeTabBar.ts`, `src/lib/nativeSegments.ts`, `src/lib/overlays.ts` | Native iOS tab bar and page tabs: the tab bar hides while a modal or the menu is open; the page tabs hide when an overlay reaches them (toast, menu, tall modal) and darken under the backdrop of a modal that leaves them free |
+| `src/lib/backSwipe.ts` | Swipe from the left edge to go back to the previous page (iOS) |
 | `src/lib/splash.ts`, `src/lib/display.ts` | Splash screen hand-off, automatic text size of the iPad app on a Mac |
 | `src/lib/localNetwork.ts` | Private IPv4 network of the phone, for the address placeholder of the add form (`192.168.0.x`) |
 | `src/lib/share.ts` | Share sheet of a file (the WebView ignores the downloads of the page): the logs export, and the S3 object downloads, fetched natively into a temporary file first |
-| `src/lib/externalLinks.ts` | External links (documentation, S3 objects, sites…) opened in the browser built into the app (`@capacitor/browser`: SFSafariViewController on iOS, Custom Tabs on Android), not the phone's default browser |
-| `ios/`, `android/` | Native projects, with the app's own plugins (`NativeTabBarPlugin.swift`, `NativeSegmentsPlugin.swift`, `SecureStorePlugin.swift`, `SecureStorePlugin.java`, `LocalNetworkPlugin.swift`, `LocalNetworkPlugin.java`, `FileSharePlugin.swift`, `FileSharePlugin.java`) |
+| `src/lib/externalLinks.ts` | External links (documentation, S3 objects, sites…) opened in the browser built into the app, not the phone's default browser: on iOS, Safari in a sheet over the app, full screen for GitHub (`InAppBrowserPlugin.swift`); on Android, Custom Tabs (`@capacitor/browser`) |
+| `ios/`, `android/` | Native projects, with the app's own plugins (`NativeTabBarPlugin.swift`, `NativeSegmentsPlugin.swift`, `InAppBrowserPlugin.swift`, `BackSwipePlugin.swift`, `SecureStorePlugin.swift`, `SecureStorePlugin.java`, `LocalNetworkPlugin.swift`, `LocalNetworkPlugin.java`, `FileSharePlugin.swift`, `FileSharePlugin.java`) |
 | `scripts/` | Version and build number, iOS signing, extra icons |
 | `assets/` | Sources of the icons and splash screens |
 
@@ -28,17 +29,27 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 
 - **Instances**: the list of machines with their state (stack running or stopped, number of domains, unreachable,
   session expired). An instance is added by scanning the pairing QR code of its dashboard, or with its address and
-  the dashboard password. The daemon answers a session token (Bearer), listed in the devices of the dashboard.
+  the dashboard password. The daemon answers a session token (Bearer), listed in the devices of the dashboard. A tap
+  opens an instance; its actions (Modifier: name, tags, address and sign-in again, on its own
+  page; Retirer) open in the system's own action list (`@capacitor/action-sheet`) from its button or a long press on the
+  row, which gives a haptic click (`@capacitor/haptics`); a swipe to the left removes it. Tags sort the list: chips
+  above it filter on one of them (« Toutes » by default, fixed, the others scrolling beside it). The list holds 20
+  instances at most.
 - **Dashboard**: every page of the dashboard, on the chosen instance. The instance block of the sidebar
   ("Changer d’instance") goes back to the list. Destructive actions ask for the password again (`X-FM-Password`).
-- **Native tab bar on iPhone**: `ios/App/App/NativeTabBarPlugin.swift` lays a real `UITabBar` over the web view,
-  Liquid Glass from iOS 26 on (classic blurred look before). It replaces the HTML bar (Aperçu, Projets, Services,
-  Réglages, with SF Symbols), follows the open page, takes the primary colour of the app, and hides while a modal or
-  the menu is open. On Android, in the browser and on iPad (sidebar), the bar stays in HTML.
+- **Native tab bar on iPhone**: `ios/App/App/NativeTabBarPlugin.swift` lays a real tab bar over the web view. From
+  iOS 26 on, the Liquid Glass bar of a `UITabBarController` (lying over the page, only its bar takes the touches),
+  Réglages apart in its own glass button at the end (iOS 27: the prominent tab, `prominentTabIdentifier`; iOS 26,
+  where only search stands apart: a `UISearchTab` that opens no search field); before iOS 26, a classic `UITabBar`. It replaces the HTML bar (Aperçu, Projets, Services, Réglages, with SF Symbols), follows the
+  open page, takes the primary colour of the app, and hides while a modal or the menu is open. On Android, in the browser and on iPad (sidebar), the bar stays in HTML.
 - **Native page tabs on iPhone**: `ios/App/App/NativeSegmentsPlugin.swift` pins a `UISegmentedControl` below the
   header, the content scrolling under it; it scrolls sideways when the labels are long. The pages show it through
   `PageTabs` (`web/app`, `shell.pageTabs`) at phone width; on Android and in the browser it is drawn in HTML, and
-  from the tablet up the tabs stay underlined.
+  from the tablet up the tabs stay underlined. Under a modal that leaves it free, it stays and darkens with the colour
+  of the backdrop (taps pass through to it); it hides when a toast, the menu or a tall modal reaches it.
+- **Back swipe on iOS**: a swipe from the left edge goes back to the previous page (`BackSwipePlugin.swift`, the
+  back-forward gesture of the web view), from one dashboard page to the previous one only (never back to the
+  instance list), and not while a modal, the menu or the lock screen is open. The native bars hide during the swipe.
 - **Text size and zoom**: the size of Settings is a CSS zoom of the page on every platform (the native `pageZoom`
   of the WebView kept the layout at the unzoomed width: the iPad app on a Mac overflowed its window). Pinching is
   allowed (`zoomEnabled`, `ignoresViewportScaleLimits`); `maximum-scale=1` only stops iOS zooming in on a field.
