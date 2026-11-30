@@ -1,0 +1,132 @@
+name: Notify
+
+# Push notification of a new version to the mobile app (OneSignal, web/mobile/src/lib/push.ts), sent only to the
+# devices it concerns, through two tags each device keeps up to date (versions as numbers: X.Y.Z → X*1000000 + Y*1000 + Z):
+#   daemon_min   the oldest daemon version among its instances: a daemon release reaches the devices with at least
+#                one instance older than it
+#   app_version  the version of the app: a new app version reaches the devices still on an older one
+#
+# A daemon release notifies by itself once published (a draft when its notes are published), never a prerelease. A
+# new version of the app is announced from the Actions UI once it is live in the stores (after their review), for
+# one platform or both.
+#
+# Setup (repository Settings › Secrets and variables › Actions): the ONESIGNAL_APP_ID variable and the
+# ONESIGNAL_API_KEY secret (an App API key), both from the OneSignal app (Settings › Keys & IDs). Optional variables:
+# APP_STORE_URL and PLAY_STORE_URL, the store pages opened by a tap on the notification of a new app version.
+# Without the App ID or the key, nothing is sent.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "What is new"
+        type: choice
+        options: [app, daemon]
+        default: app
+      version:
+        description: "Version, e.g. 1.2.0 (a leading v is ignored)"
+        required: true
+        type: string
+      platform:
+        description: "Devices to notify (a new app version: the stores where it is live)"
+        type: choice
+        options: [all, ios, android]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notify-${{ github.event.release.tag_name || inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  push:
+    name: Send the push notification
+    runs-on: ubuntu-latest
+    # Daemon releases only (vX.Y.Z tags, not mobile-vX.Y.Z), never a prerelease.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v'))
+    steps:
+      - name: Send
+        env:
+          ONESIGNAL_APP_ID: ${{ vars.ONESIGNAL_APP_ID }}
+          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+          APP_STORE_URL: ${{ vars.APP_STORE_URL }}
+          PLAY_STORE_URL: ${{ vars.PLAY_STORE_URL }}
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ github.event_name == 'release' && 'daemon' || inputs.target }}
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
+          PLATFORM: ${{ inputs.platform || 'all' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$ONESIGNAL_APP_ID" ] || [ -z "$ONESIGNAL_API_KEY" ]; then
+            echo "::notice::No ONESIGNAL_APP_ID variable or ONESIGNAL_API_KEY secret: no notification sent."
+            exit 0
+          fi
+
+          VERSION="${VERSION#v}"
+          if ! [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            if [ "$EVENT" = release ]; then
+              echo "::notice::Release ${VERSION} is not an X.Y.Z version: no notification sent."
+              exit 0
+            fi
+            echo "::error::Invalid version '${VERSION}': X.Y.Z expected."
+            exit 1
+          fi
+          NUMBER=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
+
+          # One message per store for a new app version (each opens its own store page), one for all for the daemon.
+          if [ "$TARGET" = daemon ]; then
+            TAG=daemon_min
+            HEADING_FR="Nouvelle version du daemon"
+            HEADING_EN="New daemon version"
+            CONTENT_FR="FrankenManager ${VERSION} est disponible : au moins une de vos instances peut être mise à jour."
+            CONTENT_EN="FrankenManager ${VERSION} is out: at least one of your instances can be updated."
+            PLATFORMS=(all)
+          else
+            TAG=app_version
+            HEADING_FR="Nouvelle version de l’app"
+            HEADING_EN="New app version"
+            CONTENT_FR="FrankenManager ${VERSION} est disponible sur votre téléphone : mettez l’app à jour."
+            CONTENT_EN="FrankenManager ${VERSION} is available for your phone: update the app."
+            if [ "$PLATFORM" = all ]; then PLATFORMS=(ios android); else PLATFORMS=("$PLATFORM"); fi
+          fi
+
+          for P in "${PLATFORMS[@]}"; do
+            case "$P" in
+              ios) DEVICES='{"isIos": true, "isAndroid": false}'; URL="$APP_STORE_URL" ;;
+              android) DEVICES='{"isIos": false, "isAndroid": true}'; URL="$PLAY_STORE_URL" ;;
+              *) DEVICES='{}'; URL="" ;;
+            esac
+            if [ "$TARGET" = app ] && [ -n "$URL" ] && ! [[ "$URL" =~ ^https:// ]]; then
+              echo "::error::The store URL of ${P} must start with https://."
+              exit 1
+            fi
+            BODY=$(jq -n \
+              --arg app "$ONESIGNAL_APP_ID" --arg tag "$TAG" --arg number "$NUMBER" --arg kind "$TARGET" \
+              --arg version "$VERSION" --arg url "$URL" \
+              --arg hfr "$HEADING_FR" --arg hen "$HEADING_EN" --arg cfr "$CONTENT_FR" --arg cen "$CONTENT_EN" \
+              --argjson devices "$DEVICES" '{
+                app_id: $app,
+                target_channel: "push",
+                filters: [{ field: "tag", key: $tag, relation: "<", value: $number }],
+                headings: { en: $hen, fr: $hfr },
+                contents: { en: $cen, fr: $cfr },
+                data: ({ kind: $kind, version: $version } + (if $url != "" then { url: $url } else {} end)),
+                small_icon: "ic_stat_notification",
+                collapse_id: ($kind + "-update")
+              } + $devices')
+
+            RESPONSE=$(curl -sS --fail-with-body -X POST "https://api.onesignal.com/notifications?c=push" \
+              -H "Authorization: Key ${ONESIGNAL_API_KEY}" -H "Content-Type: application/json" --data "$BODY")
+            ID=$(jq -r '.id // empty' <<< "$RESPONSE")
+            if [ -n "$ID" ]; then
+              echo "Sent (${TARGET} ${VERSION}, ${P}): notification ${ID}."
+            else
+              # No device concerned (all up to date) is not a failure.
+              echo "::notice::Nothing sent (${TARGET} ${VERSION}, ${P}): $(jq -c '.errors // .' <<< "$RESPONSE")"
+            fi
+          done

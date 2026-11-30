@@ -1572,6 +1572,7 @@ Releases are published by the `Release` workflow, run manually from the GitHub A
 - `version`: `X.Y.Z`, or `X.Y.Z-suffix` for a pre-release (e.g. `1.2.0-rc.1`).
 - `changelog` (optional): Markdown inserted as the release notes' *What's Changed* section. GitHub only offers single-line text inputs, so this suits short notes: type `\n` for line breaks in the UI field, or pass a file from the CLI, which keeps real line breaks: `gh workflow run release.yml -f version=1.2.0 -f changelog="$(cat notes.md)"`. When empty, the version's section of `CHANGELOG.md` is used.
 - `draft` (optional): creates the release as a draft, with its binaries attached. Open it from the *Releases* page, write the notes in GitHub's Markdown editor (with preview), then click *Publish release*. The `v<version>` tag is only created at that point.
+- Once published (not a pre-release), the `Notify` workflow sends a push notification to the mobile apps that have at least one instance on an older daemon (OneSignal: the `ONESIGNAL_APP_ID` variable and the `ONESIGNAL_API_KEY` secret; without them it sends nothing). A new version of the mobile app is announced from the same workflow, run by hand once it is live in the stores. See `web/mobile/README.md` › *Update notifications*.
 
 ## Platform Support
 
