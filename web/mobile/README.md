@@ -104,7 +104,8 @@ for a whole series. The taps match the labels of that language. The iPhone Duo s
 `pnpm store:screenshots` (`scripts/store/screenshots.sh`, about 15 minutes) takes the whole set of `store/screenshots/`
 this way: it builds the screenshot variant for the simulator, captures the six screens in both themes and both
 languages on the iPhone 17 Pro, iPhone 17 Pro Max, iPhone Duo and iPad Pro 13-inch (M5) simulators (`capture.sh`, the
-app installed again for default preferences), cuts each pair along the diagonal (`mix.sh`) and renders the hero image
+app installed again for default preferences; a missing simulator, or one left on an iOS runtime Xcode no longer has,
+is created first under that name on the newest iOS its model supports), cuts each pair along the diagonal (`mix.sh`) and renders the hero image
 (`hero.mjs`, from `hero.html`). It needs ImageMagick 7 and the Chromium of Playwright (`pnpm exec playwright install
 chromium`), and leaves the iOS project on the screenshot build: run `pnpm ios` before an archive.
 
