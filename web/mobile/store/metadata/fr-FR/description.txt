@@ -7,7 +7,7 @@ Essayez d’abord
 Pas encore d’instance ? « Essayer la démo » ouvre une instance simulée : parcourez toutes les pages et lancez des actions sur des projets fictifs, sans serveur.
 
 Toutes vos instances au même endroit
-Ajoutez autant de machines que vous voulez — votre poste, celui d’un collègue, un serveur de test — et passez de l’une à l’autre d’un geste.
+Ajoutez jusqu’à 20 machines — votre poste, celui d’un collègue, un serveur de test —, classez-les par tags, et passez de l’une à l’autre d’un geste.
 
 Ce que vous pouvez faire
 • Démarrer, arrêter et redémarrer la stack, ou un seul conteneur
@@ -16,10 +16,10 @@ Ce que vous pouvez faire
 • Renouveler les certificats SSL et partager l’autorité de certification locale avec vos appareils
 • Gérer les bases de données et leurs utilisateurs (MariaDB, MySQL, PostgreSQL), les clés Redis et les buckets S3
 • Modifier et vérifier les Caddyfiles des sites
-• Être prévenu quand une nouvelle version de FrankenManager est disponible
+• Recevoir une notification quand une nouvelle version de FrankenManager est disponible pour une de vos machines
 
 Respect de la vie privée
-L’app ne parle qu’aux instances FrankenManager que vous ajoutez, en HTTPS. Pas de compte, pas de statistiques, pas de pistage : rien ne nous est envoyé, ni à personne d’autre.
+L’app ne parle qu’aux instances FrankenManager que vous ajoutez, en HTTPS. Pas de compte, pas de publicité, pas de pistage. Les notifications de mise à jour passent par OneSignal, qui ne connaît que des numéros de version : jamais l’adresse ni le nom de vos machines.
 
 Prérequis
 • FrankenManager 0.15.0 ou plus récent sur la machine à piloter

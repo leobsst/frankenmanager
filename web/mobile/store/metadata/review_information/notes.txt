@@ -8,4 +8,4 @@ To review the app, use its built-in demo mode (no instance, account or password 
 
 Pairing by QR code (the main way to connect in real use) needs the dashboard of a computer running FrankenManager: "Remote access" > "Pair a device" shows a one-time QR code that the app scans. The camera is used only for that scan. The demo shows that screen from the dashboard side ("Remote access" > "Pair a device").
 
-The app collects no data: it only talks to the instances the user adds.
+Besides the instances the user adds, the app only talks to OneSignal, for notifications of new versions (of FrankenManager and of the app). The permission is asked at first launch and can be changed in Settings > Notifications; the demo works whether it is granted or not. OneSignal receives version numbers only: no address, name or account.

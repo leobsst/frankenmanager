@@ -7,7 +7,7 @@ Try it first
 No instance yet? "Try the demo" opens a simulated instance: browse every page and run actions on fictional projects, without a server.
 
 Every instance in one place
-Add as many machines as you like — your workstation, a teammate's, a test server — and switch between them in a tap.
+Add up to 20 machines — your workstation, a teammate's, a test server — sort them with tags, and switch between them in a tap.
 
 What you can do
 • Start, stop and restart the stack, or a single container
@@ -16,10 +16,10 @@ What you can do
 • Renew SSL certificates and share the local certificate authority with your devices
 • Manage databases and users (MariaDB, MySQL, PostgreSQL), Redis keys and S3 buckets
 • Edit and validate site Caddyfiles
-• Get told when a new FrankenManager release is out
+• Get a notification when a new version of FrankenManager is out for one of your machines
 
 Private by design
-The app talks only to the FrankenManager instances you add, over HTTPS. No account, no analytics, no tracking: nothing is sent to us or to anyone else.
+The app talks only to the FrankenManager instances you add, over HTTPS. No account, no ads, no tracking. The update notifications go through OneSignal, which only learns version numbers: never the address or the name of your machines.
 
 Requirements
 • FrankenManager 0.15.0 or later on the machine to manage
