@@ -11,7 +11,6 @@ Everything App Store Connect asks for the FrankenManager app, in English (`en-US
 | `promotional_text.txt` | Promotional Text (editable without a new version) | 170 characters |
 | `description.txt` | Description | 4,000 characters |
 | `keywords.txt` | Keywords (comma-separated, no spaces needed) | 100 bytes |
-| `release_notes.txt` | What's New in This Version | 4,000 characters |
 | `support_url.txt` | Support URL | — |
 | `marketing_url.txt` | Marketing URL | — |
 | `privacy_url.txt` | Privacy Policy URL | — |
@@ -22,7 +21,23 @@ The privacy policy is [`PRIVACY.md`](PRIVACY.md) (English, then French), linked 
 
 ## App Privacy
 
-Answer **"No, we do not collect data from this app"**: the app has no account, analytics, advertising, crash reporting or third-party SDK sending data; it only talks to the user's own instances, and data that never leaves the device (or goes only to a server the user runs) is not "collected" in Apple's sense.
+Answer **"Yes, we collect data from this app"**, for the update notifications only (OneSignal SDK, `src/lib/push.ts`). The
+data types are those the privacy manifests of the OneSignal frameworks in the app declare (`PrivacyInfo.xcprivacy`,
+also in the Privacy Report of an Xcode archive), plus the Device ID:
+
+| Data type | Purpose | Linked to the user | Used for tracking |
+|---|---|---|---|
+| Identifiers › **User ID** (the `onesignal_id`, a random id: the app never calls `OneSignal.login()`) | App Functionality | No | No |
+| Identifiers › **Device ID** (the subscription id and the APNs push token of the installation) | App Functionality | No | No |
+| Usage Data › **Product Interaction** (app opens, notifications received and opened) | Analytics | No | No |
+
+The SDK's manifests declare only the User ID; the Device ID is declared too because the subscription id and the push
+token belong to the device. Declaring more than the manifests is harmless, declaring less is not.
+
+Not declared: **Purchase History**, listed by the SDK's manifest for in-app purchases, which the app has none of; the
+**location** (`OneSignalLocation`), left out of the build. The version tags (`app_version`, `daemon_min`) are numbers
+of software versions, not data about the user. Everything else stays between the device and the user's own instances,
+which is not "collected" in Apple's sense. The privacy policy (`PRIVACY.md`) says the same.
 
 ## Age rating
 
@@ -45,11 +60,12 @@ Contact information (first name, last name, phone, email) is entered in App Stor
 
 `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` (1024 × 1024, no transparency), with its dark and tinted variants. Nothing to upload separately: App Store Connect takes it from the build.
 
-## Screenshots (`screenshots/<locale>/`)
+## Screenshots (`screenshots/ios/<locale>/`)
 
-The app runs on iPhone and iPad, so both sets are required, portrait, 1 to 10 per locale. Seven per device and
-locale: a hero image first (`00_hero`), then six shots taken from the demo mode (fictional data only) in the iOS
-Simulator, with the native tab bar and page tabs on iPhone. Each shot shows both themes, cut along the diagonal: light
+The app runs on iPhone and iPad, so both sets are required, portrait, 1 to 10 per locale. Six per device and
+locale: a hero image first (`00_hero`), then five shots taken from the demo mode (fictional data only) in the iOS
+Simulator, with the native tab bar and page tabs on iPhone (no notification prompt: the screenshot build leaves the
+notifications out). Each shot shows both themes, cut along the diagonal: light
 above, dark below. The hero image is not a raw shot: the app icon and a headline over the brand gradient,
 , above two devices showing the overview in light and the containers in dark (HTML rendered at the size of
 each device).
@@ -58,14 +74,18 @@ each device).
 |---|---|---|---|
 | iPhone 6.9" | iPhone 17 Pro Max | 1320 × 2868 | `<lang>_iphone69_0N_*.png` |
 | iPhone 6.1" / 6.3" (Dynamic Island) | iPhone 17 Pro | 1206 × 2622 | `<lang>_iphone63_0N_*.png` |
-| iPhone Duo (folded) | iPhone Duo | 1398 × 2034 | `<lang>_iphoneduo_0N_*.png` |
+| iPhone Duo (inner, landscape) | iPhone Duo | 2853 × 2007 | `<lang>_iphoneduo_0N_*.png` |
 | iPad 13" | iPad Pro 13-inch (M5) | 2064 × 2752 | `<lang>_ipad13_0N_*.png` |
 
-`<lang>` is `en` or `fr`, then `00_hero`, `01_overview`, `02_projects`, `03_containers`, `04_add_project`, `05_pairing`,
-`06_ssl`, in `en-US` and `fr-FR`. fastlane deliver tells the device from the image size; the number sets the order.
-Apple scales the 6.9" set down for the sizes without their own set. The iPhone Duo set is the folded screen: the
-unfolded one (2007 × 2853) needs Simulator.app to unfold the device. To take them all again: `pnpm store:screenshots` (see "Screenshot
-builds" in [`../README.md`](../README.md)). Never use a real machine's domains.
+`<lang>` is `en` or `fr`, then `00_hero`, `01_instances`, `02_overview`, `03_containers`, `04_add_project`,
+`05_settings`, in `en-US` and `fr-FR` (the list in `scripts/store/screens.sh`). `pnpm store:upload` publishes them
+(see "Screenshot builds" in [`../README.md`](../README.md)); the number sets the order. The Android set, the same
+screens (9:16, the 10" tablet in 16:9 landscape), is in `screenshots/android/<locale>/`, for the Play Console.
+Apple scales the 6.9" set down for the sizes without their own set. Each iPhone Duo image is a montage over the brand
+gradient (`scripts/store/duo.mjs`): the device unfolded (inner screen) and, in front, folded (outer screen), at the
+inner landscape size; its hero adds the headline. To take them all again: `pnpm store:screenshots` (see "Screenshot
+builds" in [`../README.md`](../README.md)); the iPhone Duo is folded or unfolded by hand in DeviceHub (Simulator.app before
+Xcode 27) when the script asks for it. Never use a real machine's domains.
 
 ## Version
 

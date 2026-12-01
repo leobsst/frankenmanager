@@ -43,6 +43,10 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
   Réglages apart in its own glass button at the end (iOS 27: the prominent tab, `prominentTabIdentifier`; iOS 26,
   where only search stands apart: a `UISearchTab` that opens no search field); before iOS 26, a classic `UITabBar`. It replaces the HTML bar (Aperçu, Projets, Services, Réglages, with SF Symbols), follows the
   open page, takes the primary colour of the app, and hides while a modal or the menu is open. On Android, in the browser and on iPad (sidebar), the bar stays in HTML.
+- **Settings without an instance**: the settings of the device (theme, language, lock, notifications, cache) open from
+  the instance list too (`/instances/parametres`, `AppSettingsPage.vue`). On iOS 26 and later, through a Liquid Glass
+  bubble alone where Réglages sits apart in the dashboard (`GlassBubbleHost`, a single-tab bar would be centred with
+  its title); elsewhere (Android, iPad, before iOS 26, the installed dashboard), through a floating round button.
 - **Native page tabs on iPhone**: `ios/App/App/NativeSegmentsPlugin.swift` pins a `UISegmentedControl` below the
   header, the content scrolling under it; it scrolls sideways when the labels are long. The pages show it through
   `PageTabs` (`web/app`, `shell.pageTabs`) at phone width; on Android and in the browser it is drawn in HTML, and
@@ -54,6 +58,13 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 - **Text size and zoom**: the size of Settings is a CSS zoom of the page on every platform (the native `pageZoom`
   of the WebView kept the layout at the unzoomed width: the iPad app on a Mac overflowed its window). Pinching is
   allowed (`zoomEnabled`, `ignoresViewportScaleLimits`); `maximum-scale=1` only stops iOS zooming in on a field.
+- **Downloads and cache**: the WebView ignores the downloads of the page, so the logs export and the S3 objects are
+  written to a file handed to the share sheet (`FileSharePlugin.swift`, `FileSharePlugin.java`; the S3 download in an
+  ephemeral session on iOS, never in an HTTP cache). An S3 download shows its progress in a toast (received, total,
+  percentage, time); dismissing it asks whether to cancel the download (`cancelDownload`). Those files are deleted at launch and ten minutes after being
+  shared (when the next one is written). Settings › Stockage shows the size of the app's cache and empties it (those
+  files and the WebView's HTTP cache; the instances, their sessions and the preferences stay). The API answers
+  `Cache-Control: no-store`: no data of an instance is kept by the WebView.
 - **Demo mode**: "Try the demo" on the instance list (see below).
 - Left out of the app: updating FrankenManager (`sudo frankenmanager update` on the machine). Changing the dashboard
   password signs the app out too: sign in again, or pair again.
@@ -83,9 +94,9 @@ added again fresh.
 
 ### Screenshot builds
 
-`pnpm build:screenshots` (inside `web/mobile`: `vite build --mode screenshots`, then `cap sync ios`) adds a hook for
-the App Store screenshots, left out of the other builds: a link opens a page of the demo, in a language, after tapping
-buttons by their label. In the iOS Simulator, write it to the app preferences (no confirmation prompt, unlike
+`pnpm build:screenshots` (inside `web/mobile`: `vite build --mode screenshots`, then `cap sync`) adds a hook for
+the store screenshots, left out of the other builds: a link opens a page of the demo, in a language (`lang`) and a
+theme (`theme`: light or dark), after tapping buttons by their label. In the iOS Simulator, write it to the app preferences (no confirmation prompt, unlike
 `xcrun simctl openurl`). The preferences domain is the app identifier: `IOS_BUNDLE_ID` when set, otherwise
 `dev.frankenmanager.mobile`.
 
@@ -99,17 +110,45 @@ xcrun simctl io <device> screenshot shot.png
 
 Launch the app in the language of the series (`-AppleLanguages`): the `lang` parameter of the link is not enough
 for a whole series. The taps match the labels of that language. The iPhone Duo simulator (runtime
-`iOS-27-2-iPhone19-4`) has two screens: `xcrun simctl io <device> screenshot --display=1` takes the folded one.
+`iOS-27-2-iPhone19-4`) has two screens, the inner one (unfolded, 2007 × 2853) and the outer one (folded, 1398 × 2034):
+`xcrun simctl io <device> screenshot --display=<n>` takes one, whose number changes from one simulator to another.
+Only the simulator app folds or unfolds it (DeviceHub since Xcode 27, Simulator.app before), and the simulator
+restarts in the state it was left in.
 
-`pnpm store:screenshots` (`scripts/store/screenshots.sh`, about 15 minutes) takes the whole set of `store/screenshots/`
-this way: it builds the screenshot variant for the simulator, captures the six screens in both themes and both
-languages on the iPhone 17 Pro, iPhone 17 Pro Max, iPhone Duo and iPad Pro 13-inch (M5) simulators (`capture.sh`, the
-app installed again for default preferences; a missing simulator, or one left on an iOS runtime Xcode no longer has,
-is created first under that name on the newest iOS its model supports), cuts each pair along the diagonal (`mix.sh`) and renders the hero image
-(`hero.mjs`, from `hero.html`). It needs ImageMagick 7 and the Chromium of Playwright (`pnpm exec playwright install
-chromium`), and leaves the iOS project on the screenshot build: run `pnpm ios` before an archive.
+`pnpm store:screenshots [ios|android|all]` (`scripts/store/screenshots.sh`, all by default, about 15 minutes per
+platform) takes the whole set this way: it builds the screenshot variant, captures the five screens (`screens.sh`, the
+same on both platforms) in both themes and both languages, cuts each pair along the diagonal (`mix.sh`), renders the
+hero image (`hero.mjs`, from `hero.html`) and removes the alpha channel (App Store Connect refuses it). The output
+folders are created when missing.
 
-The shots of `store/screenshots/` were taken this way (iPhone 17 Pro Max, iPhone 17 Pro, iPhone Duo and iPad Pro
+- **iOS** (`store/screenshots/ios/<locale>/`): the iPhone 17 Pro, iPhone 17 Pro Max, iPhone Duo and iPad Pro
+  13-inch (M5) simulators (`capture.sh`, the app installed again for default preferences; a missing simulator, or one left on an
+  iOS runtime Xcode no longer has, is created first under that name on the newest iOS its model supports; each one
+  restarted first, so no system alert left by an earlier run covers the shots). The iPhone Duo is taken on both
+  screens, the script opening DeviceHub (Simulator.app before Xcode 27) to have it folded or unfolded when the screen it
+  needs is off, then going on by itself once it is, then each pair put
+  together over the gradient (`duo.mjs`, 2853 × 2007). The App Store asks for screen sizes, not iOS versions: the same
+  images serve the devices without Liquid Glass.
+- **Android** (`store/screenshots/android/<locale>/`): three emulators, in the ratios Google Play asks (phone 1080×1920
+  and 7" tablet 1152×2048 in 9:16, 10" tablet 2560×1440 in landscape 16:9, its hero image laid out for it), created
+  when missing on the newest system image installed
+  (`capture-android.sh`: no window, status bar frozen at 9:41, each link sent as an explicit intent with its language
+  and theme). The SDK Command-line Tools are installed into the SDK when missing (`android-tools.mjs`, from Google's
+  SDK index, SHA-1 checked). Needs the Android SDK and the JDK of Android Studio (or `ANDROID_HOME`, `JAVA_HOME`).
+
+It needs ImageMagick 7 and the Chromium of Playwright (`pnpm exec playwright install chromium`), and leaves the native
+projects on the screenshot build: run `pnpm ios` / `pnpm android` before an archive.
+
+`pnpm store:upload` (`scripts/store/upload-ios.mjs`) then publishes the iOS screenshots to App Store Connect, through
+its API: for each language of the app version being prepared (or rejected), the screenshots of each screen size are
+replaced by those of `store/screenshots/ios/<locale>/`, in their order (the hero first), and the script waits until Apple
+has processed them. `--dry-run` only says what it would do. It needs an App Store Connect API key with the App Manager
+role (Users and Access › Integrations): `ASC_ISSUER_ID`, `ASC_KEY_ID` and `ASC_KEY_PATH` (its `.p8` file) in
+`.env.local`. The sizes: `iphone69` → `APP_IPHONE_67`, `iphone63` → `APP_IPHONE_61` (the one required), `ipad13` →
+`APP_IPAD_PRO_3GEN_129`. The iPhone Duo has no screenshot type in the API yet (4.6): its screenshots are added by hand.
+The Android screenshots are published by hand in the Play Console.
+
+The shots of `store/screenshots/ios/` were taken this way (iPhone 17 Pro Max, iPhone 17 Pro, iPhone Duo and iPad Pro
 13-inch simulators, status bar set with `xcrun simctl status_bar … override --time 9:41`). Each one mixes the two
 themes: the app follows the system theme, so one shot is taken in light, then `xcrun simctl ui <device> appearance
 dark` and a second shot of the same screen, a second later. The two are then cut along the diagonal (light above,
@@ -271,6 +310,11 @@ launch, iOS asks for local network access: accept it. On the iPhone, approve the
 VPN & Device Management, and turn the developer mode on.
 
 ### Android
+
+The app draws under the status and navigation bars on every Android version (`EdgeToEdge.enable` in
+`MainActivity.java`, as Android 15 and later impose), its page keeping clear of them with the safe-area variables that
+Capacitor injects (`main.css`, `capacitor-android`); the icons of the bars follow the app's theme
+(`src/lib/systemBars.ts`).
 
 ```bash
 pnpm --dir web mobile:android   # version, build, cap sync android
