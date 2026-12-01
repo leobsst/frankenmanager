@@ -10,6 +10,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { openPairing, scanPairing } from './pairing'
 import { DEMO_ID, DEMO_URL, isDemoUrl } from '../demo'
 import { resetDemo } from '../demo/server'
+import { settingsTab } from './nativeTabBar'
 
 /**
  * Storage of the instances in the mobile app (the list and its pages are shared: web/app/src/lib/instances.ts). The
@@ -100,4 +101,6 @@ export const mobilePlatform: InstancePlatform = {
   // The system's own action list; in the browser (pnpm dev), the HTML menu.
   actions: Capacitor.isNativePlatform() ? nativeActions : undefined,
   pressFeedback: Capacitor.isNativePlatform() ? () => void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}) : undefined,
+  // The floating button, except where the native tab bar shows Réglages in its own bubble (iOS 26 and later).
+  settingsButton: () => !settingsTab.value,
 }

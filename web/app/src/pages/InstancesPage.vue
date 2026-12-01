@@ -6,9 +6,10 @@ import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { client, logout, type HostInfo, type Status } from '../lib/api'
 import { formatNumber } from '../i18n'
+import { toast } from '../composables/useFm'
 import {
   addDemoInstance, ADD_INSTANCE_PATH, allTags, current, displayAddress, displayName, homeInstance, instancePlatform, instancesFull, isDemo,
-  MAX_INSTANCES, noteVersion, removeInstance, setCurrent, signInPath, store, tagFilter, type Instance,
+  MAX_INSTANCES, noteVersion, removeInstance, setCurrent, signInPath, store, tagFilter, type Instance, APP_SETTINGS_PATH
 } from '../lib/instances'
 import { shell } from '../lib/shell'
 
@@ -80,6 +81,14 @@ async function refresh() {
   refreshing.value = false
 }
 onMounted(refresh)
+// An instance added while the list is shown (pairing link, the demo of the screenshot builds): asked in turn, instead
+// of staying on its skeleton.
+watch(() => store.list.map((i) => i.id), (ids, previous) => {
+  for (const id of ids) {
+    const inst = store.list.find((i) => i.id === id)
+    if (inst && !previous.includes(id) && !probes[id]) void probe(inst)
+  }
+})
 // The dashboard's machine signed in, or lost its session: asked again.
 watch(() => platform.homeState?.(), () => {
   const home = homeInstance()
@@ -89,9 +98,30 @@ watch(() => platform.homeState?.(), () => {
 /** Name of an instance in the list: the dashboard's machine takes its host name once known. */
 const nameOf = (inst: Instance) => (inst.home && probes[inst.id]?.hostname) || displayName(inst)
 
-/** Opens the dashboard on this instance, or its sign-in again if the session expired. */
+/**
+ * Opens the dashboard on this instance, or its sign-in again if the session expired. An instance that did not answer
+ * (or is still being asked) is asked again first, its row back on its skeleton: it opens only if it answers now,
+ * otherwise a toast says so and the list stays.
+ */
+const opening = ref('')
 async function open(inst: Instance) {
   if (inst.expired) return router.push(signInPath(inst.id))
+  if (opening.value) return
+  const known = probes[inst.id]?.state
+  if (known === 'offline' || known === 'loading' || !known) {
+    opening.value = inst.id
+    try {
+      await probe(inst)
+    } finally {
+      opening.value = ''
+    }
+    const p = probes[inst.id]
+    if (p?.state === 'expired') return router.push(signInPath(inst.id))
+    if (p?.state === 'offline') {
+      toast('error', t('mobile.layout.unreachable', { name: nameOf(inst) }), p.error)
+      return
+    }
+  }
   setCurrent(inst.id)
   await router.push('/')
 }
@@ -124,6 +154,9 @@ const actions = (inst: Instance): Action[] => (removable(inst) ? [
 ] : [])
 const menu = (inst: Instance): DropdownMenuItem[] =>
   actions(inst).map((a) => ({ label: a.label, icon: a.icon, onSelect: a.run, ...(a.destructive ? { color: 'error' as const } : {}) }))
+
+/** Floating button to the settings of the device (see the template). */
+const settingsButton = computed(() => platform.settingsButton?.() ?? false)
 
 /** The list is full (MAX_INSTANCES): adding is replaced by a note. */
 const full = computed(instancesFull)
@@ -269,7 +302,10 @@ const dot: Record<Probe['state'], string> = {
 
 <template>
   <!-- No text selection nor iOS callout: the rows react to long presses (actions menu). -->
-  <div class="fixed inset-0 overflow-y-auto pt-safe pb-safe select-none [-webkit-touch-callout:none]">
+  <div
+    class="fixed inset-0 overflow-y-auto pt-safe select-none [-webkit-touch-callout:none]"
+    :class="settingsButton ? 'pb-[calc(var(--sab,0px)+5.5rem)]' : 'pb-[calc(var(--sab,0px)+var(--native-tabbar-height,0px))]'"
+  >
     <div class="mx-auto w-full max-w-2xl">
       <header class="px-safe flex items-center justify-between gap-3 pt-4 pb-2">
         <div class="flex items-center gap-2">
@@ -390,6 +426,17 @@ const dot: Record<Probe['state'], string> = {
         <p v-if="platform.footer" class="pt-4 text-center text-xs text-dimmed">{{ platform.footer() }}</p>
       </main>
     </div>
+
+    <!--
+      The settings of the device, outside any instance: a floating button, glass-like, at the bottom corner (the
+      mobile app on iOS 26 and later shows a native one instead, platform.settingsButton).
+    -->
+    <UButton
+      v-if="settingsButton" :to="APP_SETTINGS_PATH" icon="i-lucide-sliders-horizontal" color="neutral" variant="ghost"
+      size="xl" square :aria-label="t('tabs.settings')"
+      class="fixed end-[max(1rem,var(--sar,0px))] bottom-[calc(max(1rem,var(--sab,0px))+0.25rem)] z-20 size-14 justify-center rounded-full
+        bg-default/70 shadow-lg ring ring-default backdrop-blur-xl hover:bg-elevated/80"
+    />
 
     <UModal
       :open="!!removing" :title="web ? t('instances.removeTitle', { name: removingName }) : t('mobile.instances.removeTitle', { name: removingName })"

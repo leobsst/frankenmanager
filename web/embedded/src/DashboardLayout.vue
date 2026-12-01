@@ -44,7 +44,7 @@ const scroller = useTemplateRef<HTMLElement>('scroller')
 watch(() => route.path, () => scroller.value?.scrollTo({ top: 0 }))
 
 // Page-specific data (Redis, databases, S3, DNS devices, access…): read when opening it, once the instance is loaded.
-watch([() => route.name, () => state.loaded], ([name, loaded]) => { if (loaded) void loadPage(String(name ?? '')) }, { immediate: true })
+watch([() => route.name, () => state.loaded, () => !state.error], ([name, loaded, answers]) => { if (loaded && answers) void loadPage(String(name ?? '')) }, { immediate: true })
 
 // Page hidden while its service is off (nav.ts): back to Containers, where it is turned on.
 watch(() => state.loaded && !pageAvailable(String(route.name ?? '')), (off) => { if (off) void router.replace({ name: 'containers' }) }, { immediate: true })
@@ -75,12 +75,13 @@ watch(() => inst.expired, (expired) => {
             :description="inst.home ? t('app.daemonDown.retrying', { error: state.error }) : state.error"
             :actions="[{ label: t('common.retry'), color: 'error', variant: 'outline', onClick: () => void refresh() }]"
           />
-          <div v-if="!state.loaded" class="flex flex-col gap-4">
+          <!-- Loading, or the instance not answering before anything was read: skeletons rather than an empty page. -->
+          <div v-if="!state.loaded || (state.error && !state.containers.length)" class="flex flex-col gap-4">
             <USkeleton class="h-16 w-2/3" />
             <div class="grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4"><USkeleton v-for="i in 4" :key="i" class="h-28" /></div>
             <USkeleton class="h-72" />
           </div>
-          <RouterView v-else-if="state.containers.length || !state.error" />
+          <RouterView v-else />
         </main>
       </div>
     </div>

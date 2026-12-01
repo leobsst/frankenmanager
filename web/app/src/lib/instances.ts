@@ -69,6 +69,11 @@ export interface InstancePlatform {
   actions?(options: { title: string; message?: string; items: { label: string; destructive?: boolean }[] }): Promise<number | null>
   /** Haptic click of a long press (the mobile app), as on a link; absent where there is none. */
   pressFeedback?(): void
+  /**
+   * The list shows a floating button to the settings of the device (APP_SETTINGS_PATH): false while the platform shows
+   * its own way there (the native tab bar of iOS 26 and later). Reactive. Absent: no settings from the list.
+   */
+  settingsButton?(): boolean
 }
 
 export interface LocalNetwork {
@@ -274,4 +279,6 @@ export const currentInstance = () => (current.id ? findInstance(current.id) : un
 /** Routes of the instance pages, mounted by each application's router next to the dashboard. */
 export const INSTANCES_PATH = '/instances'
 export const ADD_INSTANCE_PATH = '/instances/ajouter'
+/** The settings of the device (theme, language, the app's cards), outside any instance: opened from the list. */
+export const APP_SETTINGS_PATH = '/instances/parametres'
 export const signInPath = (id: string) => `/instances/${id}/connexion`

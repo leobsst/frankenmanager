@@ -49,4 +49,6 @@ export const webPlatform: InstancePlatform = {
     const net = await clientNetwork(home.url, home.token)
     return net.ip && net.prefix ? { ip: net.ip, prefix: net.prefix } : null
   },
+  // The settings of this device (theme, language), from the list of the installed dashboard too.
+  settingsButton: () => true,
 }

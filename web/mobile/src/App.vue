@@ -5,6 +5,7 @@ import { useToast } from '@nuxt/ui/composables'
 import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import ConfirmPassword from '@app/components/ConfirmPassword.vue'
+import DownloadCancel from '@app/components/DownloadCancel.vue'
 import LockScreen from './components/LockScreen.vue'
 import { uiLocale } from '@app/i18n'
 import { bindNotifier, state } from '@app/composables/useFm'
@@ -12,6 +13,7 @@ import { useApplyPrefs } from '@app/composables/usePrefs'
 import { hideSplash } from './lib/splash'
 import { listenPairingLinks } from './lib/pairing'
 import { mountBackSwipe } from './lib/backSwipe'
+import { mountSettingsTab } from './lib/nativeTabBar'
 import { setUpPush } from './lib/push'
 
 const router = useRouter()
@@ -62,6 +64,8 @@ onMounted(() => {
   void listenPairingLinks(router)
   // iOS: swipe from the left edge to go back to the previous page.
   mountBackSwipe(router)
+  // Réglages on the instance list: the native bubble of iOS 26 and later (a floating button elsewhere).
+  mountSettingsTab(router)
   // Update notifications (OneSignal), started once the app is mounted.
   void setUpPush(router)
 })
@@ -72,6 +76,7 @@ onMounted(() => {
   <UApp :locale="uiLocale" :toaster="{ position: 'top-center', max: 3 }">
     <RouterView />
     <ConfirmPassword />
+    <DownloadCancel />
     <LockScreen />
   </UApp>
 </template>

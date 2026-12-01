@@ -29,9 +29,13 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
     /// Hidden as asked by the page (setHidden), and during a back swipe (BackSwipePlugin): hidden if either is.
     private var hiddenByPage = false
     private var swiping = false
+    /// Last space covered sent to the page.
+    private var lastInsets = UIEdgeInsets.zero
 
     /// Shows the bar with `items` ([{ id, title, icon, separate? }], icon: name of an SF Symbol) and the `selected`
-    /// tab. Resolves `height`: the height it covers at the bottom of the web view, home indicator area included.
+    /// tab. Resolves what it covers of the web view: `height` at the bottom (home indicator area included), `left` and
+    /// `right` when iOS stands it upright against a side (iOS 27, the folded iPhone Duo). The same values come again
+    /// in an `insetsChanged` event each time they change (folded, unfolded, rotated).
     @objc func show(_ call: CAPPluginCall) {
         let items = (call.getArray("items", JSObject.self) ?? []).compactMap { item -> TabItem? in
             guard let id = item["id"] as? String else { return nil }
@@ -40,11 +44,29 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         let selected = call.getString("selected")
         DispatchQueue.main.async {
+            // iPhone only, folded or unfolded (iPhone Duo): the iPad keeps the sidebar of the dashboard, and the page
+            // its HTML bar when the plugin refuses.
+            guard UIDevice.current.userInterfaceIdiom == .phone else {
+                call.reject("The native tab bar is for the iPhone.")
+                return
+            }
+            // The instance list: its single tab as a glass bubble alone, where the tab set apart sits in the
+            // dashboard (a tab bar of a single tab draws it centred, with its title). Liquid Glass only.
+            let bubble = call.getBool("bubble") ?? false
+            if bubble, #unavailable(iOS 26.0) {
+                call.reject("Liquid Glass only.")
+                return
+            }
             guard let controller = self.bridge?.viewController, let view = controller.view else {
                 call.reject("App view not found.")
                 return
             }
-            let host = self.host ?? self.makeHost(in: controller)
+            // A bar and a bubble are different hosts: one replaces the other.
+            if let current = self.host, current.isBubble != bubble {
+                current.remove()
+                self.host = nil
+            }
+            let host = self.host ?? self.makeHost(in: controller, bubble: bubble)
             host.apply(tint: self.tint, normal: self.normal, style: self.style)
             host.setItems(items)
             host.select(selected)
@@ -52,7 +74,9 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
             host.view.isHidden = self.swiping
             host.view.alpha = self.swiping ? 0 : 1
             view.layoutIfNeeded()
-            call.resolve(["height": host.coveredHeight(in: view)])
+            let insets = host.insets(in: view)
+            self.lastInsets = insets
+            call.resolve(Self.json(insets))
         }
     }
 
@@ -125,6 +149,19 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    private static func json(_ insets: UIEdgeInsets) -> [String: Any] {
+        ["height": insets.bottom, "left": insets.left, "right": insets.right]
+    }
+
+    /// The bar was laid out again: the page is told when the space it covers changed.
+    private func layoutChanged() {
+        guard let host, let view = bridge?.viewController?.view else { return }
+        let insets = host.insets(in: view)
+        guard insets != lastInsets else { return }
+        lastInsets = insets
+        notifyListeners("insetsChanged", data: Self.json(insets))
+    }
+
     private var style: UIUserInterfaceStyle {
         theme == "dark" ? .dark : theme == "light" ? .light : .unspecified
     }
@@ -136,11 +173,13 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin {
                        blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
-    private func makeHost(in controller: UIViewController) -> TabHost {
+    private func makeHost(in controller: UIViewController, bubble: Bool) -> TabHost {
         let onSelect: (String) -> Void = { [weak self] id in self?.notifyListeners("tabSelected", data: ["id": id]) }
         let host: TabHost
-        if #available(iOS 26.0, *) {
-            host = GlassTabHost(in: controller, onSelect: onSelect)
+        if #available(iOS 26.0, *), bubble {
+            host = GlassBubbleHost(in: controller.view, onSelect: onSelect)
+        } else if #available(iOS 26.0, *) {
+            host = GlassTabHost(in: controller, onSelect: onSelect, onLayout: { [weak self] in self?.layoutChanged() })
         } else {
             host = ClassicTabHost(in: controller.view, onSelect: onSelect)
         }
@@ -168,9 +207,87 @@ private protocol TabHost: AnyObject {
     func setItems(_ items: [TabItem])
     func select(_ id: String?)
     func apply(tint: UIColor?, normal: UIColor?, style: UIUserInterfaceStyle)
-    /// Height covered at the bottom of `view`, home indicator area included.
-    func coveredHeight(in view: UIView) -> CGFloat
+    /// What the bar covers of `view`: its bottom (home indicator area included), or a side when it stands upright.
+    func insets(in view: UIView) -> UIEdgeInsets
     func remove()
+    /// The single glass bubble of the instance list (GlassBubbleHost), not a bar.
+    var isBubble: Bool { get }
+}
+
+extension TabHost {
+    var isBubble: Bool { false }
+}
+
+/// iOS 26 and later, the instance list: its single tab (Réglages) as a Liquid Glass button alone, of the size and at
+/// the place of the tab set apart in the dashboard's bar (62 pt, 21 pt from the right and bottom edges), tinted while
+/// its page is shown.
+@available(iOS 26.0, *)
+private final class GlassBubbleHost: NSObject, TabHost {
+    private static let size: CGFloat = 62
+    private static let margin: CGFloat = 21
+    private let button = UIButton(configuration: .glass())
+    private let onSelect: (String) -> Void
+    private var item: TabItem?
+    private var selected = false
+    private var tint: UIColor?
+
+    var view: UIView { button }
+    var isBubble: Bool { true }
+
+    init(in view: UIView, onSelect: @escaping (String) -> Void) {
+        self.onSelect = onSelect
+        super.init()
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.addAction(UIAction { [weak self] _ in
+            guard let self, let id = self.item?.id else { return }
+            self.onSelect(id)
+        }, for: .primaryActionTriggered)
+        view.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: Self.size),
+            button.heightAnchor.constraint(equalToConstant: Self.size),
+            button.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Self.margin),
+            button.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -Self.margin),
+        ])
+    }
+
+    func setItems(_ items: [TabItem]) {
+        item = items.first
+        button.accessibilityLabel = item?.title
+        update()
+    }
+
+    func select(_ id: String?) {
+        selected = id != nil && id == item?.id
+        update()
+    }
+
+    func apply(tint: UIColor?, normal: UIColor?, style: UIUserInterfaceStyle) {
+        button.overrideUserInterfaceStyle = style
+        self.tint = tint
+        update()
+    }
+
+    private func update() {
+        var config = button.configuration ?? .glass()
+        let color = selected ? (tint ?? .tintColor) : UIColor.label
+        // In its colour: a glass button keeps its symbols in the label colour, whatever its tint.
+        config.image = item.flatMap { UIImage(systemName: $0.icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)) }?
+            .withTintColor(color, renderingMode: .alwaysOriginal)
+        config.cornerStyle = .capsule
+        button.configuration = config
+        button.accessibilityTraits = selected ? [.button, .selected] : .button
+    }
+
+    func insets(in view: UIView) -> UIEdgeInsets {
+        view.layoutIfNeeded()
+        let frame = button.convert(button.bounds, to: view)
+        return UIEdgeInsets(top: 0, left: 0, bottom: max(0, view.bounds.maxY - frame.minY), right: 0)
+    }
+
+    func remove() {
+        button.removeFromSuperview()
+    }
 }
 
 /// Before iOS 26: a UITabBar pinned to the bottom of the page.
@@ -211,8 +328,8 @@ private final class ClassicTabHost: NSObject, TabHost, UITabBarDelegate {
         bar.unselectedItemTintColor = normal
     }
 
-    func coveredHeight(in view: UIView) -> CGFloat {
-        view.bounds.height - bar.frame.minY
+    func insets(in view: UIView) -> UIEdgeInsets {
+        UIEdgeInsets(top: 0, left: 0, bottom: view.bounds.height - bar.frame.minY, right: 0)
     }
 
     func remove() {
@@ -232,7 +349,7 @@ private final class ClassicTabHost: NSObject, TabHost, UITabBarDelegate {
 @available(iOS 26.0, *)
 private final class GlassTabHost: NSObject, TabHost, UITabBarControllerDelegate {
     private let container = TouchThroughView()
-    private let controller = UITabBarController()
+    private let controller = LayoutTabBarController()
     private let onSelect: (String) -> Void
     /// Page id of each tab.
     private var ids: [ObjectIdentifier: String] = [:]
@@ -240,10 +357,11 @@ private final class GlassTabHost: NSObject, TabHost, UITabBarControllerDelegate 
 
     var view: UIView { container }
 
-    init(in parent: UIViewController, onSelect: @escaping (String) -> Void) {
+    init(in parent: UIViewController, onSelect: @escaping (String) -> Void, onLayout: @escaping () -> Void) {
         self.onSelect = onSelect
         super.init()
         controller.delegate = self
+        controller.onLayout = onLayout
         controller.view.backgroundColor = .clear
 
         container.frame = parent.view.bounds
@@ -296,8 +414,16 @@ private final class GlassTabHost: NSObject, TabHost, UITabBarControllerDelegate 
         controller.tabBar.unselectedItemTintColor = normal
     }
 
-    func coveredHeight(in view: UIView) -> CGFloat {
-        view.bounds.height - controller.tabBar.convert(controller.tabBar.bounds, to: view).minY
+    /// Lying at the bottom, the bar covers its height; upright (taller than wide), the side it stands against.
+    func insets(in view: UIView) -> UIEdgeInsets {
+        let bar = controller.tabBar
+        let frame = bar.convert(bar.bounds, to: view)
+        guard frame.height > frame.width else {
+            return UIEdgeInsets(top: 0, left: 0, bottom: max(0, view.bounds.maxY - frame.minY), right: 0)
+        }
+        return frame.midX > view.bounds.midX
+            ? UIEdgeInsets(top: 0, left: 0, bottom: 0, right: max(0, view.bounds.maxX - frame.minX))
+            : UIEdgeInsets(top: 0, left: max(0, frame.maxX - view.bounds.minX), bottom: 0, right: 0)
     }
 
     func remove() {
@@ -313,14 +439,25 @@ private final class GlassTabHost: NSObject, TabHost, UITabBarControllerDelegate 
     }
 }
 
-/// Lies over the whole page but only takes the touches on the bar (from its top edge down, both of its glass parts
-/// included): the page underneath gets the others.
+/// Tab bar controller telling each new layout (folded, unfolded, rotated: the bar may move to a side).
+@available(iOS 26.0, *)
+private final class LayoutTabBarController: UITabBarController {
+    var onLayout: (() -> Void)?
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        onLayout?()
+    }
+}
+
+/// Lies over the whole page but only takes the touches on the bar (its frame, both of its glass parts included, at the
+/// bottom or upright against a side): the page underneath gets the others.
 private final class TouchThroughView: UIView {
     weak var bar: UIView?
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let bar, !bar.isHidden, let hit = super.hitTest(point, with: event) else { return nil }
-        return point.y >= bar.convert(bar.bounds, to: self).minY ? hit : nil
+        return bar.convert(bar.bounds, to: self).contains(point) ? hit : nil
     }
 }
 

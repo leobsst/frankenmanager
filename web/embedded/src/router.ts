@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import { NAV, SETTINGS } from '@app/nav'
-import { ADD_INSTANCE_PATH, currentInstance, INSTANCES_PATH, signInPath } from '@app/lib/instances'
+import { ADD_INSTANCE_PATH, APP_SETTINGS_PATH, currentInstance, INSTANCES_PATH, signInPath } from '@app/lib/instances'
 // The first screen: in the main bundle, as when App.vue showed it directly.
 import DashboardLayout from './DashboardLayout.vue'
 import { installed } from './pwa'
@@ -10,6 +10,8 @@ const instanceRoutes: RouteRecordRaw[] = installed
   ? [
       { name: 'instances', path: INSTANCES_PATH, component: () => import('@app/pages/InstancesPage.vue') },
       { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/InstanceForm.vue') },
+      // The settings of the device, opened from the list: no instance needed.
+      { name: 'app-settings', path: APP_SETTINGS_PATH, component: () => import('@app/pages/AppSettingsPage.vue') },
       { path: signInPath(':id'), component: () => import('@app/pages/InstanceForm.vue'), props: true },
     ]
   : []

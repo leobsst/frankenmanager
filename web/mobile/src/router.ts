@@ -1,6 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { NAV, SETTINGS } from '@app/nav'
-import { ADD_INSTANCE_PATH, currentInstance, INSTANCES_PATH, signInPath } from '@app/lib/instances'
+import { ADD_INSTANCE_PATH, APP_SETTINGS_PATH, currentInstance, INSTANCES_PATH, signInPath } from '@app/lib/instances'
 import { PAIR_PATH } from './lib/pairing'
 
 /** Instance list: the app's home when no instance is open, and the target of « Changer d’instance ». */
@@ -13,6 +13,8 @@ export const router = createRouter({
     // The instance pages are shared with the dashboard (web/app).
     { name: INSTANCES.name, path: INSTANCES.path, component: () => import('@app/pages/InstancesPage.vue') },
     { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/InstanceForm.vue') },
+    // The settings of the device, opened from the list: no instance needed.
+    { name: 'app-settings', path: APP_SETTINGS_PATH, component: () => import('@app/pages/AppSettingsPage.vue'), meta: { backToList: true } },
     { path: signInPath(':id'), component: () => import('@app/pages/InstanceForm.vue'), props: true },
     { path: PAIR_PATH, component: () => import('./pages/PairPage.vue') },
     {
@@ -21,7 +23,10 @@ export const router = createRouter({
       component: () => import('./DashboardLayout.vue'),
       meta: { dashboard: true },
       children: [
-        ...NAV.map(({ name, path, labelKey, component }) => ({ name, path: path.slice(1), component, meta: { labelKey, dashboard: true } })),
+        ...NAV.map((page) => ({
+          name: page.name, path: page.path.slice(1), component: page.component,
+          meta: { labelKey: page.labelKey, dashboard: true, pageTabs: 'tabs' in page },
+        })),
         { name: SETTINGS.name, path: SETTINGS.path.slice(1), component: () => import('@app/pages/SettingsPage.vue'), meta: { labelKey: SETTINGS.labelKey, dashboard: true } },
       ],
     },

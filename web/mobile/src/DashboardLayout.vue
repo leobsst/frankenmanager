@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '@vueuse/core'
 import type { PluginListenerHandle } from '@capacitor/core'
 import { App as CapApp } from '@capacitor/app'
 import AppSidebar from '@app/components/AppSidebar.vue'
@@ -13,7 +14,7 @@ import { shell } from '@app/lib/shell'
 import { deviceLabel } from './lib/device'
 import { currentInstance, displayAddress, displayName, isDemo, noteVersion, signInPath } from '@app/lib/instances'
 import { mountNativeTabBar, nativeTabs } from './lib/nativeTabBar'
-import { mountNativeSegments, nativeSegments } from './lib/nativeSegments'
+import { holdSegmentsSpace, mountNativeSegments, nativeSegments } from './lib/nativeSegments'
 import { INSTANCES } from './router'
 import { pageAvailable } from '@app/nav'
 
@@ -50,12 +51,27 @@ onBeforeUnmount(() => {
   shell.switchTo = null
 })
 
+// The native bar standing upright against a side (iOS 27, the folded iPhone Duo): the content leaves its width free on
+// that side, on top of its gutter (both variables are 0 while the bar lies at the bottom: the gutters stay as they are).
+const SIDE_BAR_PADDING = {
+  paddingLeft: 'max(var(--gutter), var(--sal), calc(var(--native-tabbar-left, 0px) + var(--gutter)))',
+  paddingRight: 'max(var(--gutter), var(--sar), calc(var(--native-tabbar-right, 0px) + var(--gutter)))',
+}
+
 // Page-specific data (Redis, databases, S3, DNS devices, access…): read when opening it, once the instance is loaded.
 const route = useRoute()
+
+/** Loading, or the instance not answering before anything was read: skeletons rather than an empty page. */
+const skeleton = computed(() => !state.loaded || (!!state.error && !state.containers.length))
+
+// While a page with tabs loads (skeleton), the room of its native tabs stays free: it appears in place, its content
+// below them, instead of first under them. Phone width, as PageTabs.
+const phone = useMediaQuery('(max-width: 719px)')
+watchEffect(() => holdSegmentsSpace(skeleton.value && route.meta.pageTabs === true && phone.value && !!shell.pageTabs))
 // The content scrolls in its own container: it is scrolled back to the top on page change.
 const scroller = useTemplateRef<HTMLElement>('scroller')
 watch(() => route.path, () => scroller.value?.scrollTo({ top: 0 }))
-watch([() => route.name, () => state.loaded], ([name, loaded]) => { if (loaded) void loadPage(String(name ?? '')) }, { immediate: true })
+watch([() => route.name, () => state.loaded, () => !state.error], ([name, loaded, answers]) => { if (loaded && answers) void loadPage(String(name ?? '')) }, { immediate: true })
 
 // Page hidden while its service is off (nav.ts): back to Containers, where it is turned on.
 watch(() => state.loaded && !pageAvailable(String(route.name ?? '')), (off) => { if (off) void router.replace({ name: 'containers' }) }, { immediate: true })
@@ -87,8 +103,9 @@ watch(() => inst.expired, (expired) => {
       </div>
       <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" :class="nativeSegments && 'pt-(--native-segments-height)'">
         <main
-          class="mx-auto w-full max-w-7xl px-gutter pt-6 [--gutter:1.25rem] md:pt-7 md:[--gutter:1.5rem] md:pb-[calc(2.5rem+var(--sab))] xl:pt-[30px] xl:[--gutter:2rem]"
-          :class="nativeTabs ? 'pb-[calc(var(--native-tabbar-height)+1.5rem)]' : 'pb-[calc(7.5rem+var(--sab))]'"
+          class="mx-auto w-full max-w-7xl px-gutter pt-6 [--gutter:1.25rem] md:pt-7 md:[--gutter:1.5rem] xl:pt-[30px] xl:[--gutter:2rem]"
+          :class="nativeTabs ? 'pb-[calc(var(--native-tabbar-height)+1.5rem)]' : 'pb-[calc(7.5rem+var(--sab))] md:pb-[calc(2.5rem+var(--sab))]'"
+          :style="nativeTabs ? SIDE_BAR_PADDING : undefined"
         >
           <UAlert
             v-if="state.error"
@@ -96,12 +113,12 @@ watch(() => inst.expired, (expired) => {
             :title="t('mobile.layout.unreachable', { name: displayName(inst) })" :description="state.error"
             :actions="[{ label: t('common.retry'), color: 'error', variant: 'outline', onClick: () => void refresh() }]"
           />
-          <div v-if="!state.loaded" class="flex flex-col gap-4">
+          <div v-if="skeleton" class="flex flex-col gap-4">
             <USkeleton class="h-16 w-2/3" />
             <div class="grid grid-cols-2 gap-2.5 md:gap-4 xl:grid-cols-4"><USkeleton v-for="i in 4" :key="i" class="h-28" /></div>
             <USkeleton class="h-72" />
           </div>
-          <RouterView v-else-if="state.containers.length || !state.error" />
+          <RouterView v-else />
         </main>
       </div>
     </div>
