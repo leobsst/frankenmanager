@@ -60,7 +60,8 @@ async function refresh() {
 
 /** Starts OneSignal (after the app is mounted, as its guide asks) and keeps the version tags up to date. */
 export async function setUpPush(router: Router) {
-  if (!APP_ID || !Capacitor.isNativePlatform()) return
+  // Screenshot builds: no OneSignal, so no permission prompt over the store screenshots.
+  if (!APP_ID || !Capacitor.isNativePlatform() || import.meta.env.MODE === 'screenshots') return
   try {
     await OneSignal.initialize(APP_ID)
   } catch {

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build && vue-tsc --noEmit",
     "typecheck": "vue-tsc --noEmit",
-    "build:screenshots": "vite build --mode screenshots && cap sync ios",
+    "build:screenshots": "vite build --mode screenshots && cap sync",
     "ios": "node scripts/ios-signing.mjs && node scripts/app-version.mjs && pnpm build && cap sync ios",
     "android": "node scripts/app-version.mjs && pnpm build && cap sync android",
     "sync": "node scripts/app-version.mjs && pnpm build && cap sync",
@@ -17,7 +17,8 @@
     "version:sync": "node scripts/app-version.mjs",
     "assets": "capacitor-assets generate && node scripts/assets-extras.mjs",
     "deploy": "pnpm assets && pnpm ios && pnpm android",
-    "store:screenshots": "bash scripts/store/screenshots.sh"
+    "store:screenshots": "bash scripts/store/screenshots.sh",
+    "store:upload": "node scripts/store/upload-ios.mjs"
   },
   "dependencies": {
     "@capacitor/action-sheet": "8.1.1",

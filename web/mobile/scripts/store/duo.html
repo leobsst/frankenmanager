@@ -1,0 +1,87 @@
+<!doctype html>
+<!--
+  iPhone Duo store image, rendered by duo.mjs at the inner landscape size App Store Connect takes (2853 × 2007): the
+  unfolded device (inner screen) and, in front, the folded one (outer screen), over the brand gradient of the hero.
+  mode=hero adds the app icon and the headline on the left. Query: w, h, mode (screen, hero), lang (en, fr), icon,
+  inner, innerRatio, outer (optional), outerRatio.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: var(--w); height: var(--h); overflow: hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(120% 70% at 85% 8%, rgba(167, 112, 255, .55), transparent 60%),
+      radial-gradient(90% 60% at 0% 100%, rgba(37, 99, 235, .45), transparent 65%),
+      linear-gradient(165deg, #5b1fa8 0%, #3c1475 48%, #1d0b3d 100%);
+    position: relative;
+  }
+  body::before {
+    content: ""; position: absolute; inset: 0; opacity: .09;
+    background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px);
+    background-size: calc(var(--u) * 6) calc(var(--u) * 6);
+    mask-image: linear-gradient(to right, #000, transparent 70%);
+  }
+  .copy { position: absolute; left: calc(var(--u) * 7); right: 50%; top: 50%; transform: translateY(-50%); z-index: 3; }
+  .icon { width: calc(var(--u) * 11); height: calc(var(--u) * 11); border-radius: 22.5%; box-shadow: 0 calc(var(--u) * 1.2) calc(var(--u) * 4) rgba(0,0,0,.35); }
+  h1 { margin-top: calc(var(--u) * 4); font-size: calc(var(--u) * 7); line-height: 1.04; font-weight: 800; letter-spacing: -0.03em; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, #d9c2ff, #8fb4ff); -webkit-background-clip: text; color: transparent; }
+  p.sub { margin-top: calc(var(--u) * 2.6); font-size: calc(var(--u) * 2.8); line-height: 1.35; color: rgba(255,255,255,.82); font-weight: 500; }
+  .device { position: absolute; border-radius: var(--r); padding: var(--bezel); background: #0b0b10;
+    box-shadow: 0 0 0 calc(var(--u) * .35) #2a2a35, 0 calc(var(--u) * 4) calc(var(--u) * 9) rgba(0,0,0,.5); }
+  .device img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--r) - var(--bezel)); }
+</style>
+</head>
+<body>
+<div class="copy" id="copy" hidden>
+  <img class="icon" id="icon" alt="">
+  <h1 id="title"></h1>
+  <p class="sub" id="sub"></p>
+</div>
+<script>
+  const q = new URLSearchParams(location.search)
+  const W = +q.get('w'), H = +q.get('h'), hero = q.get('mode') === 'hero'
+  const root = document.documentElement.style
+  root.setProperty('--w', W + 'px'); root.setProperty('--h', H + 'px')
+  const u = H / 100
+  root.setProperty('--u', u + 'px')
+
+  if (hero) {
+    const T = {
+      en: { title: 'Your PHP stack,<br><em>in your pocket.</em>', sub: 'Projects, containers, HTTPS and services of every FrankenManager machine, folded or unfolded.' },
+      fr: { title: 'Votre stack PHP,<br><em>dans votre poche.</em>', sub: 'Projets, conteneurs, HTTPS et services de chaque machine FrankenManager, plié ou déplié.' },
+    }[q.get('lang')]
+    document.getElementById('title').innerHTML = T.title
+    document.getElementById('sub').textContent = T.sub
+    document.getElementById('icon').src = q.get('icon')
+    document.getElementById('copy').hidden = false
+  }
+
+  /** A device of `height` px showing `src` (its screen ratio), its centre at (cx, cy), turned by `rot` degrees. */
+  const add = (src, ratio, height, cx, cy, rot, z) => {
+    const width = height * ratio
+    const d = document.createElement('div')
+    d.className = 'device'
+    const r = Math.min(width, height) * 0.075, bezel = Math.min(width, height) * 0.022
+    Object.assign(d.style, { width: width + 'px', height: height + 'px', left: cx - width / 2 + 'px', top: cy - height / 2 + 'px', transform: `rotate(${rot}deg)`, zIndex: z })
+    d.style.setProperty('--r', r + 'px'); d.style.setProperty('--bezel', bezel + 'px')
+    const img = document.createElement('img'); img.src = src; d.appendChild(img); document.body.appendChild(d)
+  }
+  const inner = q.get('inner'), outer = q.get('outer')
+  const innerRatio = +q.get('innerRatio'), outerRatio = +q.get('outerRatio')
+  // Heights in parts of the canvas: the unfolded device behind, the folded one in front, slightly lower on the right.
+  const s = hero ? 0.62 : 1
+  const innerH = Math.min(H * 0.72 * s, (W * (hero ? 0.4 : 0.62)) / innerRatio)
+  if (outer) {
+    add(inner, innerRatio, innerH, W * (hero ? 0.68 : 0.37), H * (hero ? 0.4 : 0.47), -3, 1)
+    add(outer, outerRatio, H * (hero ? 0.56 : 0.8), W * (hero ? 0.83 : 0.78), H * (hero ? 0.6 : 0.53), 4, 2)
+  } else {
+    add(inner, innerRatio, innerH * (hero ? 1.15 : 1.2), W * (hero ? 0.72 : 0.5), H * 0.5, -2, 1)
+  }
+</script>
+</body>
+</html>

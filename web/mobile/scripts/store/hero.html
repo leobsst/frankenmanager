@@ -1,8 +1,9 @@
 <!doctype html>
 <!--
   Hero image of the store (first screenshot), rendered by hero.mjs at the size of each device: app icon and headline
-  over the brand gradient, above two devices (overview in light, containers in dark). Query: w, h, lang (en,
-  fr), kind (phone, duo, tablet), ratio, icon, light, dark.
+  over the brand gradient, above two devices (overview in light, containers in dark); in landscape (16:9), the copy on
+  the left and the devices on the right. Query: w, h, lang (en, fr), kind (phone, duo, tablet, landscape), ratio,
+  icon, light, dark.
 -->
 <html>
 <head>
@@ -36,6 +37,9 @@
   .stage { position: absolute; left: 0; right: 0; bottom: 0; top: var(--stage-top); }
   .device { position: absolute; border-radius: var(--r); padding: var(--bezel); background: #0b0b10;
     box-shadow: 0 0 0 calc(var(--u) * .35) #2a2a35, 0 calc(var(--u) * 4) calc(var(--u) * 9) rgba(0,0,0,.5); }
+  .landscape .copy { left: calc(var(--u) * 7); right: 54%; top: 50%; transform: translateY(-50%); padding: 0; text-align: left; }
+  .landscape p.sub { margin-left: 0; }
+  body.landscape::before { mask-image: linear-gradient(to right, #000, transparent 60%); }
   .device img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: calc(var(--r) - var(--bezel)); }
 </style>
 </head>
@@ -51,8 +55,11 @@
   const W = +q.get('w'), H = +q.get('h'), lang = q.get('lang'), kind = q.get('kind')
   const root = document.documentElement.style
   root.setProperty('--w', W + 'px'); root.setProperty('--h', H + 'px')
-  // Unit: 1 % of the width, a bit less on the wide canvases (iPad, Duo) so the copy keeps its proportions.
-  const u = Math.min(W, H * 0.56) / 100
+  // Unit: 1 % of the width, a bit less on the wide canvases (iPad, Duo) so the copy keeps its proportions; in
+  // landscape, 1 % of the height.
+  const landscape = kind === 'landscape'
+  if (landscape) document.body.classList.add('landscape')
+  const u = (landscape ? H * 0.95 : Math.min(W, H * 0.56)) / 100
   root.setProperty('--u', u + 'px')
   const T = {
     en: { title: 'Your PHP stack,<br><em>in your pocket.</em>', sub: 'Projects, containers, HTTPS and services of every FrankenManager machine, from your phone.' },
@@ -73,13 +80,21 @@
   }
   const ratio = +q.get('ratio')
   const tablet = kind === 'tablet'
-  // The devices start below the copy, whatever its height.
-  const copyBottom = document.querySelector('.copy').getBoundingClientRect().bottom
-  root.setProperty('--stage-top', copyBottom + u * 6 + 'px')
-  const w = W * (tablet ? 0.6 : kind === 'duo' ? 0.46 : 0.57)
-  const r = w * (tablet ? 0.045 : 0.13), bezel = w * (tablet ? 0.02 : 0.03)
-  add(q.get('dark'), { w, ratio, left: W * (tablet ? 0.36 : kind === 'duo' ? 0.47 : 0.4), top: u * 5, rot: 6, z: 1, r, bezel })
-  add(q.get('light'), { w, ratio, left: W * (tablet ? 0.04 : kind === 'duo' ? 0.07 : 0.03), top: 0, rot: -5, z: 2, r, bezel })
+  if (landscape) {
+    // Two tablets on the right half, the light one in front, slightly lower.
+    root.setProperty('--stage-top', '0px')
+    const w = W * 0.46, r = w * 0.03, bezel = w * 0.012
+    add(q.get('dark'), { w, ratio, left: W * 0.5, top: H * 0.12, rot: 4, z: 1, r, bezel })
+    add(q.get('light'), { w, ratio, left: W * 0.44, top: H * 0.44, rot: -4, z: 2, r, bezel })
+  } else {
+    // The devices start below the copy, whatever its height.
+    const copyBottom = document.querySelector('.copy').getBoundingClientRect().bottom
+    root.setProperty('--stage-top', copyBottom + u * 6 + 'px')
+    const w = W * (tablet ? 0.6 : kind === 'duo' ? 0.46 : 0.57)
+    const r = w * (tablet ? 0.045 : 0.13), bezel = w * (tablet ? 0.02 : 0.03)
+    add(q.get('dark'), { w, ratio, left: W * (tablet ? 0.36 : kind === 'duo' ? 0.47 : 0.4), top: u * 5, rot: 6, z: 1, r, bezel })
+    add(q.get('light'), { w, ratio, left: W * (tablet ? 0.04 : kind === 'duo' ? 0.07 : 0.03), top: 0, rot: -5, z: 2, r, bezel })
+  }
 </script>
 </body>
 </html>

@@ -2,6 +2,7 @@ import type { Router } from 'vue-router'
 import { Preferences } from '@capacitor/preferences'
 import { setLanguage, type LanguagePref } from '@app/i18n'
 import { addDemoInstance, setCurrent } from '@app/lib/instances'
+import { state } from '@app/composables/useFm'
 
 /**
  * Screenshot builds only (`vite build --mode screenshots`, see README): a link opens a page of the demo directly, so
@@ -12,8 +13,11 @@ import { addDemoInstance, setCurrent } from '@app/lib/instances'
  *   xcrun simctl spawn <device> defaults write <app id> CapacitorStorage.fm-screenshot \
  *     'frankenmanager://demo/projets?lang=fr&tap=Ajouter%20un%20projet&n=1'
  *
- * The path is the app route ("/" by default, "instances" for the list); `lang` sets the interface language; each
- * `tap` clicks, in order, the first button or link whose text or label is that text. Production builds drop this
+ * The path is the app route ("/" by default, "instances" for the list); `lang` sets the interface language; `theme`
+ * (light, dark) the theme of the interface, where the system appearance does not reach the WebView (Android); each
+ * `tap` clicks, in order, the first button or link whose text or label is that text; `stay` only applies the language
+ * and the theme, on the page as it is (the dark half of a shot, taken on the same screen as the light one). On Android, the screenshot script
+ * sends the link to the app as an explicit intent (adb), whatever the links its manifest declares. Production builds drop this
  * module: the `frankenmanager://` links stay the pairing ones.
  */
 export const SCREENSHOT_LINKS = import.meta.env.MODE === 'screenshots'
@@ -32,13 +36,17 @@ export async function openScreenshotLink(router: Router, url: string) {
   const link = new URL(url.replace(/^frankenmanager:\/\/demo/i, 'demo://x'))
   const lang = link.searchParams.get('lang')
   if (lang) setLanguage(lang as LanguagePref)
+  const theme = link.searchParams.get('theme')
+  if (theme === 'light' || theme === 'dark') state.prefs.theme = theme
+  if (link.searchParams.has('stay')) return
   const path = link.pathname.replace(/^\/+/, '')
   // Any open dialog (sheet, menu) is closed first: the page starts clean.
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  // The demo instance, in the list too (a fresh install has none).
+  const inst = await addDemoInstance()
   if (path === 'instances') {
     await router.push('/instances')
   } else {
-    const inst = await addDemoInstance()
     setCurrent(inst.id)
     await router.push(`/${path}`)
   }
