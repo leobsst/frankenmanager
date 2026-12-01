@@ -17,6 +17,7 @@ import { handOffNativeSplash } from './lib/splash'
 import { registerDemo } from './demo'
 import { loadAppLock } from './lib/appLock'
 import { setUpDisplay } from './lib/display'
+import { followSystemBars } from './lib/systemBars'
 import { setSettingsCard, shell } from '@app/lib/shell'
 import { shareText, shareUrl } from './lib/share'
 import { openLinksInApp } from './lib/externalLinks'
@@ -24,6 +25,12 @@ import AppSettings from './components/AppSettings.vue'
 import { allowPinchZoom } from '@app/lib/viewport'
 
 allowPinchZoom()
+
+// Android: the safe areas come from Capacitor only (main.css), env() of an older WebView reporting them while
+// Capacitor has already moved the page clear of the system bars.
+if (Capacitor.getPlatform() === 'android') document.documentElement.classList.add('capacitor-android')
+// Android: the icons of the system bars follow the theme of the app.
+followSystemBars()
 
 // External links (documentation, S3 objects, sites…): the browser built into the app, not the phone's default one.
 openLinksInApp()

@@ -17,6 +17,12 @@ const config: CapacitorConfig = {
   // app ignores that limit for the user (MainViewController.swift).
   zoomEnabled: true,
   plugins: {
+    // Android: the page lays itself out under the system bars (viewport-fit=cover, the --safe-area-inset-* variables
+    // that Capacitor injects). Without this hint, Capacitor pads the whole WebView by the height of the status bar
+    // until it has read the viewport of the page: an empty band above the header at launch.
+    SystemBars: {
+      initialViewportFitValueHint: 'cover',
+    },
     // The native screen stays until the page has painted its identical HTML splash screen (src/lib/splash.ts), which
     // adds the spinner: no blank screen between the two.
     SplashScreen: {

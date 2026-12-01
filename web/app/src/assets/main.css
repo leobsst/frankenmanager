@@ -183,6 +183,19 @@ body {
   --sal: calc(max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px)) / var(--fm-zoom, 1));
   --sar: calc(max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px)) / var(--fm-zoom, 1));
 }
+/*
+ * The Android app (class set by web/mobile/src/main.ts): Capacitor's variables only. When the WebView is older than
+ * Android System WebView 140 (or before Capacitor has read the viewport), Capacitor moves the whole WebView clear of
+ * the status and navigation bars and sets its variables to 0, while env() still reports the bars: taking env() too
+ * added their height a second time, a blank band above the header and below the tabs. With a newer WebView, the page
+ * lies under the bars and both say the same.
+ */
+:root.capacitor-android {
+  --sat: calc(var(--safe-area-inset-top, 0px) / var(--fm-zoom, 1));
+  --sab: calc(var(--safe-area-inset-bottom, 0px) / var(--fm-zoom, 1));
+  --sal: calc(var(--safe-area-inset-left, 0px) / var(--fm-zoom, 1));
+  --sar: calc(var(--safe-area-inset-right, 0px) / var(--fm-zoom, 1));
+}
 .pt-safe { padding-top: var(--sat); }
 .pb-safe { padding-bottom: var(--sab); }
 .px-safe { padding-left: max(1rem, var(--sal)); padding-right: max(1rem, var(--sar)); }
