@@ -1,8 +1,9 @@
+/// <reference types="node" />
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import ui from '@nuxt/ui/vite'
-import { uiCss, uiIcons, uiTheme } from '../app/src/theme'
+import { uiCss, uiIcons, uiTheme } from '../app/src/theme.ts'
 // @ts-expect-error Node script without type declarations
 import { appVersion } from './scripts/app-version.mjs'
 

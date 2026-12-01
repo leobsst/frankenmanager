@@ -1,9 +1,10 @@
+/// <reference types="node" />
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import ui from '@nuxt/ui/vite'
-import { uiCss, uiIcons, uiTheme } from '../app/src/theme'
-import { serviceWorker } from './sw/plugin'
+import { uiCss, uiIcons, uiTheme } from '../app/src/theme.ts'
+import { serviceWorker } from './sw/plugin.ts'
 
 /**
  * Dashboard embedded in the binary (go:embed of dist/) and served by the daemon. The pages, components and store

@@ -9,8 +9,10 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    // The Vite config imports its local modules with their extension (native config loader of Vite).
+    "allowImportingTsExtensions": true,
     "types": ["vite/client"],
     "paths": { "@app/*": ["../app/src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "../app/src/**/*.ts", "../app/src/**/*.vue", "auto-imports.d.ts", "components.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "../app/src/**/*.ts", "../app/src/**/*.vue", "auto-imports.d.ts", "components.d.ts", "vite.config.ts"]
 }
