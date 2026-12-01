@@ -155,7 +155,17 @@ func (s *Server) routes() http.Handler {
 		}
 		mux.HandleFunc(r.pattern, h)
 	}
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// No answer of the API is kept by a browser or WebView cache (the
+		// settings and their secrets, the logs, the S3 objects), whatever
+		// the listener: the guards of the remote and dashboard ones say it
+		// too, the local one and the socket did not. A stream may set its
+		// own value afterwards.
+		if isAPI(r.URL.Path) {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func always(*http.Request) bool { return true }
