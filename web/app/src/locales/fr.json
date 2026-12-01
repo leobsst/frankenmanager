@@ -340,6 +340,15 @@
     "download": "Télécharger",
     "downloading": "Téléchargement…",
     "downloadFailed": "Téléchargement impossible",
+    "downloadProgress": "{received} sur {total} · {percent} %",
+    "downloadReceived": "{received} reçus",
+    "downloadCancelled": "Téléchargement annulé",
+    "cancelDownload": {
+      "title": "Annuler le téléchargement ?",
+      "description": "{name} n’est pas encore téléchargé.",
+      "keep": "Continuer",
+      "confirm": "Annuler le téléchargement"
+    },
     "makePrivate": "Rendre privé",
     "makePublic": "Rendre public (public-read)",
     "columnName": "Objet / taille",
@@ -914,7 +923,7 @@
       "buckets": "Buckets",
       "objects": "Objets",
       "keys": "Clés d’accès",
-      "laravel": "Laravel"
+      "integration": "Intégration"
     },
     "stats": {
       "online": "En ligne",
@@ -1004,12 +1013,21 @@
       "readOnlyHelp": "La clé lit les objets sans pouvoir les écrire ni les supprimer.",
       "submit": "Créer la clé"
     },
-    "laravel": {
-      "title": "Variables pour Laravel",
-      "subtitle": "Disque s3 avec la clé globale, comme le montre s3 info.",
-      "note": "Les applications PHP résolvent aussi {domain} et font confiance à la CA mkcert : les URL signées ({method}) s’ouvrent dans le navigateur et sur les autres appareils.",
-      "copied": "Variables copiées",
-      "copiedHelp": "Collez-les dans le .env de votre projet Laravel."
+    "integration": {
+      "title": "Intégration",
+      "subtitle": "Configuration avec la clé globale, pour l’usage choisi.",
+      "use": "Usage",
+      "php": "PHP natif",
+      "env": "Variables d’environnement",
+      "envComment": "Lues par l’AWS CLI et les SDK AWS récents, quel que soit le langage.",
+      "groups": {
+        "frameworks": "Frameworks PHP",
+        "other": "Autres langages"
+      },
+      "notePhp": "Les applications PHP de la stack résolvent {domain} et font confiance à la CA mkcert : les URL signées ({method}) s’ouvrent dans le navigateur et sur les autres appareils.",
+      "noteOther": "Hors de la stack, {domain} demande la CA mkcert approuvée par le langage (Node.js : {node} ; Python : {python}), sinon utilisez {plain} sans TLS.",
+      "copied": "Configuration copiée",
+      "copiedHelp": "Collez-la dans {file}."
     },
     "globalKey": {
       "title": "Clé globale",
@@ -1085,8 +1103,9 @@
     "allOn": "Tous sur {database}",
     "noDatabase": "Aucune base",
     "conn": {
-      "host": "Depuis la machine hôte : 127.0.0.1",
-      "admin": "administration : phpMyAdmin et pgAdmin sur {url}"
+      "containers": "Depuis les conteneurs des projets",
+      "host": "Depuis la machine hôte",
+      "admin": "Administration : {apps} sur {url}"
     },
     "form": {
       "chooseEngine": "Choisir un moteur…",
@@ -1473,6 +1492,14 @@
       "blocked": "Les notifications sont refusées pour cette app : autorisez-les dans les réglages du téléphone.",
       "error": "Impossible de changer les notifications",
       "privacy": "Seules les versions de vos instances et de l’app sont transmises (OneSignal), jamais leurs adresses ni leurs noms."
+    },
+    "cache": {
+      "title": "Stockage",
+      "size": "Cache",
+      "help": "Exports des journaux et objets S3 partagés, supprimés d’eux-mêmes au lancement et dix minutes après le partage, et cache de l’affichage. Le vider ne touche ni aux instances ni aux réglages.",
+      "clear": "Vider",
+      "cleared": "Cache vidé",
+      "error": "Impossible de vider le cache"
     },
     "lock": {
       "reason": "Déverrouillez FrankenManager",

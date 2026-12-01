@@ -35,11 +35,16 @@ const dropUser = ref<DbUser | null>(null)
 // Container and port of each engine (the daemon's defaults when unset).
 const CONTAINERS: Record<Db['engine'], string> = { MariaDB: 'franken_mariadb', MySQL: 'franken_mysql', PostgreSQL: 'franken_postgresql' }
 const port = (e: Db['engine']) => ({ MariaDB: state.config.DB_PORT || '3306', MySQL: state.config.MYSQL_PORT || '3307', PostgreSQL: state.config.POSTGRES_PORT || '5432' })[e]
+/** Port of each engine inside its container, which the projects reach on the Docker network. */
+const INNER_PORT: Record<Db['engine'], string> = { MariaDB: '3306', MySQL: '3306', PostgreSQL: '5432' }
+/** Administration apps of the engines of the machine: phpMyAdmin (MariaDB, MySQL), pgAdmin (PostgreSQL). */
+const adminApps = computed(() => [...new Set(dbEngines.value.map((e) => (e === 'PostgreSQL' ? 'pgAdmin' : 'phpMyAdmin')))].join(' · '))
 const up = (e?: Db['engine']) => !!e && state.containers.find((c) => c.id === CONTAINERS[e])?.status === 'running'
-const maria = computed(() => state.databases.filter((d) => d.engine === 'MariaDB').length)
+/** Databases per engine of the machine: « 3 MariaDB · 1 PostgreSQL » (MySQL counted as such, not as PostgreSQL). */
+const perEngine = computed(() => dbEngines.value.map((e) => `${state.databases.filter((d) => d.engine === e).length} ${e}`).join(' · '))
 const engines = computed(() => dbEngines.value.filter(up).length)
 const stats = computed(() => [
-  { label: t('databases.tabs.databases'), value: state.databases.length, sub: `${maria.value} MariaDB · ${state.databases.length - maria.value} PostgreSQL` },
+  { label: t('databases.tabs.databases'), value: state.databases.length, sub: perEngine.value },
   { label: t('databases.tabs.users'), value: state.dbUsers.length, sub: t('databases.stats.usersSub') },
   { label: t('databases.stats.engines'), value: engines.value, sub: engines.value === dbEngines.value.length ? t('databases.stats.allUp') : t('databases.stats.oneDown') },
 ])
@@ -125,9 +130,13 @@ const userColumns = computed<TableColumn<DbUser>[]>(() => [
     </ResourceTable>
     <UCard v-else :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
       <h2 class="text-[15px] font-semibold text-highlighted">{{ t('databases.tabs.connections') }}</h2>
-      <p>MariaDB · <span class="font-mono">DB_HOST=franken_mariadb DB_PORT=3306</span></p>
-      <p>PostgreSQL · <span class="font-mono">DB_HOST=franken_postgresql DB_PORT=5432</span></p>
-      <p>{{ t('databases.conn.host') }}<template v-if="adminUrl"> · {{ t('databases.conn.admin', { url: adminUrl }) }}</template></p>
+      <!-- The engines of the machine only (DB_ENGINES), as in the forms. -->
+      <div v-for="e in dbEngines" :key="e" class="flex flex-col gap-0.5">
+        <p class="font-medium text-highlighted">{{ e }}</p>
+        <p>{{ t('databases.conn.containers') }} · <span class="font-mono">DB_HOST={{ CONTAINERS[e] }} DB_PORT={{ INNER_PORT[e] }}</span></p>
+        <p>{{ t('databases.conn.host') }} · <span class="font-mono">127.0.0.1:{{ port(e) }}</span></p>
+      </div>
+      <p v-if="adminUrl && adminApps">{{ t('databases.conn.admin', { apps: adminApps, url: adminUrl }) }}</p>
     </UCard>
 
     <SideForm

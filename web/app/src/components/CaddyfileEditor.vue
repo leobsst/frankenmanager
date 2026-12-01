@@ -105,7 +105,8 @@ async function reset() {
     :ui="{ content: 'w-full sm:max-w-[760px]', body: 'flex flex-col gap-4 sm:p-5', description: 'font-mono text-[11px] truncate', footer: 'flex-wrap gap-2' }"
   >
     <template #body>
-      <div class="flex flex-wrap items-center gap-2">
+      <!-- shrink-0: the editor takes the height left, never the banners (they were squeezed and cut off). -->
+      <div class="flex shrink-0 flex-wrap items-center gap-2">
         <UBadge v-if="dirty" :label="t('caddyfileEditor.unsaved')" color="warning" variant="soft" />
         <UBadge v-else-if="isCaddyfileCustom(domain)" :label="t('caddyfileEditor.custom')" variant="soft" />
         <UBadge v-else :label="t('caddyfileEditor.generated')" color="neutral" variant="soft" />
@@ -117,9 +118,9 @@ async function reset() {
         />
       </div>
 
-      <UAlert v-if="error" color="error" variant="soft" icon="i-lucide-circle-alert" :description="error" :ui="{ description: 'text-xs' }" />
+      <UAlert v-if="error" class="shrink-0" color="error" variant="soft" icon="i-lucide-circle-alert" :description="error" :ui="{ description: 'text-xs' }" />
       <UAlert
-        v-else-if="checked" color="success" variant="soft" icon="i-lucide-circle-check"
+        v-else-if="checked" class="shrink-0" color="success" variant="soft" icon="i-lucide-circle-check"
         :description="isStatic ? t('caddyfileEditor.checkedStatic') : t('caddyfileEditor.checkedPhp', { server })"
         :ui="{ description: 'text-xs' }"
       />
@@ -132,7 +133,7 @@ async function reset() {
           @input="onInput" @keydown.tab.exact.prevent="onTab" @keydown.meta.s.prevent="save" @keydown.ctrl.s.prevent="save"
         />
       </div>
-      <i18n-t :keypath="isStatic ? 'caddyfileEditor.helpStatic' : 'caddyfileEditor.helpPhp'" tag="p" scope="global" class="text-[11px] text-muted">
+      <i18n-t :keypath="isStatic ? 'caddyfileEditor.helpStatic' : 'caddyfileEditor.helpPhp'" tag="p" scope="global" class="shrink-0 text-[11px] text-muted">
         <template #lines>{{ t('caddyfileEditor.lines', { n: formatNumber(lines) }, lines) }}</template>
         <template #server><span class="font-mono">{{ server }}</span></template>
         <template #tls><span class="font-mono">tls</span></template>

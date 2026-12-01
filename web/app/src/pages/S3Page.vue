@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { useI18n } from 'vue-i18n'
+import { useLocalStorage } from '@vueuse/core'
 import PageHeader from '../components/PageHeader.vue'
 import MiniStats from '../components/MiniStats.vue'
 import PageTabs from '../components/PageTabs.vue'
@@ -26,7 +27,7 @@ const c = state.config
 const tab = ref('buckets')
 const tabs = computed(() => [
   { label: t('s3.tabs.buckets'), value: 'buckets' }, { label: t('s3.tabs.objects'), value: 'objects' },
-  { label: t('s3.tabs.keys'), value: 'keys' }, { label: t('s3.tabs.laravel'), value: 'laravel' },
+  { label: t('s3.tabs.keys'), value: 'keys' }, { label: t('s3.tabs.integration'), value: 'integration' },
 ])
 // Bucket browsed in the Objects tab: none until one is chosen (in the tab, or Browse in the menu of a bucket).
 const browsing = ref('')
@@ -136,25 +137,161 @@ async function submitKey() {
   if (!Object.keys(keyErrors.value).length) keyForm.name = ''
 }
 
-// ---------- Laravel (`frankenmanager s3 info`) ----------
+// ---------- Integration: the configuration of the most common uses (`frankenmanager s3 info` for Laravel) ----------
 const reveal = ref(false)
 const mask = (v: string) => (reveal.value ? v : '••••••••')
 const envBucket = ref(s3.buckets[0]?.name ?? 'media')
 watch(() => s3.buckets.map((b) => b.name), (names) => { if (!names.includes(envBucket.value)) envBucket.value = names[0] ?? 'media' })
-const envFile = (secret: (v: string) => string) => [
-  'FILESYSTEM_DISK=s3',
-  `AWS_ACCESS_KEY_ID=${c.S3_ACCESS_KEY_ID}`,
-  `AWS_SECRET_ACCESS_KEY=${secret(c.S3_SECRET_ACCESS_KEY)}`,
-  `AWS_DEFAULT_REGION=${c.S3_REGION}`,
-  `AWS_BUCKET=${envBucket.value}`,
-  `AWS_ENDPOINT=https://${S3_DOMAIN}`,
-  '# Storage::url()',
-  `AWS_URL=https://${S3_DOMAIN}/${envBucket.value}`,
-  'AWS_USE_PATH_STYLE_ENDPOINT=true',
-].join('\n')
-function copyEnv() {
-  navigator.clipboard?.writeText(envFile((v) => v))
-  toast('info', t('s3.laravel.copied'), t('s3.laravel.copiedHelp'))
+
+/**
+ * A use of the S3: where its configuration goes (`file`) and the configuration itself, with the global key (`secret`
+ * masks its secret until revealed). `php`: run by the projects of the stack, which resolve the S3 domain and trust the
+ * mkcert CA; the others may run outside it (see the note).
+ */
+interface Integration { id: string; label: string; group: string; file: string; php: boolean; code: (secret: (v: string) => string) => string }
+const endpoint = `https://${S3_DOMAIN}`
+const INTEGRATIONS = computed<Integration[]>(() => {
+  const bucket = envBucket.value
+  const key = c.S3_ACCESS_KEY_ID
+  const region = c.S3_REGION
+  const frameworks = t('s3.integration.groups.frameworks')
+  return [
+    {
+      id: 'laravel', label: 'Laravel', group: frameworks, file: '.env', php: true,
+      code: (secret) => [
+        'FILESYSTEM_DISK=s3',
+        `AWS_ACCESS_KEY_ID=${key}`,
+        `AWS_SECRET_ACCESS_KEY=${secret(c.S3_SECRET_ACCESS_KEY)}`,
+        `AWS_DEFAULT_REGION=${region}`,
+        `AWS_BUCKET=${bucket}`,
+        `AWS_ENDPOINT=${endpoint}`,
+        '# Storage::url()',
+        `AWS_URL=${endpoint}/${bucket}`,
+        'AWS_USE_PATH_STYLE_ENDPOINT=true',
+      ].join('\n'),
+    },
+    {
+      id: 'symfony', label: 'Symfony', group: frameworks, file: '.env · config/packages/flysystem.yaml · config/services.yaml', php: true,
+      code: (secret) => [
+        '# composer require league/flysystem-bundle league/flysystem-aws-s3-v3',
+        '',
+        '# .env',
+        `S3_KEY=${key}`,
+        `S3_SECRET=${secret(c.S3_SECRET_ACCESS_KEY)}`,
+        `S3_REGION=${region}`,
+        `S3_BUCKET=${bucket}`,
+        `S3_ENDPOINT=${endpoint}`,
+        '',
+        '# config/packages/flysystem.yaml',
+        'flysystem:',
+        '    storages:',
+        '        default.storage:',
+        '            adapter: aws',
+        '            options:',
+        '                client: app.s3_client',
+        "                bucket: '%env(S3_BUCKET)%'",
+        '',
+        '# config/services.yaml',
+        'services:',
+        '    app.s3_client:',
+        '        class: Aws\\S3\\S3Client',
+        '        arguments:',
+        "            - version: 'latest'",
+        "              region: '%env(S3_REGION)%'",
+        "              endpoint: '%env(S3_ENDPOINT)%'",
+        '              use_path_style_endpoint: true',
+        '              credentials:',
+        "                  key: '%env(S3_KEY)%'",
+        "                  secret: '%env(S3_SECRET)%'",
+      ].join('\n'),
+    },
+    {
+      id: 'php', label: t('s3.integration.php'), group: 'PHP', file: 'storage.php', php: true,
+      code: (secret) => [
+        '<?php',
+        '// composer require aws/aws-sdk-php',
+        "require __DIR__ . '/vendor/autoload.php';",
+        '',
+        'use Aws\\S3\\S3Client;',
+        '',
+        '$s3 = new S3Client([',
+        "    'version' => 'latest',",
+        `    'region' => '${region}',`,
+        `    'endpoint' => '${endpoint}',`,
+        "    'use_path_style_endpoint' => true,",
+        "    'credentials' => [",
+        `        'key' => '${key}',`,
+        `        'secret' => '${secret(c.S3_SECRET_ACCESS_KEY)}',`,
+        '    ],',
+        ']);',
+        '',
+        `$s3->putObject(['Bucket' => '${bucket}', 'Key' => 'hello.txt', 'Body' => 'Hello']);`,
+      ].join('\n'),
+    },
+    {
+      id: 'node', label: 'Node.js', group: t('s3.integration.groups.other'), file: 'storage.mjs', php: false,
+      code: (secret) => [
+        '// npm install @aws-sdk/client-s3',
+        "import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'",
+        '',
+        'const s3 = new S3Client({',
+        `  region: '${region}',`,
+        `  endpoint: '${endpoint}',`,
+        '  forcePathStyle: true,',
+        `  credentials: { accessKeyId: '${key}', secretAccessKey: '${secret(c.S3_SECRET_ACCESS_KEY)}' },`,
+        '})',
+        '',
+        `await s3.send(new PutObjectCommand({ Bucket: '${bucket}', Key: 'hello.txt', Body: 'Hello' }))`,
+      ].join('\n'),
+    },
+    {
+      id: 'python', label: 'Python', group: t('s3.integration.groups.other'), file: 'storage.py', php: false,
+      code: (secret) => [
+        '# pip install boto3',
+        'import boto3',
+        'from botocore.config import Config',
+        '',
+        's3 = boto3.client(',
+        "    's3',",
+        `    endpoint_url='${endpoint}',`,
+        `    region_name='${region}',`,
+        `    aws_access_key_id='${key}',`,
+        `    aws_secret_access_key='${secret(c.S3_SECRET_ACCESS_KEY)}',`,
+        "    config=Config(s3={'addressing_style': 'path'}),",
+        ')',
+        '',
+        `s3.put_object(Bucket='${bucket}', Key='hello.txt', Body=b'Hello')`,
+      ].join('\n'),
+    },
+    {
+      id: 'env', label: t('s3.integration.env'), group: t('s3.integration.groups.other'), file: '.env', php: false,
+      code: (secret) => [
+        `# ${t('s3.integration.envComment')}`,
+        `AWS_ACCESS_KEY_ID=${key}`,
+        `AWS_SECRET_ACCESS_KEY=${secret(c.S3_SECRET_ACCESS_KEY)}`,
+        `AWS_REGION=${region}`,
+        `AWS_ENDPOINT_URL=${endpoint}`,
+        `# aws s3 ls s3://${bucket}`,
+      ].join('\n'),
+    },
+  ]
+})
+/** The use shown, remembered on this device. */
+const integrationId = useLocalStorage('fm-s3-integration', 'laravel')
+const integration = computed(() => INTEGRATIONS.value.find((i) => i.id === integrationId.value) ?? INTEGRATIONS.value[0]!)
+/** The uses, grouped in the selector: frameworks, plain PHP, other languages. */
+const integrationItems = computed(() => {
+  const groups: { type?: 'label'; label: string; value?: string }[][] = []
+  for (const i of INTEGRATIONS.value) {
+    let group = groups.find((g) => g[0]?.label === i.group)
+    if (!group) groups.push((group = [{ type: 'label', label: i.group }]))
+    group.push({ label: i.label, value: i.id })
+  }
+  return groups
+})
+function copyIntegration() {
+  navigator.clipboard?.writeText(integration.value.code((v) => v))
+  toast('info', t('s3.integration.copied'), t('s3.integration.copiedHelp', { file: integration.value.file }))
 }
 </script>
 
@@ -242,23 +379,31 @@ function copyEnv() {
     <!-- Objects -->
     <S3Objects v-else-if="tab === 'objects'" v-model:bucket="browsing" />
 
-    <!-- Laravel -->
+    <!-- Integration -->
     <template v-else>
       <UCard :ui="{ body: 'p-5 sm:p-5' }">
         <div class="flex flex-wrap items-center gap-3">
           <div class="min-w-0">
-            <h2 class="text-[15px] font-semibold text-highlighted">{{ t('s3.laravel.title') }}</h2>
-            <p class="mt-1 text-[11px] text-muted">{{ t('s3.laravel.subtitle') }}</p>
+            <h2 class="text-[15px] font-semibold text-highlighted">{{ t('s3.integration.title') }}</h2>
+            <p class="mt-1 text-[11px] text-muted">{{ t('s3.integration.subtitle') }}</p>
           </div>
-          <div class="ml-auto flex items-center gap-2">
+          <div class="ml-auto flex flex-wrap items-center gap-2">
+            <USelect v-model="integrationId" :items="integrationItems" size="sm" class="w-40" :aria-label="t('s3.integration.use')" />
             <USelect v-model="envBucket" :items="s3.buckets.map((b) => b.name)" size="sm" class="w-32" :aria-label="t('s3.keyForm.bucket')" />
-            <UButton color="neutral" variant="outline" icon="i-lucide-copy" :label="t('common.copy')" size="sm" @click="copyEnv" />
+            <UButton color="neutral" variant="outline" icon="i-lucide-copy" :label="t('common.copy')" size="sm" @click="copyIntegration" />
           </div>
         </div>
-        <pre class="mt-3.5 max-h-[420px] overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-[19px] text-sage-200">{{ envFile(mask) }}</pre>
-        <i18n-t keypath="s3.laravel.note" tag="p" scope="global" class="mt-3 text-[11px] leading-4 text-muted">
+        <p class="mt-3.5 truncate font-mono text-[10px] text-dimmed">{{ integration.file }}</p>
+        <pre class="mt-1.5 max-h-[420px] overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-[19px] text-sage-200">{{ integration.code(mask) }}</pre>
+        <i18n-t v-if="integration.php" keypath="s3.integration.notePhp" tag="p" scope="global" class="mt-3 text-[11px] leading-4 text-muted">
           <template #domain>{{ S3_DOMAIN }}</template>
           <template #method><code class="font-mono">temporaryUrl()</code></template>
+        </i18n-t>
+        <i18n-t v-else keypath="s3.integration.noteOther" tag="p" scope="global" class="mt-3 text-[11px] leading-4 text-muted">
+          <template #domain>{{ S3_DOMAIN }}</template>
+          <template #node><code class="font-mono">NODE_EXTRA_CA_CERTS</code></template>
+          <template #python><code class="font-mono">AWS_CA_BUNDLE</code></template>
+          <template #plain><code class="font-mono">http://127.0.0.1:{{ c.S3_PORT }}</code></template>
         </i18n-t>
       </UCard>
 

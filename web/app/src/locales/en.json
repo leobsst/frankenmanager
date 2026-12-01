@@ -340,6 +340,15 @@
     "download": "Download",
     "downloading": "Downloading…",
     "downloadFailed": "Couldn’t download the object",
+    "downloadProgress": "{received} of {total} · {percent}%",
+    "downloadReceived": "{received} received",
+    "downloadCancelled": "Download cancelled",
+    "cancelDownload": {
+      "title": "Cancel the download?",
+      "description": "{name} is not downloaded yet.",
+      "keep": "Continue",
+      "confirm": "Cancel the download"
+    },
     "makePrivate": "Make private",
     "makePublic": "Make public (public-read)",
     "columnName": "Object / size",
@@ -914,7 +923,7 @@
       "buckets": "Buckets",
       "objects": "Objects",
       "keys": "Access keys",
-      "laravel": "Laravel"
+      "integration": "Integration"
     },
     "stats": {
       "online": "Online",
@@ -1004,12 +1013,21 @@
       "readOnlyHelp": "The key reads objects but cannot write or delete them.",
       "submit": "Create key"
     },
-    "laravel": {
-      "title": "Laravel variables",
-      "subtitle": "s3 disk with the global key, as shown by s3 info.",
-      "note": "PHP apps also resolve {domain} and trust the mkcert CA: signed URLs ({method}) open in the browser and on other devices.",
-      "copied": "Variables copied",
-      "copiedHelp": "Paste them into your Laravel project’s .env."
+    "integration": {
+      "title": "Integration",
+      "subtitle": "Configuration with the global key, for the chosen use.",
+      "use": "Use",
+      "php": "Plain PHP",
+      "env": "Environment variables",
+      "envComment": "Read by the AWS CLI and recent AWS SDKs, in any language.",
+      "groups": {
+        "frameworks": "PHP frameworks",
+        "other": "Other languages"
+      },
+      "notePhp": "The PHP applications of the stack resolve {domain} and trust the mkcert CA: signed URLs ({method}) open in the browser and on other devices.",
+      "noteOther": "Outside the stack, {domain} needs the mkcert CA trusted by the language (Node.js: {node}; Python: {python}), otherwise use {plain} without TLS.",
+      "copied": "Configuration copied",
+      "copiedHelp": "Paste it into {file}."
     },
     "globalKey": {
       "title": "Global key",
@@ -1085,8 +1103,9 @@
     "allOn": "All on {database}",
     "noDatabase": "No database",
     "conn": {
-      "host": "From the host machine: 127.0.0.1",
-      "admin": "admin: phpMyAdmin and pgAdmin at {url}"
+      "containers": "From the projects' containers",
+      "host": "From the host machine",
+      "admin": "Administration: {apps} at {url}"
     },
     "form": {
       "chooseEngine": "Choose an engine…",
@@ -1473,6 +1492,14 @@
       "blocked": "Notifications are refused for this app: allow them in the phone settings.",
       "error": "Could not change the notifications",
       "privacy": "Only the versions of your instances and of the app are sent (OneSignal), never their addresses or names."
+    },
+    "cache": {
+      "title": "Storage",
+      "size": "Cache",
+      "help": "Logs exports and S3 objects shared, deleted on their own at launch and ten minutes after sharing, and the display cache. Emptying it leaves the instances and the settings alone.",
+      "clear": "Empty",
+      "cleared": "Cache emptied",
+      "error": "Could not empty the cache"
     },
     "lock": {
       "reason": "Unlock FrankenManager",

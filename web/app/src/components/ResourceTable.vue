@@ -11,7 +11,7 @@ import { usePagination } from '../composables/usePagination'
  * The page size is remembered under `storageKey` (the title by default: pass a key when the title is dynamic);
  * the page goes back to 1 when the search or the title (i.e. the displayed data set) changes.
  * `paginate: false` shows every row (e.g. a folder explorer, where pages would split a directory).
- * `loading`: the data has not been read yet: skeleton rows instead of the "nothing here" message.
+ * `loading`: the data has not been read yet: skeleton rows under the column headers instead of the "nothing here" message.
  */
 const props = withDefaults(defineProps<{
   title: string; data: T[]; columns: TableColumn<T>[]; searchKey?: keyof T; empty?: string; storageKey?: string; paginate?: boolean
@@ -42,30 +42,36 @@ const rows = computed(() => (props.paginate ? pager.rows.value : filtered.value)
       />
       <UButton v-else-if="searchKey" color="neutral" variant="ghost" icon="i-lucide-search" class="size-8 justify-center" :aria-label="t('common.search')" @click="searching = true" />
     </template>
-    <!-- Loading: rows shaped like the real ones (an icon, a name and its detail, a badge). -->
-    <div v-if="loading" class="flex flex-col divide-y divide-default" :aria-busy="true" :aria-label="t('common.loading')">
-      <div v-for="i in 4" :key="i" class="flex items-center gap-3 py-3">
-        <USkeleton class="size-5 shrink-0 rounded-md" />
-        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          <USkeleton class="h-3 w-2/5" />
-          <USkeleton class="h-2.5 w-1/4" />
-        </div>
-        <USkeleton class="h-5 w-16 rounded-md" />
-      </div>
-    </div>
+    <!--
+      Loading: the column headers stay (fixed texts, nothing to wait for), the rows are skeletons shaped like the real
+      ones (an icon, a name and its detail, a badge).
+    -->
     <UTable
-      v-else
-      :data="rows"
+      :data="loading ? [] : rows"
       :columns="columns"
       :empty="empty ?? t('resourceTable.empty')"
+      :aria-busy="loading || undefined"
       :ui="{
         th: 'px-0 pr-4 py-2 text-[10px] font-semibold uppercase text-muted',
         td: 'px-0 pr-4 py-3 text-xs text-muted',
         separator: 'bg-(--ui-border)',
+        ...(loading ? { empty: 'p-0' } : {}),
       }"
     >
       <template v-for="(_, name) in $slots" #[name]="slotData">
         <slot :name="name" v-bind="slotData" />
+      </template>
+      <template v-if="loading" #empty>
+        <div class="flex flex-col divide-y divide-default text-left" :aria-label="t('common.loading')">
+          <div v-for="i in 4" :key="i" class="flex items-center gap-3 py-3">
+            <USkeleton class="size-5 shrink-0 rounded-md" />
+            <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+              <USkeleton class="h-3 w-2/5" />
+              <USkeleton class="h-2.5 w-1/4" />
+            </div>
+            <USkeleton class="h-5 w-16 rounded-md" />
+          </div>
+        </div>
       </template>
     </UTable>
     <TablePagination
