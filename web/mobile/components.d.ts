@@ -13,6 +13,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AppLockSettings: typeof import('./src/components/AppLockSettings.vue')['default']
     AppSettings: typeof import('./src/components/AppSettings.vue')['default']
+    CacheSettings: typeof import('./src/components/CacheSettings.vue')['default']
     LockScreen: typeof import('./src/components/LockScreen.vue')['default']
     PushSettings: typeof import('./src/components/PushSettings.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

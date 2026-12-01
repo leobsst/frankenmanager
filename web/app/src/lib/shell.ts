@@ -32,7 +32,7 @@ export const shell = reactive({
    * Saves the file at `url` (an S3 object streamed by the daemon) through the application: the mobile app downloads
    * it and opens the share sheet of the system. Resolves like saveText. Null: the browser opens the download.
    */
-  saveUrl: null as ((name: string, url: string) => Promise<boolean | null>) | null,
+  saveUrl: null as ((name: string, url: string, opts?: SaveOptions) => Promise<boolean | null>) | null,
   /**
    * The link to the database admin interface (phpMyAdmin, pgAdmin) when the daemon gives one. False in the mobile
    * app: those interfaces are meant for a computer.
@@ -51,6 +51,14 @@ export interface PageTab {
  * again; `hide` only removes them if they are still the ones of that owner (the next page may already have shown its
  * own).
  */
+/** Following a download of saveUrl: its progress, and its cancellation. */
+export interface SaveOptions {
+  /** Bytes received and expected (0: unknown); `done` once downloaded, before the share sheet. */
+  onProgress?: (received: number, total: number, done: boolean) => void
+  /** Aborted: the download stops, saveUrl rejects. */
+  signal?: AbortSignal
+}
+
 export interface PageTabsHost {
   show(owner: object, items: PageTab[], selected: string, onSelect: (value: string) => void): void
   hide(owner: object): void

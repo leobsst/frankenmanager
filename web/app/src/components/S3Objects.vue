@@ -8,7 +8,7 @@ import SideForm from './SideForm.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { formatBytes, formatDateTime, formatNumber } from '../i18n'
 import { shell } from '../lib/shell'
-import { actions, bucketObjects, loadObjects, objectDownloadUrl, objectLink, objectPublic, state, toast, type S3Object } from '../composables/useFm'
+import { actions, bucketObjects, downloadFile, loadObjects, objectDownloadUrl, objectLink, objectPublic, state, toast, type S3Object } from '../composables/useFm'
 
 // Object browser (v0.11.0): `GET /api/v1/s3/buckets/{bucket}/objects?prefix=` (one folder at a time),
 // `PUT|GET …/object?key=` (upload, streamed download), `…/object/link` (public URL or presigned link),
@@ -83,9 +83,8 @@ async function openObject(o: S3Object) {
 async function download(o: S3Object) {
   const url = objectDownloadUrl(bucket.value, o.key)
   if (!shell.saveUrl) { window.open(url, '_blank'); return }
-  const name = o.key.split('/').pop() || o.key
-  toast('info', t('s3Objects.downloading'), name)
-  try { await shell.saveUrl(name, url) } catch (e) { toast('error', t('s3Objects.downloadFailed'), e instanceof Error ? e.message : String(e)) }
+  // Under a toast of its progress, which asks before cancelling it when dismissed.
+  await downloadFile(o.key.split('/').pop() || o.key, url)
 }
 const expiries = computed(() => [
   { label: t('s3Objects.expiry15m'), value: 900 },

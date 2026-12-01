@@ -4,9 +4,12 @@
  * the actions call it. When the daemon stops answering, the store retries with backoff and reopens its streams once
  * it is back; `state.docker` follows whether the daemon reaches Docker.
  */
-import { computed, nextTick, reactive, ref } from 'vue'
+import { computed, h, nextTick, reactive, ref, type VNode } from 'vue'
 import { ApiError, client, lastMessage, type Instance, type Client, type Container as ApiContainer, type HostInfo, type HostSystem, type Operation, type Stat, type Status, type ApiResponse, type LogLine, type OpEvent, type Schema, type EventStream } from '../lib/api'
 import { defaultRoot } from './caddyfile'
+import DownloadToast from '../components/DownloadToast.vue'
+import { answerCancelDownload, askCancelDownload, cancelPrompt } from '../lib/downloads'
+import { shell } from '../lib/shell'
 import { formatNumber, formatTime, setLanguage, t, type LanguagePref } from '../i18n'
 
 export type Php = '8.2' | '8.3' | '8.4' | '8.5'
@@ -150,7 +153,10 @@ setLanguage(state.prefs.language)
 
 // ---------- Notifications (wired to Nuxt UI's useToast() in App.vue) ----------
 type ToastKind = 'success' | 'error' | 'warning' | 'info'
-type Notify = (t: { id?: string; title: string; description?: string; color?: ToastKind | 'neutral'; icon?: string; duration?: number; ui?: Record<string, string> }) => void
+type Notify = (t: {
+  id?: string; title: string; description?: string | (() => VNode); color?: ToastKind | 'neutral'; icon?: string; duration?: number
+  ui?: Record<string, string>; progress?: boolean; 'onUpdate:open'?: (open: boolean) => void
+}) => void
 let notify: Notify = () => {}
 let dismiss: (id: string) => void = () => {}
 export function bindNotifier(n: Notify, d: (id: string) => void) { notify = n; dismiss = d }
@@ -180,6 +186,73 @@ function progressToast(title: string, description: string) {
       if (!state.prefs.notifications && color !== 'error') { void nextTick(() => dismiss(id)); return }
       notify({ id, title, description: d, color, icon: TOAST_ICON[color], duration: color === 'error' ? 7000 : 4500, ui: { icon: '' } })
     },
+  }
+}
+
+/**
+ * Downloads a file through the app (shell.saveUrl: the S3 objects in the mobile app) under a toast of its progress:
+ * received, of how much, the percentage and the time elapsed, until the share sheet opens. Dismissing the toast asks
+ * whether to cancel (DownloadCancel.vue): yes stops the download and says so, no shows the toast again and the
+ * download goes on.
+ */
+export async function downloadFile(name: string, url: string) {
+  const save = shell.saveUrl
+  if (!save) return
+  const controller = new AbortController()
+  const started = Date.now()
+  let received = 0
+  let total = 0
+  /** Id of the toast shown; empty while dismissed (a new one if the download goes on). */
+  let id = ''
+  let over = false
+  let asking = false
+  const show = () => {
+    if (over || asking) return
+    id ||= `d-${++seq}`
+    const elapsed = Date.now() - started
+    notify({
+      id, title: t('s3Objects.downloading'), color: 'neutral', icon: 'i-lucide-loader-circle', duration: 0, progress: false,
+      description: () => h(DownloadToast, { name, received, total, elapsed }), ui: { icon: 'animate-spin' },
+      'onUpdate:open': (open) => { if (!open) void dismissed() },
+    })
+  }
+  const dismissed = async () => {
+    if (over || asking) return
+    id = ''
+    asking = true
+    const cancel = await askCancelDownload(name)
+    asking = false
+    if (over) return
+    if (cancel) controller.abort()
+    else show()
+  }
+  // The time goes on between two progress events.
+  const clock = setInterval(show, 1000)
+  const finish = () => {
+    if (over) return
+    over = true
+    clearInterval(clock)
+    if (cancelPrompt.open && cancelPrompt.name === name) answerCancelDownload(false)
+    const gone = id
+    if (gone) void nextTick(() => dismiss(gone))
+  }
+  show()
+  try {
+    await save(name, url, {
+      signal: controller.signal,
+      onProgress: (r, size, done) => {
+        received = r
+        total = size
+        // Downloaded: the toast leaves for the share sheet.
+        if (done) finish()
+        else show()
+      },
+    })
+    finish()
+  } catch (e) {
+    finish()
+    if (controller.signal.aborted) toast('info', t('s3Objects.downloadCancelled'), name)
+    else toast('error', t('s3Objects.downloadFailed'), e instanceof Error ? e.message : String(e))
   }
 }
 
@@ -746,15 +819,25 @@ function toConfigDef(s: ApiSetting): ConfigDef {
 export const displayConfigValue = (def: ConfigDef, v: string) => (!v ? t('labels.emptyValue') : def.type === 'secret' ? '••••••••' : v)
 
 // ---------- Loading when a page opens ----------
-/** A page's own data is only read when opening it (DashboardLayout watches the route). */
+/**
+ * A page's own data is only read when opening it (DashboardLayout watches the route). When the instance does not
+ * answer, the page keeps its skeletons rather than showing empty lists: the instance is marked unreachable (retried),
+ * and the layout reads the page again once it answers.
+ */
 export async function loadPage(name: string) {
   if (!api) return
   const loaders: Record<string, () => Promise<void>> = {
     dns: loadDns, ssl: refreshExtras, redis: loadRedis, databases: loadDatabases, s3: loadS3, access: loadAccess, overview: loadDatabases,
     machine: loadSystem,
   }
-  await loaders[name]?.().catch((e) => toast('error', t('store.loadFailed'), e instanceof Error ? e.message : String(e)))
-  // Read, or failed (reported): the lists show what there is rather than loading forever.
+  const failed = await loaders[name]?.().then(() => null, (e: unknown) => e)
+  if (failed instanceof ApiError && failed.status === 0) {
+    state.error ||= failed.message
+    scheduleRetry()
+    return
+  }
+  if (failed) toast('error', t('store.loadFailed'), failed instanceof Error ? failed.message : String(failed))
+  // Read, or failed otherwise (reported): the lists show what there is rather than loading forever.
   state.pageData[name] = true
 }
 
