@@ -365,6 +365,11 @@ so `deploy`); `pnpm version:sync` runs it alone. It writes `ios/version.local.xc
 values. A version must look like `X.Y.Z`. To release one: `git tag -a mobile-v0.2.0 -m "Mobile app 0.2.0"`, then
 `pnpm ios` or `pnpm android`.
 
+The iOS app can also be released from CI: Actions › Release › Run workflow, `components` set to `mobile` (or
+`core+mobile`) and the `mobile_version`. The build is signed, uploaded to App Store Connect (TestFlight) but never
+submitted for review, and `mobile-vX.Y.Z` is tagged on its commit when the tag does not exist yet. The secrets and
+variables it needs are listed at the top of `.github/workflows/release.yml`.
+
 ## Icons and splash screens
 
 The sources are in `assets/`: `icon-only.png`, `icon-foreground.png` and `icon-background.png` (1024 px),

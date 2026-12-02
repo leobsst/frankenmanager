@@ -9,25 +9,53 @@ name: Release
 #   {"alice": "github_pat_...", "bob": "github_pat_..."}
 # The release (and its tag) is created with the token of whoever runs the
 # workflow, so GitHub shows them as its author.
+#
+# What is released (the "components" input):
+#   core         the daemon (API, CLI, embedded dashboard): a GitHub release vX.Y.Z
+#   core+mobile  both, each from its own version
+#   mobile       the iOS app only: built, signed and uploaded to App Store
+#                Connect (TestFlight), never submitted for review; then
+#                tagged mobile-vX.Y.Z. No GitHub release.
+#
+# Mobile setup (Settings > Secrets and variables > Actions):
+#   secrets   ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8 (contents of the .p8
+#             file): an App Store Connect API key with the Admin role, which
+#             cloud signing needs to create the distribution certificate and
+#             the provisioning profile
+#   variables IOS_TEAM_ID (required), IOS_BUNDLE_ID (default
+#             dev.frankenmanager.mobile), ONESIGNAL_APP_ID (already used by
+#             notify.yml: with it, the app signs with Push Notifications)
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Version to release, e.g. 1.2.0 or 1.2.0-rc.1 (a leading v is ignored)"
+      components:
+        description: "What to release: the core (API, CLI, dashboard), the core and the iOS app, or the iOS app only"
         required: true
+        type: choice
+        options: [core, core+mobile, mobile]
+        default: core
+      version:
+        description: "Core version, e.g. 1.2.0 or 1.2.0-rc.1 (a leading v is ignored). Required with core"
+        required: false
         type: string
+        default: ""
+      mobile_version:
+        description: "Mobile app version, X.Y.Z (a leading v is ignored). Required with mobile"
+        required: false
+        type: string
+        default: ""
       # GitHub has no multiline/Markdown input type: for long notes, tick
       # "draft" and write them in the release editor before publishing it
       changelog:
         description: >-
-          Optional short changelog (Markdown, \n for a line break). For long
-          notes, tick "draft" below and edit the release on GitHub instead.
-          Defaults to the version's section of CHANGELOG.md.
+          Core only. Optional short changelog (Markdown, \n for a line break).
+          For long notes, tick "draft" below and edit the release on GitHub
+          instead. Defaults to the version's section of CHANGELOG.md.
         required: false
         type: string
         default: ""
       draft:
-        description: "Create a draft release, to write the notes in GitHub's Markdown editor before publishing"
+        description: "Core only. Create a draft release, to write the notes in GitHub's Markdown editor before publishing"
         required: false
         type: boolean
         default: false
@@ -44,9 +72,14 @@ jobs:
     name: Check release permission
     runs-on: ubuntu-latest
     outputs:
+      core: ${{ steps.version.outputs.core }}
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      mobile: ${{ steps.version.outputs.mobile }}
+      mobile_version: ${{ steps.version.outputs.mobile_version }}
+      mobile_sha: ${{ steps.version.outputs.mobile_sha }}
+      mobile_tag_exists: ${{ steps.version.outputs.mobile_tag_exists }}
     steps:
       - name: Require a repository admin
         env:
@@ -80,30 +113,52 @@ jobs:
             exit 1
           fi
 
+      # Checked before anything is built: a core+mobile run does not release
+      # the core, then fail on a missing iOS setting
+      - name: Require the iOS upload settings
+        if: inputs.components != 'core'
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+        run: |
+          MISSING=""
+          for NAME in ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8 IOS_TEAM_ID; do
+            [ -n "${!NAME}" ] || MISSING="${MISSING} ${NAME}"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::Missing for the iOS upload:${MISSING} (see the top of release.yml)."
+            exit 1
+          fi
+
       # A missing tag is created on the commit run from. An existing one is
       # released as is, when it is an annotated tag whose signature GitHub
-      # verifies, on a commit of the branch run from, and used by no release
-      # (drafts included): the bundles are then built from its commit.
-      - name: Validate version
+      # verifies, on a commit of the branch run from, and (core) used by no
+      # release, drafts included: the build then comes from its commit.
+      - name: Validate versions
         id: version
         env:
           RELEASE_TOKENS: ${{ secrets.RELEASE_TOKENS }}
           ACTOR: ${{ github.triggering_actor }}
+          COMPONENTS: ${{ inputs.components }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_MOBILE_VERSION: ${{ inputs.mobile_version }}
         run: |
-          VERSION="${INPUT_VERSION#v}"
-          TAG="v${VERSION}"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid version '${INPUT_VERSION}': expected X.Y.Z or X.Y.Z-suffix."
-            exit 1
-          fi
           # The admin's token: the default one cannot see draft releases
           GH_TOKEN=$(jq -er --arg actor "$ACTOR" '.[$actor]' <<< "$RELEASE_TOKENS")
           echo "::add-mask::$GH_TOKEN"
           export GH_TOKEN
 
-          SHA="$GITHUB_SHA"
-          if REF=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>/dev/null); then
+          # Sets SHA (the commit to build) and TAG_EXISTS for the tag $1
+          resolve_tag() {
+            local TAG=$1 REF TAG_OBJECT STATUS
+            SHA="$GITHUB_SHA"
+            TAG_EXISTS=false
+            if ! REF=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>/dev/null); then
+              echo "Tag ${TAG} will be created on ${SHA}"
+              return
+            fi
             if [ "$(jq -r .object.type <<< "$REF")" != "tag" ]; then
               echo "::error::Tag ${TAG} already exists but is a lightweight tag, which cannot be signed: delete it, or replace it with a signed one (git tag -s)."
               exit 1
@@ -124,27 +179,62 @@ jobs:
               echo "::error::Tag ${TAG} points to ${SHA}, which is not on ${GITHUB_REF_NAME}: push the branch first, or run the workflow from the branch holding it."
               exit 1
             fi
-            RELEASE=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
-              --jq ".[] | select(.tag_name == \"${TAG}\") | .html_url")
-            if [ -n "$RELEASE" ]; then
-              echo "::error::Tag ${TAG} is already used by a release: ${RELEASE}"
+            TAG_EXISTS=true
+            echo "Releasing the existing signed tag ${TAG} (${SHA})"
+          }
+
+          if [ "$COMPONENTS" != "mobile" ]; then
+            VERSION="${INPUT_VERSION#v}"
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Invalid core version '${INPUT_VERSION}': expected X.Y.Z or X.Y.Z-suffix."
               exit 1
             fi
-            echo "Releasing the existing signed tag ${TAG} (${SHA})"
+            TAG="v${VERSION}"
+            resolve_tag "$TAG"
+            if [ "$TAG_EXISTS" = true ]; then
+              RELEASE=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+                --jq ".[] | select(.tag_name == \"${TAG}\") | .html_url")
+              if [ -n "$RELEASE" ]; then
+                echo "::error::Tag ${TAG} is already used by a release: ${RELEASE}"
+                exit 1
+              fi
+            fi
+            echo "core=true" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+            if [[ "$VERSION" == *-* ]]; then
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
           else
-            echo "Tag ${TAG} will be created on ${SHA}"
-          fi
-          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
-          if [[ "$VERSION" == *-* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "core=false" >> "$GITHUB_OUTPUT"
           fi
 
+          if [ "$COMPONENTS" != "core" ]; then
+            MOBILE_VERSION="${INPUT_MOBILE_VERSION#v}"
+            # The only form CFBundleShortVersionString accepts: no suffix
+            if ! [[ "$MOBILE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Invalid mobile version '${INPUT_MOBILE_VERSION}': expected X.Y.Z."
+              exit 1
+            fi
+            # An existing tag is uploaded again (the build number is the
+            # commit count: a commit already uploaded is refused by Apple)
+            resolve_tag "mobile-v${MOBILE_VERSION}"
+            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            echo "mobile_version=${MOBILE_VERSION}" >> "$GITHUB_OUTPUT"
+            echo "mobile_sha=${SHA}" >> "$GITHUB_OUTPUT"
+            echo "mobile_tag_exists=${TAG_EXISTS}" >> "$GITHUB_OUTPUT"
+          else
+            echo "mobile=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The macos, windows and create-release jobs need this one: they are skipped
+  # with it when the core is not released
   build:
     name: Build the bundles (7 targets)
     needs: authorize
+    if: needs.authorize.outputs.core == 'true'
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -527,3 +617,108 @@ jobs:
           files: |
             release-assets/*
           body_path: release_body.md
+
+  # Uploaded to App Store Connect only: the build shows in TestFlight once
+  # Apple has processed it, and is submitted for review by hand
+  ios:
+    name: Build and upload the iOS app
+    needs: authorize
+    if: needs.authorize.outputs.mobile == 'true'
+    runs-on: macos-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      # Read by scripts/ios-signing.mjs and scripts/app-version.mjs
+      APP_VERSION: ${{ needs.authorize.outputs.mobile_version }}
+      IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+      IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+      ONESIGNAL_APP_ID: ${{ vars.ONESIGNAL_APP_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+    steps:
+      # The whole history: the build number is the commit count
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.authorize.outputs.mobile_sha }}
+          fetch-depth: 0
+
+      - name: Install the mobile app dependencies
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm --dir web install --frozen-lockfile --filter "frankenmanager-mobile..."
+
+      # Signing team, version and build number, web build, cap sync ios
+      - name: Prepare the iOS project
+        run: pnpm --dir web mobile:ios
+
+      - name: Write the App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          KEY_PATH=$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+          echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
+
+      # Automatic signing through the API key: Xcode creates or fetches the
+      # certificate and the provisioning profile itself (cloud signing)
+      - name: Archive
+        run: |
+          xcodebuild archive \
+            -project web/mobile/ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      # destination=upload: the export sends the build to App Store Connect,
+      # nothing is submitted for review
+      - name: Upload to App Store Connect
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" << EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${IOS_TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          BUILD=$(sed -n 's/^CURRENT_PROJECT_VERSION = //p' web/mobile/ios/version.local.xcconfig)
+          {
+            echo "### iOS ${APP_VERSION} (${BUILD}) uploaded to App Store Connect"
+            echo ""
+            echo "It shows in TestFlight once Apple has processed it. Nothing was submitted for review."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # After the upload: the next local builds (scripts/app-version.mjs) take
+      # this version from the last mobile-vX.Y.Z tag
+      - name: Tag the mobile version
+        if: needs.authorize.outputs.mobile_tag_exists != 'true'
+        env:
+          RELEASE_TOKENS: ${{ secrets.RELEASE_TOKENS }}
+          ACTOR: ${{ github.triggering_actor }}
+          SHA: ${{ needs.authorize.outputs.mobile_sha }}
+        run: |
+          GH_TOKEN=$(jq -er --arg actor "$ACTOR" '.[$actor]' <<< "$RELEASE_TOKENS")
+          echo "::add-mask::$GH_TOKEN"
+          export GH_TOKEN
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+            -f ref="refs/tags/mobile-v${APP_VERSION}" -f sha="$SHA" > /dev/null
+          echo "Tag mobile-v${APP_VERSION} created on ${SHA}"
