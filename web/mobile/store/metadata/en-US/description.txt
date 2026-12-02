@@ -19,7 +19,7 @@ What you can do
 • Get a notification when a new version of FrankenManager is out for one of your machines
 
 Private by design
-The app talks only to the FrankenManager instances you add, over HTTPS. No account, no ads, no tracking. The update notifications go through OneSignal, which only learns version numbers: never the address or the name of your machines.
+The app talks only to the FrankenManager instances you add, over HTTPS. No account, no ads, no tracking. The update notifications only carry version numbers: never the address or the name of your machines.
 
 Requirements
 • FrankenManager 0.15.0 or later on the machine to manage

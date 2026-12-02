@@ -19,7 +19,7 @@ Ce que vous pouvez faire
 • Recevoir une notification quand une nouvelle version de FrankenManager est disponible pour une de vos machines
 
 Respect de la vie privée
-L’app ne parle qu’aux instances FrankenManager que vous ajoutez, en HTTPS. Pas de compte, pas de publicité, pas de pistage. Les notifications de mise à jour passent par OneSignal, qui ne connaît que des numéros de version : jamais l’adresse ni le nom de vos machines.
+L’app ne parle qu’aux instances FrankenManager que vous ajoutez, en HTTPS. Pas de compte, pas de publicité, pas de pistage. Les notifications de mise à jour ne transmettent que des numéros de version : jamais l’adresse ni le nom de vos machines.
 
 Prérequis
 • FrankenManager 0.15.0 ou plus récent sur la machine à piloter

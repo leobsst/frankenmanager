@@ -1493,7 +1493,7 @@
       "disabled": "Notifications off",
       "blocked": "Notifications are refused for this app: allow them in the phone settings.",
       "error": "Could not change the notifications",
-      "privacy": "Only the versions of your instances and of the app are sent (OneSignal), never their addresses or names."
+      "privacy": "Only the versions of your instances and of the app are sent, never their addresses or names."
     },
     "cache": {
       "title": "Storage",
