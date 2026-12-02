@@ -1222,24 +1222,32 @@ export async function checkUpdate() {
 export type Pairing = ApiResponse<'/api/v1/auth/pairing', 'post'>
 type PairedEvent = Schema<'PairedEvent'>
 
-const blankPairing = () => ({ code: null as Pairing | null, creating: false, error: '', paired: '' })
-/** The code shown by the pairing modal; `paired`: the device that used it. */
+const blankPairing = () => ({ code: null as Pairing | null, creating: false, error: '', paired: '', needsPassword: false })
+/**
+ * The code shown by the pairing modal; `paired`: the device that used it. `needsPassword`: the daemon wants the
+ * password again (remote access), which the modal asks for itself.
+ */
 export const pairing = reactive(blankPairing())
 
 function resetPairing() {
   Object.assign(pairing, blankPairing())
 }
 
-/** New code (the previous one stays valid until it expires). Remotely, the daemon asks for the password again. */
-export async function createPairing() {
+/**
+ * New code (the previous one stays valid until it expires). Remotely, the daemon asks for the password again: the
+ * pairing modal collects it in its own form (`password`), not in the password prompt stacked over it.
+ */
+export async function createPairing(password?: string) {
   if (!api) return
   const c = api
   Object.assign(pairing, { creating: true, error: '', paired: '' })
   try {
-    const code = await c.post<Pairing>('/api/v1/auth/pairing', {}, { action: t('store.pairing.action') })
-    if (c === api) pairing.code = code
+    const code = await c.post<Pairing>('/api/v1/auth/pairing', {}, { action: t('store.pairing.action'), password, prompt: false })
+    if (c === api) Object.assign(pairing, { code, needsPassword: false })
   } catch (e) {
-    if (c === api) Object.assign(pairing, { code: null, error: e instanceof Error ? e.message : String(e) })
+    if (c !== api) return
+    if (e instanceof ApiError && e.status === 428) Object.assign(pairing, { code: null, needsPassword: true })
+    else Object.assign(pairing, { code: null, error: e instanceof Error ? e.message : String(e) })
   } finally {
     if (c === api) pairing.creating = false
   }

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { closePairing, createPairing, pairing, toast } from '../composables/useFm'
+import PasswordInput from './PasswordInput.vue'
 import QrCode from './QrCode.vue'
 
 // One-time pairing of the mobile app (POST /api/v1/auth/pairing): the app scans the QR code and gets a session
@@ -9,10 +10,19 @@ import QrCode from './QrCode.vue'
 const open = defineModel<boolean>('open', { default: false })
 const { t } = useI18n()
 
+// Remotely, the daemon asks for the password again (428): it is entered here, not in the password prompt stacked over
+// this modal (on iOS it closed at once, the code then failed as cancelled). Kept while the modal is open, for the
+// next codes.
+const password = ref('')
+function generate() {
+  void createPairing(password.value || undefined)
+}
+
 const now = ref(Date.now())
 let tick: ReturnType<typeof setInterval> | undefined
 watch(open, (o) => {
   clearInterval(tick)
+  password.value = ''
   if (o) {
     now.value = Date.now()
     tick = setInterval(() => { now.value = Date.now() }, 1_000)
@@ -21,7 +31,7 @@ watch(open, (o) => {
     closePairing()
   }
 }, { immediate: true })
-onBeforeUnmount(() => { clearInterval(tick); closePairing() })
+onBeforeUnmount(() => { clearInterval(tick); password.value = ''; closePairing() })
 
 const code = computed(() => pairing.code)
 const left = computed(() => (code.value ? Math.max(0, Math.round((Date.parse(code.value.expires_at) - now.value) / 1000)) : 0))
@@ -45,7 +55,15 @@ function copy() {
         <p class="text-sm font-medium text-highlighted">{{ t('pairingModal.paired', { device: pairing.paired }) }}</p>
         <p class="text-xs text-muted">{{ t('pairingModal.pairedHelp') }}</p>
       </div>
-      <UAlert v-else-if="pairing.error" color="error" variant="soft" :title="t('pairingModal.failed')" :description="pairing.error" :ui="{ description: 'text-xs' }" />
+      <template v-else-if="pairing.error || pairing.needsPassword">
+        <div class="space-y-4">
+          <UAlert v-if="pairing.error" color="error" variant="soft" :title="t('pairingModal.failed')" :description="pairing.error" :ui="{ description: 'text-xs' }" />
+          <form v-if="pairing.needsPassword" class="space-y-3" @submit.prevent="password && generate()">
+            <p class="text-sm text-muted">{{ t('pairingModal.passwordHelp') }}</p>
+            <PasswordInput v-model="password" :placeholder="t('common.password')" autocomplete="current-password" autofocus size="xl" class="w-full" />
+          </form>
+        </div>
+      </template>
       <div v-else-if="!code" class="flex justify-center py-16">
         <UIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-muted" />
       </div>
@@ -79,7 +97,11 @@ function copy() {
     </template>
     <template #footer="{ close }">
       <UButton color="neutral" variant="ghost" :label="t('common.close')" @click="close" />
-      <UButton icon="i-lucide-refresh-cw" :label="pairing.paired ? t('pairingModal.pairAnother') : t('pairingModal.newCode')" :loading="pairing.creating" @click="createPairing" />
+      <UButton
+        icon="i-lucide-refresh-cw" :loading="pairing.creating" :disabled="pairing.needsPassword && !password"
+        :label="pairing.needsPassword ? t('pairingModal.generate') : pairing.paired ? t('pairingModal.pairAnother') : t('pairingModal.newCode')"
+        @click="generate"
+      />
     </template>
   </UModal>
 </template>

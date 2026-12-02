@@ -91,6 +91,8 @@ interface RequestOptions {
   timeout?: number
   /** Action label, shown in the password prompt. */
   action?: string
+  /** `false`: the 428 response is thrown as is, for a caller that asks for the password itself. */
+  prompt?: boolean
 }
 
 async function send<T>(base: string, token: string | null, method: string, path: string, opts: RequestOptions = {}) {
@@ -152,7 +154,7 @@ function httpClient(inst: Instance) {
       if (e.status === 401) {
         unauthorized(inst)
       }
-      if (e.status === 428 && !opts.password) {
+      if (e.status === 428 && !opts.password && opts.prompt !== false) {
         const password = await confirmer(opts.action ?? t('store.confirmAction'))
         if (!password) throw new ApiError(428, t('errors.cancelled'))
         return request<T>(method, path, { ...opts, password })
@@ -172,9 +174,9 @@ function httpClient(inst: Instance) {
   return {
     get: <T>(path: string) => request<T>('GET', path),
     /** `opts.password`: password already entered for a destructive action; without it, asked for on the 428 response. */
-    post: <T = Operation>(path: string, body: unknown = {}, opts: { action?: string; password?: string } = {}) => request<T>('POST', path, { body, ...opts }),
-    put: <T = Operation>(path: string, body: unknown, opts: { action?: string; password?: string } = {}) => request<T>('PUT', path, { body, ...opts }),
-    del: <T = unknown>(path: string, opts: { action?: string; password?: string } = {}) => request<T>('DELETE', path, opts),
+    post: <T = Operation>(path: string, body: unknown = {}, opts: { action?: string; password?: string; prompt?: boolean } = {}) => request<T>('POST', path, { body, ...opts }),
+    put: <T = Operation>(path: string, body: unknown, opts: { action?: string; password?: string; prompt?: boolean } = {}) => request<T>('PUT', path, { body, ...opts }),
+    del: <T = unknown>(path: string, opts: { action?: string; password?: string; prompt?: boolean } = {}) => request<T>('DELETE', path, opts),
     /** Sends a file as is (S3 upload), with the token. */
     async upload(path: string, file: Blob) {
       let res: Response

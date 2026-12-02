@@ -310,7 +310,9 @@
     "noCamera": "Without a camera, enter the address and code in the app.",
     "caCheck": "The app checks the CA fingerprint before trusting the certificate.",
     "pairAnother": "Pair another device",
-    "newCode": "New code"
+    "newCode": "New code",
+    "passwordHelp": "Over remote access, generating a code asks for the dashboard password again.",
+    "generate": "Generate code"
   },
   "resourceTable": {
     "filter": "Filter…",

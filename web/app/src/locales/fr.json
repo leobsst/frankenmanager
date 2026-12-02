@@ -310,7 +310,9 @@
     "noCamera": "Sans appareil photo, saisissez l’adresse et le code dans l’app.",
     "caCheck": "L’app vérifie l’empreinte de la CA avant de faire confiance au certificat.",
     "pairAnother": "Appairer un autre appareil",
-    "newCode": "Nouveau code"
+    "newCode": "Nouveau code",
+    "passwordHelp": "Depuis l’accès distant, générer un code redemande le mot de passe du dashboard.",
+    "generate": "Générer le code"
   },
   "resourceTable": {
     "filter": "Filtrer…",
