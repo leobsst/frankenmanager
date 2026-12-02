@@ -13,14 +13,14 @@ import (
 	"github.com/skip2/go-qrcode"
 	"github.com/spf13/cobra"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/caddyfile"
-	"github.com/leobsst/frankenphp-cli/internal/core/caserver"
-	"github.com/leobsst/frankenphp-cli/internal/core/privilege"
-	"github.com/leobsst/frankenphp-cli/internal/core/resources"
-	"github.com/leobsst/frankenphp-cli/internal/core/ssl"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
-	"github.com/leobsst/frankenphp-cli/internal/ui"
+	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
+	"github.com/leobsst/frankenmanager/internal/core/caserver"
+	"github.com/leobsst/frankenmanager/internal/core/privilege"
+	"github.com/leobsst/frankenmanager/internal/core/resources"
+	"github.com/leobsst/frankenmanager/internal/core/ssl"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/ui"
 )
 
 // yesNo is how the status tables show a boolean.

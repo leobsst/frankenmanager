@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 const testPassword = "correct horse battery"

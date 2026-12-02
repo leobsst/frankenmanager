@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/events"
 )
 
 // The HTTP access drives Docker and the hosts file: only the local

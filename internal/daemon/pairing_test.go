@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/access"
 )
 
 // A pairing code is valid once, for pairingTTL, and only the latest

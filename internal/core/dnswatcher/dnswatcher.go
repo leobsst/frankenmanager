@@ -27,14 +27,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/core/background"
-	"github.com/leobsst/frankenphp-cli/internal/core/dns"
-	"github.com/leobsst/frankenphp-cli/internal/core/dnsclients"
-	"github.com/leobsst/frankenphp-cli/internal/core/embeddns"
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/core/background"
+	"github.com/leobsst/frankenmanager/internal/core/dns"
+	"github.com/leobsst/frankenmanager/internal/core/dnsclients"
+	"github.com/leobsst/frankenmanager/internal/core/embeddns"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 const (

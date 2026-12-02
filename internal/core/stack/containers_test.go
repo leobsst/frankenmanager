@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/docker"
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/docker"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // The API controls the containers of the stack only, not any container of

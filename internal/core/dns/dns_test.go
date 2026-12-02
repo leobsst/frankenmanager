@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 type memConfig map[string]string

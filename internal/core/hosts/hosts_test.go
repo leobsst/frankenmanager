@@ -8,8 +8,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/command/commandtest"
 )
 
 const initial = "##\n127.0.0.1\tlocalhost\n::1             localhost\n"

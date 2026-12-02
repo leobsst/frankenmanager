@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/sigv4"
+	"github.com/leobsst/frankenmanager/internal/sigv4"
 )
 
 // Objects talks to the S3 API with SigV4-signed requests, path style. Only

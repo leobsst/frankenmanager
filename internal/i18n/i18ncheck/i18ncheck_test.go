@@ -46,7 +46,7 @@ func TestScan(t *testing.T) {
 	dir := t.TempDir()
 	src := `package x
 
-import tr "github.com/leobsst/frankenphp-cli/internal/i18n"
+import tr "github.com/leobsst/frankenmanager/internal/i18n"
 
 var marked = tr.N("Marked")
 

@@ -6,17 +6,17 @@ import (
 	"os"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/client"
-	"github.com/leobsst/frankenphp-cli/internal/core/background"
-	"github.com/leobsst/frankenphp-cli/internal/core/caserver"
-	"github.com/leobsst/frankenphp-cli/internal/core/dns"
-	"github.com/leobsst/frankenphp-cli/internal/core/dnswatcher"
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/core/stack"
-	"github.com/leobsst/frankenphp-cli/internal/daemon"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
-	"github.com/leobsst/frankenphp-cli/internal/version"
+	"github.com/leobsst/frankenmanager/internal/client"
+	"github.com/leobsst/frankenmanager/internal/core/background"
+	"github.com/leobsst/frankenmanager/internal/core/caserver"
+	"github.com/leobsst/frankenmanager/internal/core/dns"
+	"github.com/leobsst/frankenmanager/internal/core/dnswatcher"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/stack"
+	"github.com/leobsst/frankenmanager/internal/daemon"
+	"github.com/leobsst/frankenmanager/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/version"
 )
 
 // The daemon serves the LAN DNS server and shares the root CA. The CLI

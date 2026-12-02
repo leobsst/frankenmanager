@@ -13,8 +13,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 // Command is the name of the main command, always available.

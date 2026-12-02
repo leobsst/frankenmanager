@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // Host runs the LAN DNS server in this process (the daemon) rather than a

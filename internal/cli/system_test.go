@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/privilege"
+	"github.com/leobsst/frankenmanager/internal/core/privilege"
 )
 
 // The reference (testdata/qr) is the output of earlier releases. The two

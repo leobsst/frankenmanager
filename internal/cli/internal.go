@@ -10,12 +10,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/caserver"
-	"github.com/leobsst/frankenphp-cli/internal/core/dnswatcher"
-	"github.com/leobsst/frankenphp-cli/internal/core/resources"
-	"github.com/leobsst/frankenphp-cli/internal/core/updater"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/core/caserver"
+	"github.com/leobsst/frankenmanager/internal/core/dnswatcher"
+	"github.com/leobsst/frankenmanager/internal/core/resources"
+	"github.com/leobsst/frankenmanager/internal/core/updater"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 // The hidden commands the CLI runs itself, in detached processes or from

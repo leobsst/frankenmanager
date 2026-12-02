@@ -3,7 +3,7 @@ package dnsclients
 import (
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // Device is a client of the LAN DNS server with its status, as

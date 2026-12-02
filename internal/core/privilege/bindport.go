@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // bindCapability lets a binary bind ports below 1024 (port 53 of the LAN

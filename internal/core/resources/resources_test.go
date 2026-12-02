@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	assets "github.com/leobsst/frankenphp-cli"
+	assets "github.com/leobsst/frankenmanager"
 )
 
 type recorder struct{ lines []string }

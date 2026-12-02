@@ -15,10 +15,10 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/core/privilege"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/core/privilege"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 const (

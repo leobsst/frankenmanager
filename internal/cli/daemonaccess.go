@@ -12,13 +12,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
-	"github.com/leobsst/frankenphp-cli/internal/core/dashboard"
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
-	"github.com/leobsst/frankenphp-cli/internal/daemon"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/dashboard"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/daemon"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // loadAccess reads the access settings of the dashboard of dir.

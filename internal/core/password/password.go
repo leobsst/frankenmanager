@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/compose"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/compose"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // DefaultRetries is how many times (one per second) a server is tried

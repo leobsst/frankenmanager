@@ -23,11 +23,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/compose"
-	"github.com/leobsst/frankenphp-cli/internal/core/phpversions"
-	"github.com/leobsst/frankenphp-cli/internal/core/s3"
-	"github.com/leobsst/frankenphp-cli/internal/core/soketi"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/compose"
+	"github.com/leobsst/frankenmanager/internal/core/phpversions"
+	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/core/soketi"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // BuildHashLabel is the image label holding the fingerprint of the inputs

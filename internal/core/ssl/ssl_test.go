@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/command/commandtest"
 )
 
 // setup returns a Manager whose fake mkcert writes the files it is asked

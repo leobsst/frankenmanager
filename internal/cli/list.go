@@ -3,8 +3,8 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/ui"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/ui"
 )
 
 func newListCmd(a *app) *cobra.Command {

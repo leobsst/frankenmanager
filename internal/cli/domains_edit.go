@@ -9,10 +9,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/caddyfile"
-	"github.com/leobsst/frankenphp-cli/internal/core/domains"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/ui"
+	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
+	"github.com/leobsst/frankenmanager/internal/core/domains"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/ui"
 )
 
 // --- remove-host -------------------------------------------------------------

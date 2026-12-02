@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/updater"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/updater"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // The lookups of GET /api/v1/update are kept updateTTL: the dashboards

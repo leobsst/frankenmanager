@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/soketi"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/soketi"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // memLog records the messages.

@@ -24,12 +24,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/dnswatcher"
-	"github.com/leobsst/frankenphp-cli/internal/core/updater"
+	"github.com/leobsst/frankenmanager/internal/core/dnswatcher"
+	"github.com/leobsst/frankenmanager/internal/core/updater"
 )
 
 // Module is the Go module, whose packages are built.
-const Module = "github.com/leobsst/frankenphp-cli"
+const Module = "github.com/leobsst/frankenmanager"
 
 // Target is a platform to build for.
 type Target struct {

@@ -8,11 +8,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/docker"
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/core/stack"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/docker"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/stack"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // fakeDocker is a docker command whose server answers or not: no real

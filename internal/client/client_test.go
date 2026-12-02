@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/daemon"
+	"github.com/leobsst/frankenmanager/internal/daemon"
 )
 
 // shortDir is a temporary data directory with a short path: a Unix socket

@@ -8,8 +8,8 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // Logger writes the CLI log lines, in the format of earlier releases, all

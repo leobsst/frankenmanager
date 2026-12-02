@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/compose"
-	"github.com/leobsst/frankenphp-cli/internal/core/databases"
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/core/redis"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/compose"
+	"github.com/leobsst/frankenmanager/internal/core/databases"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/redis"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // --- Redis -------------------------------------------------------------------

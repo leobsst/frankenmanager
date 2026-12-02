@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/docker"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/docker"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // initEnv stores the settings of extra, in .env syntax, over the defaults.

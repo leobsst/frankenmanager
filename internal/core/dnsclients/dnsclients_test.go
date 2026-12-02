@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 var t0 = time.Unix(1_800_000_000, 0)

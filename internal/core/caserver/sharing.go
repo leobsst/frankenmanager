@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // ErrNotSharing is raised when stopping a sharing that does not run.

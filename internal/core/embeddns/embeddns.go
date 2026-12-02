@@ -20,7 +20,7 @@ import (
 	"github.com/coredns/caddy"
 	"github.com/coredns/coredns/core/dnsserver"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 
 	// The plugins of the Corefile
 	_ "github.com/coredns/coredns/plugin/bind"

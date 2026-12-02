@@ -7,15 +7,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/buckets"
-	"github.com/leobsst/frankenphp-cli/internal/core/caserver"
-	"github.com/leobsst/frankenphp-cli/internal/core/domains"
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/core/settings"
-	"github.com/leobsst/frankenphp-cli/internal/core/stack"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/buckets"
+	"github.com/leobsst/frankenmanager/internal/core/caserver"
+	"github.com/leobsst/frankenmanager/internal/core/domains"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/settings"
+	"github.com/leobsst/frankenmanager/internal/core/stack"
+	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // Workspace is the configuration, the database and the services of the

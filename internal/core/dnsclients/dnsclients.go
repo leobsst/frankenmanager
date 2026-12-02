@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 const (

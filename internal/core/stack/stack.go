@@ -5,14 +5,14 @@ import (
 	"context"
 	"slices"
 
-	assets "github.com/leobsst/frankenphp-cli"
-	"github.com/leobsst/frankenphp-cli/internal/core/caddyfile"
-	"github.com/leobsst/frankenphp-cli/internal/core/compose"
-	"github.com/leobsst/frankenphp-cli/internal/core/docker"
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/s3"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	assets "github.com/leobsst/frankenmanager"
+	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
+	"github.com/leobsst/frankenmanager/internal/core/compose"
+	"github.com/leobsst/frankenmanager/internal/core/docker"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // ProjectPath returns the projects root the server was started with,

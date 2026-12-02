@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/access"
 )
 
 // The health tells the API version and the features, and nothing else,

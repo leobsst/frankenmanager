@@ -10,11 +10,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
-	"github.com/leobsst/frankenphp-cli/internal/core/phpversions"
-	"github.com/leobsst/frankenphp-cli/internal/core/s3"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/phpversions"
+	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 // Apply tells what a new value needs to take effect on a running server.

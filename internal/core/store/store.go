@@ -14,7 +14,7 @@ import (
 
 	_ "modernc.org/sqlite" // pure Go driver (CGO_ENABLED=0), registered as "sqlite"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // Domain is a domain served by a PHP container.

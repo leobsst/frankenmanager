@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/release"
+	"github.com/leobsst/frankenmanager/internal/release"
 )
 
 func main() {

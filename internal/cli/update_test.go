@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/privilege"
-	"github.com/leobsst/frankenphp-cli/internal/core/updater"
+	"github.com/leobsst/frankenmanager/internal/core/privilege"
+	"github.com/leobsst/frankenmanager/internal/core/updater"
 )
 
 // fakeGitHub answers the latest release API from memory: no socket.

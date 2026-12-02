@@ -16,8 +16,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // Domain is the name of the dashboard on this machine.

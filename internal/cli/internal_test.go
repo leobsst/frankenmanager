@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/resources"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/core/resources"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 // The command lines the services and processes of earlier releases run.

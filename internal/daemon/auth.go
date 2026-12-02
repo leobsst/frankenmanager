@@ -16,9 +16,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // AccessConfig is the access to the dashboard, read from the settings.

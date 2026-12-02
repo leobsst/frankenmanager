@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"github.com/leobsst/frankenphp-cli/internal/cli"
+	"github.com/leobsst/frankenmanager/internal/cli"
 )
 
 func main() {

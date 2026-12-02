@@ -8,8 +8,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 const (

@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 func TestDomains(t *testing.T) {

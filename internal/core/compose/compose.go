@@ -15,9 +15,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/phpversions"
-	"github.com/leobsst/frankenphp-cli/internal/core/s3"
-	"github.com/leobsst/frankenphp-cli/internal/core/soketi"
+	"github.com/leobsst/frankenmanager/internal/core/phpversions"
+	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/core/soketi"
 )
 
 const (

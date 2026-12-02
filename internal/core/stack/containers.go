@@ -4,10 +4,10 @@ import (
 	"context"
 	"slices"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/docker"
-	"github.com/leobsst/frankenphp-cli/internal/core/s3"
-	"github.com/leobsst/frankenphp-cli/internal/core/soketi"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/docker"
+	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/core/soketi"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // Container is a container of the stack and its state.

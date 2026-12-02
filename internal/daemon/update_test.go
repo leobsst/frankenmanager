@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/updater"
+	"github.com/leobsst/frankenmanager/internal/core/updater"
 )
 
 // fakeGitHub answers the releases lookups from memory: no socket is ever

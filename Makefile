@@ -6,7 +6,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/^v/
 OUT     ?= bin
 # The golangci-lint of the CI, run without installing it
 GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
-PKG     := github.com/leobsst/frankenphp-cli
+PKG     := github.com/leobsst/frankenmanager
 LDFLAGS := -s -w -X $(PKG)/internal/version.Version=$(VERSION)
 GOFLAGS := -trimpath -ldflags '$(LDFLAGS)'
 

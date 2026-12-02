@@ -12,8 +12,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/i18n/i18ncheck"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n/i18ncheck"
 )
 
 func main() {

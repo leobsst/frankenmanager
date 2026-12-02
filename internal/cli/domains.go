@@ -11,12 +11,12 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/leobsst/frankenphp-cli/internal/client"
-	"github.com/leobsst/frankenphp-cli/internal/core/domains"
-	"github.com/leobsst/frankenphp-cli/internal/core/env"
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/core/validate"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/client"
+	"github.com/leobsst/frankenmanager/internal/core/domains"
+	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/validate"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // rangeArgs accepts len(names) positional arguments, the first required of

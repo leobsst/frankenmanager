@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/updater"
+	"github.com/leobsst/frankenmanager/internal/core/updater"
 )
 
 // The reference, testdata/Info.plist, is the one earlier releases shipped.

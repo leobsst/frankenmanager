@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/access"
 )
 
 // remoteListener is the HTTPS server of the remote access, while it runs.

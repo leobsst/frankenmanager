@@ -15,7 +15,7 @@ import (
 
 	"github.com/miekg/dns"
 
-	fmdns "github.com/leobsst/frankenphp-cli/internal/core/dns"
+	fmdns "github.com/leobsst/frankenmanager/internal/core/dns"
 )
 
 // freePort returns a UDP port of 127.0.0.1 free right now.

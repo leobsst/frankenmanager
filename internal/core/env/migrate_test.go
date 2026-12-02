@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 func TestMigrate(t *testing.T) {

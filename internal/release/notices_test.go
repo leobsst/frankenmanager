@@ -23,7 +23,7 @@ func writeFiles(t *testing.T, dir string, files map[string]string) string {
 func TestParseModules(t *testing.T) {
 	out := "\n" + // a standard library package
 		"example.com/a\tv1.0.0\t/cache/a\tfalse\n" +
-		"github.com/leobsst/frankenphp-cli\t\t/src\ttrue\n" +
+		"github.com/leobsst/frankenmanager\t\t/src\ttrue\n" +
 		"example.com/a\tv1.0.0\t/cache/a\tfalse\n"
 	mods, err := parseModules([]byte(out))
 	if err != nil {
@@ -48,7 +48,7 @@ func TestCollectNotices(t *testing.T) {
 
 	license, notices, err := CollectNotices(goroot, []Dependency{
 		{Path: "golang.org/x/sys", Version: "v0.1.0", Dir: x},
-		{Path: "github.com/leobsst/frankenphp-cli", Dir: main, Main: true},
+		{Path: "github.com/leobsst/frankenmanager", Dir: main, Main: true},
 		{Path: "github.com/coredns/coredns", Version: "v1.15.0", Dir: apache},
 	})
 	if err != nil {
@@ -86,7 +86,7 @@ func TestCollectNoticesGoLicenseBesideGOROOT(t *testing.T) {
 	prefix := writeFiles(t, filepath.Join(root, "go"), map[string]string{"LICENSE": "go license", "libexec/PATENTS": "go patents"})
 	main := writeFiles(t, filepath.Join(root, "main"), map[string]string{"LICENSE": "MIT"})
 	_, notices, err := CollectNotices(filepath.Join(prefix, "libexec"), []Dependency{
-		{Path: "github.com/leobsst/frankenphp-cli", Dir: main, Main: true},
+		{Path: "github.com/leobsst/frankenmanager", Dir: main, Main: true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestCollectNoticesMissingLicense(t *testing.T) {
 	main := writeFiles(t, filepath.Join(root, "main"), map[string]string{"LICENSE": "MIT"})
 	bare := writeFiles(t, filepath.Join(root, "bare"), map[string]string{"go.mod": "module example.com/bare"})
 	_, _, err := CollectNotices(goroot, []Dependency{
-		{Path: "github.com/leobsst/frankenphp-cli", Dir: main, Main: true},
+		{Path: "github.com/leobsst/frankenmanager", Dir: main, Main: true},
 		{Path: "example.com/bare", Version: "v1.0.0", Dir: bare},
 	})
 	if err == nil || !strings.Contains(err.Error(), "example.com/bare") {

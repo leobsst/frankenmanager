@@ -40,7 +40,7 @@ func GaragePort(c Getter) string { return getOr(c, GaragePortKey, DefaultGarageP
 
 // gatewayGoMod is the go.mod of the build context: the gateway only
 // imports the standard library and internal/sigv4.
-const gatewayGoMod = "module github.com/leobsst/frankenphp-cli\n\ngo 1.26\n"
+const gatewayGoMod = "module github.com/leobsst/frankenmanager\n\ngo 1.26\n"
 
 // WriteGatewayContext writes the build context of the gateway image to
 // <dataDir>/GatewayContextPath from sources (the embedded files: the

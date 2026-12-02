@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // isAPI reports whether path belongs to the API; the other paths are the

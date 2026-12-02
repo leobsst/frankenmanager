@@ -1,4 +1,4 @@
-module github.com/leobsst/frankenphp-cli
+module github.com/leobsst/frankenmanager
 
 go 1.26.0
 

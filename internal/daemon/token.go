@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/background"
+	"github.com/leobsst/frankenmanager/internal/core/background"
 )
 
 // TokenFile is the file of the access token, in the data directory.

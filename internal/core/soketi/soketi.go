@@ -10,7 +10,7 @@ package soketi
 import (
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/randstr"
+	"github.com/leobsst/frankenmanager/internal/randstr"
 )
 
 const (

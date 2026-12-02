@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/buckets"
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
-	"github.com/leobsst/frankenphp-cli/internal/core/s3"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/core/buckets"
+	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // --- S3 objects --------------------------------------------------------------

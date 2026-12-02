@@ -31,9 +31,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
-	"github.com/leobsst/frankenphp-cli/internal/version"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/version"
 )
 
 const (
@@ -45,9 +45,6 @@ const (
 	// Repo is the GitHub repository of the releases, asked directly when
 	// Site does not answer.
 	Repo = "leobsst/frankenmanager"
-	// OldRepo is the name of Repo before its rename, which GitHub redirects:
-	// asked last, for as long as the rename is not done.
-	OldRepo = "leobsst/frankenphp-cli"
 	// APIURL is the endpoint of the latest release, through Site.
 	APIURL = Site + "/api/releases/latest"
 	// latestPath is APIURL in the GitHub API of a repository.
@@ -158,7 +155,7 @@ func New(dataDir string, log Logger) *Updater {
 		Client:        http.DefaultClient,
 		APIURL:        APIURL,
 		ReleasesURL:   ReleasesURL,
-		Repos:         []string{Repo, OldRepo},
+		Repos:         []string{Repo},
 		Log:           log,
 		Now:           time.Now,
 		Spawn:         spawn,

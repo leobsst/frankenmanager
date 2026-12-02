@@ -9,10 +9,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/dns"
-	"github.com/leobsst/frankenphp-cli/internal/core/dnsclients"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/ui"
+	"github.com/leobsst/frankenmanager/internal/core/dns"
+	"github.com/leobsst/frankenmanager/internal/core/dnsclients"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/ui"
 )
 
 func newDNSClientsCmd(a *app) *cobra.Command {

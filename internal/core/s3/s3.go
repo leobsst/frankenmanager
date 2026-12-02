@@ -18,8 +18,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/randstr"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/randstr"
 )
 
 const (

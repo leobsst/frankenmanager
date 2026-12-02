@@ -15,11 +15,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	assets "github.com/leobsst/frankenphp-cli"
-	"github.com/leobsst/frankenphp-cli/internal/core/phpversions"
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
-	"github.com/leobsst/frankenphp-cli/internal/version"
+	assets "github.com/leobsst/frankenmanager"
+	"github.com/leobsst/frankenmanager/internal/core/phpversions"
+	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/version"
 )
 
 const (

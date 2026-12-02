@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // domainRe: one or more labels of letters, digits and inner hyphens, then

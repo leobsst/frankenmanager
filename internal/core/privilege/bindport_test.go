@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
+	"github.com/leobsst/frankenmanager/internal/command"
 )
 
 const fmExe = "/usr/local/lib/frankenmanager/frankenmanager"

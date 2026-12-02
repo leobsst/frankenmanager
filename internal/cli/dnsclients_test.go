@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // seedClients stores a device seen a minute ago (named, private MAC) and

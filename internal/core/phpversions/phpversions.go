@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // Supported lists the supported PHP versions, in order.

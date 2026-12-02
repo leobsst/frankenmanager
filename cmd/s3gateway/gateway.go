@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/sigv4"
+	"github.com/leobsst/frankenmanager/internal/sigv4"
 )
 
 // Config is the configuration of the gateway.

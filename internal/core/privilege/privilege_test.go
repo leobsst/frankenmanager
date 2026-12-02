@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/command/commandtest"
 )
 
 // newManager returns a Manager whose files live in a temporary directory.

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/access"
 )
 
 var dashboardOrigins = []string{"https://frankenmanager.test", "https://fkm.test", "https://127.0.0.1:9444", "https://localhost:9444"}

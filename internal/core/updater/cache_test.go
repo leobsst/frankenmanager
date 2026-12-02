@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 // A failed lookup leaves the cache as it was: caching the failure would

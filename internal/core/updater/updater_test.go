@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/command/commandtest"
 )
 
 // fakeHTTP answers requests from memory: no socket is ever opened.

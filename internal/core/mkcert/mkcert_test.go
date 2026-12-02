@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
-	"github.com/leobsst/frankenphp-cli/internal/command/commandtest"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 func newInstaller(goos string, admin bool, paths map[string]string) (*Installer, *commandtest.Runner, *commandtest.Log) {

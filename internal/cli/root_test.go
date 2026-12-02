@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/version"
+	"github.com/leobsst/frankenmanager/internal/version"
 )
 
 func run(t *testing.T, args ...string) (code int, out, errOut string) {

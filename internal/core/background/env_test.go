@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/leobsst/frankenphp-cli/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/command/commandtest"
 )
 
 // The service manager starts the process with a minimal PATH: the spec's

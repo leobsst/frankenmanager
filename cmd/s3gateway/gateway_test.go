@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/sigv4"
+	"github.com/leobsst/frankenmanager/internal/sigv4"
 )
 
 const (

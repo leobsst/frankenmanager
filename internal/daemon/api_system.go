@@ -9,8 +9,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/docker"
-	"github.com/leobsst/frankenphp-cli/internal/platform"
+	"github.com/leobsst/frankenmanager/internal/core/docker"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 // processStart is when the daemon process started.

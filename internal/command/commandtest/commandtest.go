@@ -5,7 +5,7 @@ package commandtest
 import (
 	"context"
 
-	"github.com/leobsst/frankenphp-cli/internal/command"
+	"github.com/leobsst/frankenmanager/internal/command"
 )
 
 // Runner records every command and answers with Handle (exit 0 when nil).

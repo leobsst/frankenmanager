@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/events"
 )
 
 // Status is the state of an operation.

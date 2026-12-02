@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/command/commandtest"
 )
 
 // fakeDB accepts one root password and records the commands.

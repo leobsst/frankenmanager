@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/leobsst/frankenphp-cli/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
 // ReleasesURL lists the releases, newest first, through Site: the notes of
