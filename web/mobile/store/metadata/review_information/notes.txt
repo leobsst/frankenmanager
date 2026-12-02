@@ -1,4 +1,4 @@
-FrankenManager is the companion app of FrankenManager, an open source tool (github.com/leobsst/frankenphp-cli) that runs a local PHP development environment on a computer. The app manages those computers ("instances") over HTTPS; it has no account and no server of its own.
+FrankenManager is the companion app of FrankenManager, an open source tool (git.frankenmanager.dev) that runs a local PHP development environment on a computer. The app manages those computers ("instances") over HTTPS; it has no account and no server of its own.
 
 To review the app, use its built-in demo mode (no instance, account or password needed):
 1. Open the app and tap "Try the demo" on the first screen.

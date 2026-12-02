@@ -1,1 +1,1 @@
-https://github.com/leobsst/frankenphp-cli
+https://git.frankenmanager.dev

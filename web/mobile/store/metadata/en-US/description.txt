@@ -26,4 +26,4 @@ Requirements
 • Its remote access turned on (DASHBOARD_ACCESS=lan, with a password)
 • Your phone trusts the machine's local certificate authority (shared from the dashboard)
 
-FrankenManager is free and open source: github.com/leobsst/frankenphp-cli
+FrankenManager is free and open source: git.frankenmanager.dev

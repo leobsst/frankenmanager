@@ -526,7 +526,7 @@ jobs:
             cat changelog_extract.md >> release_body.md
             echo "" >> release_body.md
           else
-            echo "See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for full release notes." >> release_body.md
+            echo "See [CHANGELOG.md](https://git.frankenmanager.dev/blob/main/CHANGELOG.md) for full release notes." >> release_body.md
             echo "" >> release_body.md
           fi
 
@@ -537,19 +537,19 @@ jobs:
           ### Quick Install (macOS/Linux)
 
           ```bash
-          curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/refs/heads/main/install.sh | bash
+          curl -fsSL https://git.frankenmanager.dev/install.sh | bash
           ```
 
           Or pin to this specific version:
 
           ```bash
-          VERSION=${{ needs.authorize.outputs.version }} curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/refs/heads/main/install.sh | bash
+          VERSION=${{ needs.authorize.outputs.version }} curl -fsSL https://git.frankenmanager.dev/install.sh | bash
           ```
 
           ### Quick Install (Windows, PowerShell)
 
           ```powershell
-          irm https://raw.githubusercontent.com/${{ github.repository }}/refs/heads/main/install.ps1 | iex
+          irm https://git.frankenmanager.dev/install.ps1 | iex
           ```
 
           ### Archives

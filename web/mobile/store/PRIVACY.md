@@ -16,7 +16,7 @@ FrankenManager is an open source app that lets you manage the FrankenManager ins
 
 ## Contact
 
-Questions or requests: open an issue at https://github.com/leobsst/frankenphp-cli/issues.
+Questions or requests: open an issue at https://git.frankenmanager.dev/issues.
 
 ---
 
@@ -38,4 +38,4 @@ FrankenManager est une app open source qui vous permet de piloter les instances 
 
 ### Contact
 
-Questions ou demandes : ouvrez une issue sur https://github.com/leobsst/frankenphp-cli/issues.
+Questions ou demandes : ouvrez une issue sur https://git.frankenmanager.dev/issues.

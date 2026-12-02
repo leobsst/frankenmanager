@@ -55,14 +55,14 @@
 The install script downloads the latest release for your platform, checks it against the published `SHA256SUMS.txt`, and installs it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/leobsst/frankenphp-cli/refs/heads/main/install.sh | bash
+curl -fsSL https://git.frankenmanager.dev/install.sh | bash
 ```
 
 It installs the bundle (the `frankenmanager` executable, plus `FrankenManager.app` on macOS) in `/usr/local/lib/frankenmanager` and links it as `/usr/local/bin/frankenmanager`, plus the short alias `/usr/local/bin/fkm` (see [CLI alias](#cli-alias)). Set `VERSION=x.y.z` to pin a version. On Apple Silicon, it picks the arm64 build even from a Rosetta shell.
 
 ### Option 2: Manual install
 
-Download the archive for your platform from the [Releases](https://github.com/leobsst/frankenphp-cli/releases) page:
+Download the archive for your platform from the [Releases](https://git.frankenmanager.dev/releases) page:
 
 | Platform | Architecture | Archive |
 |----------|--------------|---------|
@@ -77,7 +77,7 @@ Download the archive for your platform from the [Releases](https://github.com/le
 e.g. on macOS (Apple Silicon):
 
 ```bash
-curl -fsSL https://github.com/leobsst/frankenphp-cli/releases/latest/download/frankenmanager-macos-arm64.tar.gz | tar -xz -C /tmp
+curl -fsSL https://git.frankenmanager.dev/releases/latest/download/frankenmanager-macos-arm64.tar.gz | tar -xz -C /tmp
 sudo mkdir -p /usr/local/lib
 sudo mv /tmp/frankenmanager /usr/local/lib/frankenmanager
 sudo ln -sfn /usr/local/lib/frankenmanager/frankenmanager /usr/local/bin/frankenmanager
@@ -90,7 +90,7 @@ On macOS, keep the extracted `frankenmanager/` directory whole: the DNS watcher 
 In PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/leobsst/frankenphp-cli/refs/heads/main/install.ps1 | iex
+irm https://git.frankenmanager.dev/install.ps1 | iex
 ```
 
 It installs `frankenmanager.exe` in `%LOCALAPPDATA%\Programs\FrankenManager` (no Administrator rights needed), adds that directory to your user PATH, and checks the archive against `SHA256SUMS.txt`. Set `$env:VERSION = "x.y.z"` first to pin a version.
@@ -1573,6 +1573,18 @@ Releases are published by the `Release` workflow, run manually from the GitHub A
 - `changelog` (optional): Markdown inserted as the release notes' *What's Changed* section. GitHub only offers single-line text inputs, so this suits short notes: type `\n` for line breaks in the UI field, or pass a file from the CLI, which keeps real line breaks: `gh workflow run release.yml -f version=1.2.0 -f changelog="$(cat notes.md)"`. When empty, the version's section of `CHANGELOG.md` is used.
 - `draft` (optional): creates the release as a draft, with its binaries attached. Open it from the *Releases* page, write the notes in GitHub's Markdown editor (with preview), then click *Publish release*. The `v<version>` tag is only created at that point.
 - Once published (not a pre-release), the `Notify` workflow sends a push notification to the mobile apps that have at least one instance on an older daemon (OneSignal: the `ONESIGNAL_APP_ID` variable and the `ONESIGNAL_API_KEY` secret; without them it sends nothing). A new version of the mobile app is announced from the same workflow, run by hand once it is live in the stores. See `web/mobile/README.md` › *Update notifications*.
+
+### Project domain
+
+`git.frankenmanager.dev` only redirects to the GitHub repository: the installers, the update checks and the published links go through it, so moving the repository only changes these redirects (302, query string kept), in this order:
+
+| Path | Redirects to |
+|---|---|
+| `/install.sh`, `/install.ps1` | `https://raw.githubusercontent.com/<owner>/<repo>/refs/heads/main/<file>` |
+| `/api/*` | `https://api.github.com/repos/<owner>/<repo>/*` (releases: `frankenmanager update`, the dashboard) |
+| `/*` | `https://github.com/<owner>/<repo>/*` (repository, issues, release downloads) |
+
+When the domain does not answer, the installers and the updater ask GitHub directly (`REPO` in the installers, `updater.Repos`).
 
 ## Platform Support
 

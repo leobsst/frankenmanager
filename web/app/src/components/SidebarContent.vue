@@ -20,7 +20,7 @@ const main = computed<NavigationMenuItem[]>(() => visibleNav.value.map((n) => ({
 const bottom = computed<NavigationMenuItem[]>(() => [
   { label: t(SETTINGS.labelKey), icon: SETTINGS.icon, to: SETTINGS.path, tooltip: props.collapsed },
   ...(shell.switchTo ? [{ label: t('sidebar.switchInstance'), icon: 'i-lucide-server-cog', to: shell.switchTo, tooltip: props.collapsed }] : []),
-  { label: t('sidebar.docs'), icon: 'i-lucide-circle-help', to: 'https://github.com/leobsst/frankenphp-cli#readme', target: '_blank', tooltip: props.collapsed },
+  { label: t('sidebar.docs'), icon: 'i-lucide-circle-help', to: 'https://git.frankenmanager.dev/#readme', target: '_blank', tooltip: props.collapsed },
 ])
 
 const router = useRouter()
