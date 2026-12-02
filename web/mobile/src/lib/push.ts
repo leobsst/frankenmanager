@@ -1,6 +1,8 @@
 import { reactive, watch } from 'vue'
 import type { Router } from 'vue-router'
+import { App as CapApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
+import { Preferences } from '@capacitor/preferences'
 import OneSignal from '@onesignal/capacitor-plugin'
 import { INSTANCES_PATH, isDemo, store } from '@app/lib/instances'
 import { splashDone } from './splash'
@@ -15,7 +17,8 @@ import { splashDone } from './splash'
  *   app_version   the version of this app
  *
  * The system permission is asked once, at the first launch (once the splash screen is gone); Settings › Notifications
- * turns them on or off afterwards. Nothing else leaves the phone: no address, no name, no user id. Without an App ID
+ * turns them on or off afterwards, and so do the notification settings of the phone: the toggle follows both (see
+ * sync). Nothing else leaves the phone: no address, no name, no user id. Without an App ID
  * (ONESIGNAL_APP_ID, .env.example), in the browser, or if the native plugin does not answer, push stays off and
  * Settings does not offer it.
  *
@@ -48,14 +51,64 @@ function oldestDaemon(): number | null {
   return versions.length ? Math.min(...versions) : null
 }
 
-async function refresh() {
-  const [permission, subscribed, askable] = await Promise.all([
+/**
+ * What this device last knew, kept across launches (Preferences): `wanted`, the notifications asked for (the toggle);
+ * `permission`, the system permission as last seen. A permission granted since then (in the settings of the phone,
+ * even while the app was closed) turns them on again, as the user asked in the system.
+ */
+const KEY = 'fm-push'
+let stored: { wanted: boolean; permission: boolean } | null = null
+
+async function load() {
+  const { value } = await Preferences.get({ key: KEY }).catch(() => ({ value: null }))
+  try {
+    const v = value ? JSON.parse(value) : null
+    stored = v && typeof v.wanted === 'boolean' && typeof v.permission === 'boolean' ? v : null
+  } catch {
+    stored = null
+  }
+}
+
+/**
+ * Brings the OneSignal subscription in line with the system permission and `wanted`, then the toggle: subscribed when
+ * both allow it (optIn again after an optOut: re-subscribing), unsubscribed when the toggle is off. Run at start-up,
+ * on each return to the foreground and on each change OneSignal reports, one at a time.
+ */
+async function reconcile() {
+  const [permission, optedIn, askable] = await Promise.all([
     OneSignal.Notifications.hasPermission(),
     OneSignal.User.pushSubscription.getOptedInAsync(),
     OneSignal.Notifications.canRequestPermission(),
   ])
-  push.enabled = permission && subscribed
+  const before = stored
+  // First run of this version: the state of OneSignal is the one wanted (kept by the SDK across launches); without the
+  // permission yet, the notifications come on as soon as it is granted.
+  const next = before ? { ...before } : { wanted: permission ? optedIn : true, permission }
+  if (before && permission && !before.permission) next.wanted = true
+  next.permission = permission
+  if (permission && next.wanted && !optedIn) await OneSignal.User.pushSubscription.optIn()
+  else if (permission && !next.wanted && optedIn) await OneSignal.User.pushSubscription.optOut()
+  stored = next
+  if (!before || before.wanted !== next.wanted || before.permission !== next.permission) {
+    await Preferences.set({ key: KEY, value: JSON.stringify(next) }).catch(() => {})
+  }
+  push.enabled = permission && next.wanted
   push.blocked = !permission && !askable
+}
+
+let queue: Promise<void> = Promise.resolve()
+function sync(): Promise<void> {
+  queue = queue.then(reconcile).catch(() => {})
+  return queue
+}
+
+/**
+ * Back in the foreground (the permission may have changed in the settings of the phone): OneSignal reads it again
+ * when the app becomes active, asynchronously, hence a second pass a little later.
+ */
+function onActive() {
+  void sync()
+  setTimeout(() => void sync(), 1_500)
 }
 
 /** Starts OneSignal (after the app is mounted, as its guide asks) and keeps the version tags up to date. */
@@ -67,16 +120,21 @@ export async function setUpPush(router: Router) {
   } catch {
     return
   }
+  await load()
+  await sync()
   push.available = true
-  OneSignal.Notifications.addEventListener('permissionChange', () => void refresh().catch(() => {}))
-  OneSignal.User.pushSubscription.addEventListener('change', () => void refresh().catch(() => {}))
+  OneSignal.Notifications.addEventListener('permissionChange', () => void sync())
+  OneSignal.User.pushSubscription.addEventListener('change', () => void sync())
+  void CapApp.addListener('appStateChange', ({ isActive }) => { if (isActive) onActive() })
+  void CapApp.addListener('resume', onActive)
   // Tapped: the store page of a new app version (in the in-app browser), or the instance list for a new daemon.
   OneSignal.Notifications.addEventListener('click', ({ notification }) => {
     const data = notification.additionalData as { kind?: string; url?: string } | undefined
     if (data?.url) window.open(data.url)
     else if (data?.kind === 'daemon') void router.push(INSTANCES_PATH)
   })
-  void refresh().catch(() => {})
+  // Cold start: OneSignal may still be reading the permission.
+  setTimeout(() => void sync(), 1_500)
   void askOnFirstLaunch()
 
   const app = versionNumber(__APP_VERSION__)
@@ -97,22 +155,27 @@ async function askOnFirstLaunch() {
     // Over the app, not over the splash screen.
     await splashDone
     await OneSignal.Notifications.requestPermission(false)
-    await refresh()
+    await sync()
   } catch {
     // The toggle of Settings stays.
   }
 }
 
 /**
- * Turns the notifications on (asks the system permission, or offers its settings when it was refused) or off (this
- * device unsubscribes, the permission stays). Resolves whether they are now in the state asked.
+ * The toggle of Settings. On: asks the system permission the first time; refused before, offers the settings of the
+ * phone (allowing them there turns the notifications on at the return to the app, see reconcile). Off: this device
+ * unsubscribes, the permission stays. Resolves whether they are now in the state asked.
  */
 export async function setPush(on: boolean): Promise<boolean> {
-  if (on) {
-    if (await OneSignal.Notifications.requestPermission(true)) await OneSignal.User.pushSubscription.optIn()
-  } else {
-    await OneSignal.User.pushSubscription.optOut()
+  await queue
+  if (on && !(await OneSignal.Notifications.hasPermission())) {
+    if (!(await OneSignal.Notifications.requestPermission(true))) {
+      await sync()
+      return false
+    }
   }
-  await refresh()
+  stored = { wanted: on, permission: stored?.permission ?? false }
+  await Preferences.set({ key: KEY, value: JSON.stringify(stored) }).catch(() => {})
+  await sync()
   return push.enabled === on
 }
