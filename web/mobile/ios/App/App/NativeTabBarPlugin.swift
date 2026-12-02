@@ -380,8 +380,12 @@ private final class GlassTabHost: NSObject, TabHost, UITabBarControllerDelegate 
         tabs = [:]
         let separate = items.first(where: \.separate)
         // iOS 27 and later: any tab can be the prominent one. iOS 26: only a search tab is, placed last.
-        let prominentAPI: Bool
-        if #available(iOS 27.0, *) { prominentAPI = true } else { prominentAPI = false }
+        // prominentTabIdentifier comes with the iOS 27 SDK (Swift 6.4, Xcode 27): an older SDK
+        // builds the iOS 26 layout everywhere.
+        var prominentAPI = false
+        #if compiler(>=6.4)
+        if #available(iOS 27.0, *) { prominentAPI = true }
+        #endif
         let ordered = prominentAPI ? items : items.filter { !$0.separate } + (separate.map { [$0] } ?? [])
         let list: [UITab] = ordered.map { item in
             let tab: UITab
@@ -400,7 +404,9 @@ private final class GlassTabHost: NSObject, TabHost, UITabBarControllerDelegate 
             return tab
         }
         controller.setTabs(list, animated: false)
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) { controller.prominentTabIdentifier = separate?.id }
+        #endif
     }
 
     func select(_ id: String?) {

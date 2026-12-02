@@ -641,6 +641,15 @@ jobs:
           ref: ${{ needs.authorize.outputs.mobile_sha }}
           fetch-depth: 0
 
+      # The runner's default Xcode can lag behind: build with the newest one
+      # installed (the iOS 27 tab bar API needs the iOS 27 SDK)
+      - name: Select the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
       - name: Install the mobile app dependencies
         run: |
           npm install --global pnpm@10.33.0
