@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
 # FrankenManager installer (macOS, Linux)
-# Usage: curl -fsSL https://raw.githubusercontent.com/leobsst/frankenphp-cli/refs/heads/main/install.sh | bash
+# Usage: curl -fsSL https://git.frankenmanager.dev/install.sh | bash
 #
 # Environment:
 #   VERSION        version to install (default: the latest release)
 #   PREFIX         install prefix (default: /usr/local): the bundle goes to
 #                  $PREFIX/lib/frankenmanager, the command to $PREFIX/bin
-#   DOWNLOAD_BASE  where the release assets are (default: the GitHub release
-#                  of VERSION); a file:// URL works, for tests
+#   DOWNLOAD_BASE  where the release assets are (default: the release of
+#                  VERSION, through SITE, then on GitHub); a file:// URL works,
+#                  for tests
 
 set -euo pipefail
 
+# The project domain, asked first: it redirects to the GitHub repository
+# (/api/* to its API, /* to the repository), so moving the repository only
+# changes its redirects
+SITE="https://git.frankenmanager.dev"
+# The GitHub repository, asked directly when SITE does not answer. Its old
+# name: GitHub redirects it to the current one once renamed
 REPO="leobsst/frankenphp-cli"
 BINARY_NAME="frankenmanager"
 PREFIX="${PREFIX:-/usr/local}"
@@ -53,25 +60,44 @@ ASSET="${BINARY_NAME}-${PLATFORM}.tar.gz"
 
 # Resolve the latest version if not specified
 if [ -z "${VERSION:-}" ]; then
-  VERSION=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
-    | grep '"tag_name"' | sed 's/.*"tag_name": *"v\([^"]*\)".*/\1/')
+  for URL in "${SITE}/api/releases/latest" "https://api.github.com/repos/${REPO}/releases/latest"; do
+    VERSION=$(curl -fsSL "$URL" 2>/dev/null \
+      | grep '"tag_name"' | sed 's/.*"tag_name": *"v\([^"]*\)".*/\1/') || true
+    [ -n "$VERSION" ] && break
+  done
   if [ -z "$VERSION" ]; then
     echo "Could not determine latest version. Set VERSION env var to override."
     exit 1
   fi
 fi
 VERSION="${VERSION#v}"
-DOWNLOAD_BASE="${DOWNLOAD_BASE:-https://github.com/${REPO}/releases/download/v${VERSION}}"
+if [ -n "${DOWNLOAD_BASE:-}" ]; then
+  DOWNLOAD_BASES=("$DOWNLOAD_BASE")
+else
+  DOWNLOAD_BASES=("${SITE}/releases/download/v${VERSION}" "https://github.com/${REPO}/releases/download/v${VERSION}")
+fi
+
+# Saves the release asset $1 to $2, from the first base that has it
+fetch_asset() {
+  local BASE
+  for BASE in "${DOWNLOAD_BASES[@]}"; do
+    curl -fsSL "${BASE}/$1" -o "$2" 2>/dev/null && return 0
+  done
+  return 1
+}
 
 echo "Installing ${BINARY_NAME} v${VERSION} (${ASSET})..."
 
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-curl -fsSL "${DOWNLOAD_BASE}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
+if ! fetch_asset "$ASSET" "${TMP_DIR}/${ASSET}"; then
+  echo "Could not download ${ASSET} (v${VERSION})."
+  exit 1
+fi
 
 # Check the archive against the published checksums before installing it
-if curl -fsSL "${DOWNLOAD_BASE}/SHA256SUMS.txt" -o "${TMP_DIR}/SHA256SUMS.txt" 2>/dev/null; then
+if fetch_asset SHA256SUMS.txt "${TMP_DIR}/SHA256SUMS.txt"; then
   EXPECTED=$(awk -v name="$ASSET" '$2 == name { print $1 }' "${TMP_DIR}/SHA256SUMS.txt")
   if command -v sha256sum >/dev/null 2>&1; then
     ACTUAL=$(sha256sum "${TMP_DIR}/${ASSET}" | awk '{ print $1 }')

@@ -37,10 +37,23 @@ import (
 )
 
 const (
-	// Repo is the GitHub repository of the releases.
-	Repo = "leobsst/frankenphp-cli"
-	// APIURL is the GitHub API endpoint of the latest release.
-	APIURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
+	// Site is the project domain, asked first. Its redirects point at the
+	// GitHub repository (/api/* to https://api.github.com/repos/<repo>/*),
+	// so that moving the repository again only changes them, not the
+	// releases already installed.
+	Site = "https://git.frankenmanager.dev"
+	// Repo is the GitHub repository of the releases, asked directly when
+	// Site does not answer.
+	Repo = "leobsst/frankenmanager"
+	// OldRepo is the name of Repo before its rename, which GitHub redirects:
+	// asked last, for as long as the rename is not done.
+	OldRepo = "leobsst/frankenphp-cli"
+	// APIURL is the endpoint of the latest release, through Site.
+	APIURL = Site + "/api/releases/latest"
+	// latestPath is APIURL in the GitHub API of a repository.
+	latestPath = "/releases/latest"
+	// gitHubAPI prefixes a repository in the GitHub API.
+	gitHubAPI = "https://api.github.com/repos/"
 
 	// BundleName is the directory inside release archives, and the name of
 	// the executable inside it.
@@ -106,8 +119,11 @@ type Updater struct {
 	APIURL        string
 	// ReleasesURL lists the releases with their notes (Changelog)
 	ReleasesURL string
-	Log         Logger
-	Now         func() time.Time
+	// Repos are the GitHub repositories asked directly, in order, when
+	// APIURL or ReleasesURL does not answer; none: no fallback
+	Repos []string
+	Log   Logger
+	Now   func() time.Time
 	// Spawn starts exe with args, detached (the cache refresh).
 	Spawn func(exe string, args ...string) error
 	// RunSync runs exe's SyncResourcesCommand and returns its exit code.
@@ -142,6 +158,7 @@ func New(dataDir string, log Logger) *Updater {
 		Client:        http.DefaultClient,
 		APIURL:        APIURL,
 		ReleasesURL:   ReleasesURL,
+		Repos:         []string{Repo, OldRepo},
 		Log:           log,
 		Now:           time.Now,
 		Spawn:         spawn,
@@ -267,33 +284,16 @@ func (u *Updater) Fetch(ctx context.Context) (Release, error) {
 	if err != nil {
 		return Release{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, apiTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.APIURL, nil)
-	if err != nil {
-		return Release{}, err
-	}
-	req.Header.Set("Accept", "application/vnd.github.v3+json")
-	req.Header.Set("User-Agent", userAgent)
-	res, err := u.Client.Do(req)
-	if err != nil {
-		return Release{}, i18n.Errorf("Could not reach GitHub (%w).", err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	if res.StatusCode/100 != 2 {
-		return Release{}, i18n.Errorf("Could not reach GitHub (%s).", httpError(res))
-	}
-
-	var data struct {
+	data, err := lookup[struct {
 		TagName *string `json:"tag_name"`
 		Name    string  `json:"name"`
 		Assets  []struct {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
 		} `json:"assets"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&data); err != nil {
-		return Release{}, i18n.Errorf("GitHub returned an unreadable response (%w).", err)
+	}](ctx, u.Client, u.urls(u.APIURL, latestPath))
+	if err != nil {
+		return Release{}, err
 	}
 	if data.TagName == nil {
 		return Release{}, i18n.NewError("Unexpected release format from GitHub (missing 'tag_name').")

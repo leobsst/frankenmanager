@@ -1,13 +1,14 @@
 # FrankenManager installer (Windows)
 # Usage, in PowerShell:
-#   irm https://raw.githubusercontent.com/leobsst/frankenphp-cli/refs/heads/main/install.ps1 | iex
+#   irm https://git.frankenmanager.dev/install.ps1 | iex
 #
 # Environment:
 #   VERSION                     version to install (default: the latest release)
 #   FRANKENMANAGER_INSTALL_DIR  install directory
 #                               (default: %LOCALAPPDATA%\Programs\FrankenManager)
-#   DOWNLOAD_BASE               where the release assets are (default: the GitHub
-#                               release of VERSION); a local directory works, for tests
+#   DOWNLOAD_BASE               where the release assets are (default: the release
+#                               of VERSION, through the project domain, then on
+#                               GitHub); a local directory works, for tests
 #
 # No Administrator rights are needed to install or update. FrankenManager
 # itself needs an Administrator terminal whenever it changes the hosts file.
@@ -18,6 +19,12 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue' # Invoke-WebRequest is much faster without it
 
+    # The project domain, asked first: it redirects to the GitHub repository
+    # (/api/* to its API, /* to the repository), so moving the repository
+    # only changes its redirects
+    $Site = 'https://git.frankenmanager.dev'
+    # The GitHub repository, asked directly when $Site does not answer. Its
+    # old name: GitHub redirects it to the current one once renamed
     $Repo = 'leobsst/frankenphp-cli'
     $BinaryName = 'frankenmanager'
 
@@ -33,14 +40,21 @@
 
     $Version = $env:VERSION
     if (-not $Version) {
-        $Latest = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'FrankenManager-installer' }
-        $Version = $Latest.tag_name
+        foreach ($Url in @("$Site/api/releases/latest", "https://api.github.com/repos/$Repo/releases/latest")) {
+            try {
+                $Latest = Invoke-RestMethod -Uri $Url -Headers @{ 'User-Agent' = 'FrankenManager-installer' }
+                $Version = $Latest.tag_name
+            } catch { $Version = $null }
+            if ($Version -is [string] -and $Version) { break }
+            $Version = $null
+        }
         if (-not $Version) { throw 'Could not determine latest version. Set the VERSION environment variable to override.' }
     }
     $Version = $Version.TrimStart('v')
 
-    $DownloadBase = $env:DOWNLOAD_BASE
-    if (-not $DownloadBase) { $DownloadBase = "https://github.com/$Repo/releases/download/v$Version" }
+    $DownloadBases = if ($env:DOWNLOAD_BASE) { @($env:DOWNLOAD_BASE) } else {
+        @("$Site/releases/download/v$Version", "https://github.com/$Repo/releases/download/v$Version")
+    }
 
     $InstallDir = $env:FRANKENMANAGER_INSTALL_DIR
     if (-not $InstallDir) { $InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\FrankenManager' }
@@ -50,15 +64,21 @@
     $Tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("frankenmanager-install-" + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $Tmp | Out-Null
     try {
-        # A URL or a local directory
+        # From the first base that has it: a URL or a local directory
         function Get-Asset([string]$Name) {
             $Dest = Join-Path $Tmp $Name
-            if ($DownloadBase -match '^https?://') {
-                Invoke-WebRequest -Uri "$DownloadBase/$Name" -OutFile $Dest -UseBasicParsing
-            } else {
-                Copy-Item -Path (Join-Path $DownloadBase $Name) -Destination $Dest
+            $Failure = $null
+            foreach ($Base in $DownloadBases) {
+                try {
+                    if ($Base -match '^https?://') {
+                        Invoke-WebRequest -Uri "$Base/$Name" -OutFile $Dest -UseBasicParsing
+                    } else {
+                        Copy-Item -Path (Join-Path $Base $Name) -Destination $Dest
+                    }
+                    return $Dest
+                } catch { $Failure = $_ }
             }
-            return $Dest
+            throw $Failure
         }
 
         $Archive = Get-Asset $Asset

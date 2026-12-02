@@ -3,6 +3,7 @@ package updater
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -11,9 +12,73 @@ import (
 	"github.com/leobsst/frankenphp-cli/internal/i18n"
 )
 
-// ReleasesURL is the GitHub API endpoint listing the releases, newest
-// first: the notes of the versions the dashboard announces.
-const ReleasesURL = "https://api.github.com/repos/" + Repo + "/releases?per_page=30"
+// ReleasesURL lists the releases, newest first, through Site: the notes of
+// the versions the dashboard announces.
+const ReleasesURL = Site + "/api" + releasesPath
+
+// releasesPath is ReleasesURL in the GitHub API of a repository.
+const releasesPath = "/releases?per_page=30"
+
+// urls is primary, then path in the GitHub API of each of u.Repos.
+func (u *Updater) urls(primary, path string) []string {
+	urls := []string{primary}
+	for _, repo := range u.Repos {
+		urls = append(urls, gitHubAPI+repo+path)
+	}
+	return urls
+}
+
+// lookup returns the JSON answer of the first of urls that gives a readable
+// one, each asked within apiTimeout. When none does, the error is the one of
+// the last URL, or ErrRateLimited when GitHub refused one of them for its
+// rate limit (the others share it).
+func lookup[T any](ctx context.Context, client *http.Client, urls []string) (T, error) {
+	var (
+		v       T
+		err     error
+		limited bool
+	)
+	for _, url := range urls {
+		if v, err = lookupOne[T](ctx, client, url); err == nil {
+			return v, nil
+		}
+		limited = limited || errors.Is(err, ErrRateLimited)
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	if limited {
+		return v, ErrRateLimited
+	}
+	return v, err
+}
+
+func lookupOne[T any](ctx context.Context, client *http.Client, url string) (T, error) {
+	var v T
+	ctx, cancel := context.WithTimeout(ctx, apiTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return v, err
+	}
+	req.Header.Set("Accept", "application/vnd.github.v3+json")
+	req.Header.Set("User-Agent", userAgent)
+	res, err := client.Do(req)
+	if err != nil {
+		return v, i18n.Errorf("Could not reach GitHub (%w).", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if rateLimited(res) {
+		return v, ErrRateLimited
+	}
+	if res.StatusCode/100 != 2 {
+		return v, i18n.Errorf("Could not reach GitHub (%s).", httpError(res))
+	}
+	if err := json.NewDecoder(res.Body).Decode(&v); err != nil {
+		return v, i18n.Errorf("GitHub returned an unreadable response (%w).", err)
+	}
+	return v, nil
+}
 
 // ErrRateLimited is the error of a lookup GitHub refused for the rate limit
 // of its API (60 unauthenticated requests per hour and address).
@@ -41,7 +106,7 @@ type Changelog struct {
 	Newer []Notes
 }
 
-// Changelog lists the releases on GitHub (ReleasesURL): the latest stable
+// Changelog lists the releases (ReleasesURL, then GitHub): the latest stable
 // one and the notes of those newer than the running version. Drafts and
 // pre-releases are skipped. A latest release with a build for this platform
 // also refreshes the cache of the CLI notice (CacheFile).
@@ -49,27 +114,7 @@ func (u *Updater) Changelog(ctx context.Context) (Changelog, error) {
 	if u.ReleasesURL == "" {
 		return Changelog{}, i18n.NewError("Update checks are not available here.")
 	}
-	ctx, cancel := context.WithTimeout(ctx, apiTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.ReleasesURL, nil)
-	if err != nil {
-		return Changelog{}, err
-	}
-	req.Header.Set("Accept", "application/vnd.github.v3+json")
-	req.Header.Set("User-Agent", userAgent)
-	res, err := u.Client.Do(req)
-	if err != nil {
-		return Changelog{}, i18n.Errorf("Could not reach GitHub (%w).", err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	if rateLimited(res) {
-		return Changelog{}, ErrRateLimited
-	}
-	if res.StatusCode/100 != 2 {
-		return Changelog{}, i18n.Errorf("Could not reach GitHub (%s).", httpError(res))
-	}
-
-	var data []struct {
+	data, err := lookup[[]struct {
 		TagName     string    `json:"tag_name"`
 		Name        string    `json:"name"`
 		Body        string    `json:"body"`
@@ -81,9 +126,9 @@ func (u *Updater) Changelog(ctx context.Context) (Changelog, error) {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
 		} `json:"assets"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&data); err != nil {
-		return Changelog{}, i18n.Errorf("GitHub returned an unreadable response (%w).", err)
+	}](ctx, u.Client, u.urls(u.ReleasesURL, releasesPath))
+	if err != nil {
+		return Changelog{}, err
 	}
 	// No build for this platform: the notes are still worth showing
 	archive, _ := ArchiveName(u.GOOS, u.GOARCH, u.ARM64Hardware)

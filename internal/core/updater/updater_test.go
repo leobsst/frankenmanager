@@ -197,6 +197,38 @@ func TestFetch(t *testing.T) {
 	}
 }
 
+// The project domain is only a redirect: when it fails or answers something
+// else than the API (a parked domain), GitHub is asked directly, each
+// repository in turn (the new name 404s until the rename is done).
+func TestFetchFallsBackToGitHub(t *testing.T) {
+	u, f, _ := newUpdater(t)
+	u.Repos = []string{"owner/new", "owner/old"}
+	oldURL := "https://api.github.com/repos/owner/old/releases/latest"
+
+	for name, site := range map[string]*http.Response{
+		"down":   respond(502, nil),
+		"parked": respond(200, []byte("<html>for sale</html>")),
+	} {
+		f.responses = map[string]*http.Response{apiURL: site, oldURL: respond(200, releaseJSON("v1.3.0"))}
+		f.requests = nil
+		r, err := u.Fetch(context.Background())
+		if err != nil || r.Version != "1.3.0" {
+			t.Errorf("%s: got %+v, %v", name, r, err)
+		}
+		if len(f.requests) != 3 || f.requests[1].URL.String() != "https://api.github.com/repos/owner/new/releases/latest" {
+			t.Errorf("%s: %d requests", name, len(f.requests))
+		}
+	}
+
+	// Rate limited by GitHub: the reason is kept, not the last 404
+	limited := respond(403, nil)
+	limited.Header = http.Header{"X-Ratelimit-Remaining": {"0"}}
+	f.responses = map[string]*http.Response{apiURL: limited}
+	if _, err := u.Fetch(context.Background()); !errors.Is(err, ErrRateLimited) {
+		t.Errorf("rate limited: %v", err)
+	}
+}
+
 func TestNotify(t *testing.T) {
 	u, _, log := newUpdater(t)
 	var spawned [][]string
