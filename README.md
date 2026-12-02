@@ -104,8 +104,8 @@ Either way, run FrankenManager from an Administrator terminal whenever it change
 Requires [Go](https://go.dev) 1.26 or later:
 
 ```bash
-git clone https://github.com/leobsst/frankenphp-cli.git
-cd frankenphp-cli
+git clone https://github.com/leobsst/frankenmanager.git
+cd frankenmanager
 make build            # bin/frankenmanager
 ```
 
@@ -1441,7 +1441,7 @@ On such a server, run `frankenmanager configuration set APP_ENV prod` (then `sto
 ### Source Code Structure
 
 ```
-frankenphp-cli/
+frankenmanager/
 ├── cmd/
 │   ├── frankenmanager/         The CLI
 │   ├── frankenmanager-agent/   Executable of FrankenManager.app (macOS)

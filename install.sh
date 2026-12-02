@@ -16,9 +16,8 @@ set -euo pipefail
 # (/api/* to its API, /* to the repository), so moving the repository only
 # changes its redirects
 SITE="https://git.frankenmanager.dev"
-# The GitHub repository, asked directly when SITE does not answer. Its old
-# name: GitHub redirects it to the current one once renamed
-REPO="leobsst/frankenphp-cli"
+# The GitHub repository, asked directly when SITE does not answer
+REPO="leobsst/frankenmanager"
 BINARY_NAME="frankenmanager"
 PREFIX="${PREFIX:-/usr/local}"
 INSTALL_DIR="${PREFIX}/bin"

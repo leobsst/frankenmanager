@@ -23,9 +23,8 @@
     # (/api/* to its API, /* to the repository), so moving the repository
     # only changes its redirects
     $Site = 'https://git.frankenmanager.dev'
-    # The GitHub repository, asked directly when $Site does not answer. Its
-    # old name: GitHub redirects it to the current one once renamed
-    $Repo = 'leobsst/frankenphp-cli'
+    # The GitHub repository, asked directly when $Site does not answer
+    $Repo = 'leobsst/frankenmanager'
     $BinaryName = 'frankenmanager'
 
     # x64 PowerShell on an ARM64 machine reports AMD64: PROCESSOR_ARCHITEW6432
