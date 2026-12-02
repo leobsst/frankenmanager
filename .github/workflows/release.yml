@@ -624,7 +624,8 @@ jobs:
     name: Build and upload the iOS app
     needs: authorize
     if: needs.authorize.outputs.mobile == 'true'
-    runs-on: macos-latest
+    # Image with Xcode 27 (macOS 27, arm64): the iOS 27 SDK
+    runs-on: xcode-27
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       # Read by scripts/ios-signing.mjs and scripts/app-version.mjs
@@ -641,8 +642,8 @@ jobs:
           ref: ${{ needs.authorize.outputs.mobile_sha }}
           fetch-depth: 0
 
-      # The runner's default Xcode can lag behind: build with the newest one
-      # installed (the iOS 27 tab bar API needs the iOS 27 SDK)
+      # Build with the newest Xcode installed, whatever the image's default
+      # (the iOS 27 tab bar API needs the iOS 27 SDK)
       - name: Select the newest Xcode
         run: |
           XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
