@@ -14,6 +14,8 @@ async function toggle(on: boolean) {
   busy.value = true
   try {
     if (await setAppLock(on)) toast('success', on ? t('mobile.lock.enabled', { name: name.value }) : t('mobile.lock.disabled'))
+  } catch (e) {
+    toast('error', e instanceof Error ? e.message : String(e))
   } finally {
     busy.value = false
   }
@@ -36,6 +38,10 @@ async function toggle(on: boolean) {
     <p v-if="!appLock.supported" class="mt-3.5 flex gap-1.5 text-[11px] text-muted">
       <UIcon name="i-lucide-info" class="mt-px size-3.5 shrink-0" />
       <span>{{ t('mobile.lock.unsupported') }}</span>
+    </p>
+    <p v-if="appLock.enabled" class="mt-3.5 flex gap-1.5 text-[11px] text-muted">
+      <UIcon :name="appLock.bound ? 'i-lucide-shield-check' : 'i-lucide-info'" class="mt-px size-3.5 shrink-0" />
+      <span>{{ appLock.bound ? t('mobile.lock.bound') : t('mobile.lock.notBound') }}</span>
     </p>
     <p class="mt-4 text-[10px] text-muted">{{ t('mobile.lock.immediate') }}</p>
   </UCard>

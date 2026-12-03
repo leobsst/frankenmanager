@@ -2,7 +2,8 @@ import { Preferences } from '@capacitor/preferences'
 import { Capacitor } from '@capacitor/core'
 import { t } from '@app/i18n'
 import type { Instance, InstancePlatform } from '@app/lib/instances'
-import { secureGet, secureRemove, secureSet } from './secureStore'
+import { isAuthRequired, secureGet, secureRemove, secureSet } from './secureStore'
+import { appLock } from './appLock'
 import { deviceName } from './device'
 import { localNetwork } from './localNetwork'
 import { nativeActions } from './actionSheet'
@@ -50,6 +51,9 @@ async function load(): Promise<Instance[]> {
     stored = []
   }
   let migrated = false
+  // The tokens are tied to the lock (appLock.ts): not read while the app is locked, nor if the owner has to
+  // authenticate; the list is read again once they have (appLock.tokensPending)
+  let pending = false
   const list = await Promise.all(
     stored.map(async ({ token: legacy, ...rest }): Promise<Instance> => {
       // The demo instance has no session: nothing to read from the secure store.
@@ -63,11 +67,24 @@ async function load(): Promise<Instance[]> {
         }
         return { ...rest, token: legacy }
       }
-      const token = await secureGet(tokenKey(rest.id)).catch(() => null)
+      if (appLock.bound && appLock.locked) {
+        pending = true
+        return { ...rest, token: '', expired: rest.expired }
+      }
+      let token: string | null = null
+      try {
+        token = await secureGet(tokenKey(rest.id))
+      } catch (e) {
+        if (appLock.bound && isAuthRequired(e)) {
+          pending = true
+          return { ...rest, token: '', expired: rest.expired }
+        }
+      }
       // No token (secure store reset, backup restored on another device): the instance stays listed, to sign in again.
       return { ...rest, token: token ?? '', expired: rest.expired || !token }
     }),
   )
+  appLock.tokensPending = pending
   if (migrated) await saveList(list)
   return list
 }

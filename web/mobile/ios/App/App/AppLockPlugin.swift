@@ -2,6 +2,13 @@ import Capacitor
 import Foundation
 import LocalAuthentication
 
+/// The context of the last successful authentication of the owner. The secure store reads its protected items with it
+/// (kSecUseAuthenticationContext): the owner who has just unlocked the app is not asked a second time.
+final class AuthSession {
+    static let shared = AuthSession()
+    var context: LAContext?
+}
+
 /// Lock of the app (src/lib/appLock.ts): Face ID or Touch ID, with the device passcode as fallback.
 ///
 /// The policy is `deviceOwnerAuthentication`: after failed biometric attempts, or without biometry, iOS offers the
@@ -41,6 +48,7 @@ public class AppLockPlugin: CAPPlugin, CAPBridgedPlugin {
         let reason = call.getString("reason") ?? "FrankenManager"
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, error in
             if success {
+                AuthSession.shared.context = context
                 call.resolve()
                 return
             }

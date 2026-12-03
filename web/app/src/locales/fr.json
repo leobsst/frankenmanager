@@ -1547,6 +1547,10 @@
       "toggleHelp": "Demander {name} à l’ouverture de l’app et à chaque retour après 30 secondes.",
       "unsupported": "Configurez un code ou la biométrie sur cet appareil pour verrouiller l’app.",
       "immediate": "Appliqué immédiatement, sur cet appareil uniquement.",
+      "bound": "Vos sessions sont liées à ce verrou : elles ne peuvent pas être lues avant le déverrouillage de l'app.",
+      "notBound": "Sur cet appareil, le verrou masque seulement l'app : vos sessions n'y sont pas liées (il faut Android 11 ou plus, ou iOS, avec un verrouillage d'écran).",
+      "bindFailed": "Vos sessions n'ont pas pu être liées au verrou : il reste désactivé.",
+      "unbindFailed": "Vos sessions n'ont pas pu être libérées du verrou : il reste activé.",
       "enabled": "Verrouillage avec {name} activé",
       "disabled": "Verrouillage désactivé"
     }

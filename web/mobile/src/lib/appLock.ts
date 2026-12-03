@@ -3,6 +3,8 @@ import { App as CapApp } from '@capacitor/app'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { t } from '@app/i18n'
+import { loadInstances } from '@app/lib/instances'
+import { secureProtect, secureStatus } from './secureStore'
 
 /**
  * Lock of the app with Face ID / Touch ID (iOS) or the fingerprint / face unlock (Android), the device passcode as
@@ -11,6 +13,11 @@ import { t } from '@app/i18n'
  *
  * Turned on in Settings, it asks at launch and on return to the foreground after GRACE_MS away; meanwhile LockScreen
  * covers the app. The choice is kept on this device only.
+ *
+ * The lock also ties the session tokens to the owner (`bound`, secureStore.ts): once it is on, they cannot be read
+ * before the app is unlocked. At launch, the instance list is then read without them (`tokensPending`), and read again
+ * once the owner has authenticated. Where the device cannot tie them (Android before 11, no screen lock), the lock only
+ * hides the app (`canBind` false).
  */
 export type Biometry = 'faceId' | 'touchId' | 'biometric' | 'none'
 interface AppLockPlugin {
@@ -34,6 +41,12 @@ export const appLock = reactive({
   covered: false,
   /** A system prompt is open. */
   busy: false,
+  /** The session tokens are tied to the lock: they can only be read once the owner has authenticated. */
+  bound: false,
+  /** This device can tie the session tokens to the lock. */
+  canBind: false,
+  /** The tokens were not read at launch (locked): requests have none yet, an instance is not "expired" for it. */
+  tokensPending: false,
 })
 
 /** Asks the system prompt once; false when cancelled or failed. */
@@ -63,21 +76,58 @@ async function readStatus() {
   if (!appLock.supported) appLock.locked = false
 }
 
+/** Whether the session tokens are tied to the lock, and whether this device can tie them. */
+async function readBinding() {
+  try {
+    const { bound, canBind } = await secureStatus()
+    appLock.bound = bound
+    appLock.canBind = canBind
+  } catch {
+    appLock.bound = false
+    appLock.canBind = false
+  }
+}
+
+/** Reads the instances again, with their tokens, now that the owner has authenticated (a second try if its window closed). */
+async function readTokens() {
+  await loadInstances()
+  if (appLock.tokensPending && (await authenticate())) await loadInstances()
+}
+
 /** Unlocks the app; true when it is unlocked. */
 export async function unlock() {
   if (!appLock.locked) return true
-  if (await authenticate()) appLock.locked = false
+  if (await authenticate()) {
+    // The app stays covered until its instances have their tokens
+    if (appLock.tokensPending) await readTokens()
+    appLock.locked = false
+  }
   return !appLock.locked
 }
 
 /**
  * Turns the lock on or off. Both ways ask the owner first: nobody turns it on with their own face, nor off on a phone
- * left unlocked.
+ * left unlocked. The session tokens are tied to the lock, or freed, right after (throws an Error to show when that
+ * fails: the lock is then left as it was).
  */
 export async function setAppLock(on: boolean) {
   if (on === appLock.enabled) return true
   await readStatus()
   if (!appLock.supported || !(await authenticate())) return false
+  await readBinding()
+  if (on && appLock.canBind) {
+    try {
+      appLock.bound = await secureProtect(true)
+    } catch {
+      throw new Error(t('mobile.lock.bindFailed'))
+    }
+  } else if (!on && appLock.bound) {
+    try {
+      appLock.bound = await secureProtect(false)
+    } catch {
+      throw new Error(t('mobile.lock.unbindFailed'))
+    }
+  }
   appLock.enabled = on
   await Preferences.set({ key: KEY, value: String(on) })
   return true
@@ -90,8 +140,11 @@ export async function setAppLock(on: boolean) {
 export async function loadAppLock() {
   if (!Capacitor.isNativePlatform()) return
   await readStatus()
+  await readBinding()
   appLock.enabled = (await Preferences.get({ key: KEY })).value === 'true'
   appLock.locked = appLock.enabled && appLock.supported
+  // Tied tokens cannot be read behind the lock: the instances load without them (instances.ts) until it is unlocked.
+  appLock.tokensPending = appLock.locked && appLock.bound
 
   // `pause` / `resume`: the app goes to the background and comes back. The system prompt only makes the app inactive
   // (appStateChange), so it does not count as leaving. The prompt opens once the app is active again, once per return:

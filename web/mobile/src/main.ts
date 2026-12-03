@@ -15,7 +15,7 @@ import { mobilePlatform } from './lib/instances'
 import { allowLocalNetwork, localNetworkHint } from './lib/localNetwork'
 import { handOffNativeSplash } from './lib/splash'
 import { registerDemo } from './demo'
-import { loadAppLock } from './lib/appLock'
+import { appLock, loadAppLock } from './lib/appLock'
 import { setUpDisplay } from './lib/display'
 import { followSystemBars } from './lib/systemBars'
 import { setSettingsCard, shell } from '@app/lib/shell'
@@ -51,7 +51,11 @@ setUnreachableHint(localNetworkHint)
 
 // Session rejected by the daemon (revoked, expired, password changed): the instance is marked, DashboardLayout then
 // leads to its sign-in, and the list shows it.
-setUnauthorizedHandler((inst) => void patchInstance(inst.id, { expired: true }))
+setUnauthorizedHandler((inst) => {
+  // The tokens are tied to the lock and not read yet: a request without one is not a rejected session.
+  if (appLock.tokensPending) return
+  void patchInstance(inst.id, { expired: true })
+})
 
 /**
  * The phone's language, which the WebView does not always report (iOS gives the app's localizations): the system
@@ -83,5 +87,6 @@ if (Capacitor.isNativePlatform()) {
 }
 
 // Before mounting: the lock (nothing shows before LockScreen) and the interface size (the first screen has it).
-void Promise.all([loadInstances(), loadPhoneLanguage(), loadAppLock().catch(() => {}), setUpDisplay()])
+// The lock first: it says whether the tokens can be read yet.
+void Promise.all([loadAppLock().catch(() => {}).then(() => loadInstances()), loadPhoneLanguage(), setUpDisplay()])
   .then(() => createApp(App).use(i18n).use(router).use(ui).mount('#app'))

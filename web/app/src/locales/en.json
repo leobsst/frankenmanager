@@ -1547,6 +1547,10 @@
       "toggleHelp": "Ask for {name} when the app opens, and on every return after 30 seconds.",
       "unsupported": "Set up a passcode or biometrics on this device to lock the app.",
       "immediate": "Applied right away, on this device only.",
+      "bound": "Your sessions are tied to this lock: they cannot be read before the app is unlocked.",
+      "notBound": "On this device, the lock only hides the app: your sessions are not tied to it (that needs Android 11 or later, or iOS, with a screen lock set).",
+      "bindFailed": "Your sessions could not be tied to the lock: it stays off.",
+      "unbindFailed": "Your sessions could not be freed from the lock: it stays on.",
       "enabled": "Lock with {name} turned on",
       "disabled": "Lock turned off"
     }

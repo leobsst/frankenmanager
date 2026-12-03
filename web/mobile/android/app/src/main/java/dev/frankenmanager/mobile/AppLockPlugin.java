@@ -19,9 +19,13 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  */
 @CapacitorPlugin(name = "AppLock")
 public class AppLockPlugin extends Plugin {
-    /** Android 11+: any biometry the system accepts for unlocking, or the screen lock. */
+    /**
+     * Android 11+: a strong biometry (class 3), or the screen lock. Only those authorize the keys of the Keystore that
+     * hold the session tokens (SecureStorePlugin): a weak biometry (a face unlock without depth sensor) would unlock
+     * the app but not its tokens, so the lock does not accept it.
+     */
     private static final int AUTHENTICATORS =
-        BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+        BiometricManager.Authenticators.BIOMETRIC_STRONG | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
 
     /** Resolves `{ available, biometry }`: whether the owner can authenticate, and `biometric` or `none`. */
     @PluginMethod
@@ -32,7 +36,7 @@ public class AppLockPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             BiometricManager bm = ctx.getSystemService(BiometricManager.class);
             available = bm != null && bm.canAuthenticate(AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS;
-            biometric = bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS;
+            biometric = bm != null && bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS;
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             KeyguardManager km = ctx.getSystemService(KeyguardManager.class);
             available = km != null && km.isDeviceSecure();

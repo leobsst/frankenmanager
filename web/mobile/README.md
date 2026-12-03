@@ -173,6 +173,26 @@ registered by `MainViewController.swift` and `MainActivity.java`):
   in a private file left out of backups (`res/xml/backup_rules.xml`, `data_extraction_rules.xml`).
 - In the browser (`pnpm dev`), there is no secure storage: tokens go to `sessionStorage`.
 
+**Tied to the lock of the app.** Turning the lock on (Settings › Security, `src/lib/appLock.ts`) also ties the tokens to
+the owner's authentication: they cannot be read before the app is unlocked, even by code running in the app.
+Writing a token needs nothing, so pairing never asks. After a cold start, the instance list is read without the tokens
+(`appLock.tokensPending`: a request without one is not a rejected session) and read again once the owner has unlocked
+the app, which stays covered until then. The tokens stay in memory while the app runs.
+
+- **iOS**: each item is written with an access control `.userPresence` (Face ID, Touch ID or the passcode) and
+  `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`: removing the passcode of the phone deletes them. The reads use the
+  context of the unlock (`AuthSession`), so there is a single prompt. Adding a face or a fingerprint keeps them valid.
+- **Android 11 and later, with a screen lock**: the values are encrypted with the public key of an RSA key pair of the
+  Keystore (no authentication to write); its private key only works for 20 seconds after a strong biometry or the
+  screen lock (`setUserAuthenticationParameters`), and is not invalidated by a new fingerprint. For that, the lock
+  accepts a strong biometry (class 3) or the screen lock; a weak biometry (a face unlock without a depth sensor) is not
+  offered.
+- **Android 10 and earlier** (API 26 to 29), or without a screen lock: the lock only hides the app; the tokens stay as
+  above, and Settings says so.
+
+Turning the lock off, or on, writes every token again the other way, after the owner has authenticated. Losing the key
+(passcode removed, device reset) makes a token unreadable: the instance stays listed, to sign in again or pair again.
+
 The demo app (0.1.0) stored the tokens in Preferences: at first launch, they are moved to the secure store, then
 removed from Preferences.
 
@@ -406,7 +426,6 @@ the local signing and version files, `android/app/google-services.json`, and sig
 
 ## Limits
 
-- No biometric lock of the app yet.
 - No API versioning: the app expects a daemon with the routes of this repository.
 - Built and published by the Release workflow (`components`: `mobile` or `core+mobile`, `.github/workflows/release.yml`): the iOS app
   goes to TestFlight (never submitted for review), the Android app is a signed APK in a GitHub pre-release of the
