@@ -31,6 +31,10 @@ name: Release
 # releasePublicKey: without it nothing is signed (a warning), and once
 # releasePublicKey is set, a missing or different key fails the release.
 #
+# The releases are created as drafts, with their assets, then published: with
+# immutable releases (repository settings), assets cannot be added to a
+# release once it is published.
+#
 # What is released (the "components" input):
 #   core         the daemon (API, CLI, embedded dashboard): a GitHub release vX.Y.Z
 #   core+mobile  both, each from its own version
@@ -688,12 +692,28 @@ jobs:
           tag_name: v${{ needs.authorize.outputs.version }}
           target_commitish: ${{ needs.authorize.outputs.sha }}
           name: FrankenManager v${{ needs.authorize.outputs.version }}
-          draft: ${{ inputs.draft }}
+          # Always a draft first: with immutable releases, the assets can only be
+          # uploaded before the release is published
+          draft: true
           prerelease: ${{ needs.authorize.outputs.prerelease == 'true' }}
           generate_release_notes: false
           files: |
             release-assets/*
           body_path: release_body.md
+
+      # Unless a draft was asked for, to write the notes first
+      - name: Publish the release
+        if: ${{ !inputs.draft }}
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TAG: v${{ needs.authorize.outputs.version }}
+        run: |
+          # Found by listing: the tag of a draft is not served by the releases/tags endpoint
+          ID=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq ".[] | select(.draft and .tag_name == \"${TAG}\") | .id")
+          [ -n "$ID" ] && [ "$(wc -l <<< "$ID")" -eq 1 ] || { echo "::error::No single draft release for ${TAG}."; exit 1; }
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" -F draft=false -f make_latest=legacy > /dev/null
+          echo "Release ${TAG} published"
 
   # Uploaded to App Store Connect only: the build shows in TestFlight once
   # Apple has processed it, and is submitted for review by hand
@@ -928,7 +948,8 @@ jobs:
           This release is for the mobile app only: the daemon is released as vX.Y.Z.
           EOF
 
-      # A pre-release, never "latest": install.sh and `frankenmanager update` take the latest release
+      # A pre-release, never "latest": install.sh and `frankenmanager update` take the latest release.
+      # A draft first: with immutable releases, the assets can only be uploaded before it is published
       - name: Create the release
         uses: softprops/action-gh-release@v3
         with:
@@ -936,9 +957,22 @@ jobs:
           tag_name: mobile-v${{ needs.authorize.outputs.mobile_version }}
           target_commitish: ${{ needs.authorize.outputs.mobile_sha }}
           name: FrankenManager Android ${{ needs.authorize.outputs.mobile_version }}
+          draft: true
           prerelease: true
           make_latest: false
           generate_release_notes: false
           files: |
             android-assets/*
           body_path: android_body.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TAG: mobile-v${{ needs.authorize.outputs.mobile_version }}
+        run: |
+          ID=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq ".[] | select(.draft and .tag_name == \"${TAG}\") | .id")
+          [ -n "$ID" ] && [ "$(wc -l <<< "$ID")" -eq 1 ] || { echo "::error::No single draft release for ${TAG}."; exit 1; }
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" \
+            -F draft=false -F prerelease=true -f make_latest=false > /dev/null
+          echo "Release ${TAG} published"
