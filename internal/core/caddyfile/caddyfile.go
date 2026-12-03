@@ -633,6 +633,9 @@ type Main struct {
 func WriteMain(caddyDir string, m Main) error {
 	lines := []string{
 		"{",
+		// No admin API: the proxy shares the host network, where any local
+		// process could rewrite its routes. Changes restart the container.
+		"\tadmin off",
 		"\thttp_port {$WEB_HTTP_PORT:80}",
 		"\thttps_port {$WEB_HTTPS_PORT:443}",
 		"}",
@@ -680,8 +683,15 @@ func WriteMain(caddyDir string, m Main) error {
 	}
 
 	if m.DBAdminTarget != "" && !registered["localhost"] {
-		// Certificate generated on start by the SSL manager
-		lines = append(lines, rawProxyBlock("localhost", m.DBAdminTarget)...)
+		// Certificate generated on start by the SSL manager. The admin UI
+		// logs in as root and is published on 127.0.0.1 only, while the proxy
+		// listens on every interface and any client can send SNI/Host
+		// "localhost": only loopback clients may reach it.
+		lines = append(lines, siteBlock("localhost",
+			"\t@notloopback not remote_ip 127.0.0.0/8 ::1",
+			"\tabort @notloopback",
+			"\treverse_proxy "+m.DBAdminTarget,
+		)...)
 	}
 	wsCert := filepath.Join(caddyDir, "certs", soketi.Domain+".pem")
 	if m.WebsocketTarget != "" && !registered[soketi.Domain] && exists(wsCert) {

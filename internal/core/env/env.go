@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
@@ -327,6 +328,7 @@ func (e *Env) ComposeEnvVars(projectDir, customPath string, dbEngines []string) 
 		"DB_PORT":                  localhost + e.getOr("DB_PORT", "3306") + ":3306",
 		"DB_LISTEN_PORT":           e.getOr("DB_PORT", "3306"),
 		"PMA_PORT":                 localhost + e.getOr("PMA_PORT", "8080") + ":80",
+		"PMA_AUTOLOGIN":            strconv.FormatBool(!e.ServicesExposed()), // root auto-login only on 127.0.0.1
 		"REDIS_PORT":               localhost + e.getOr("REDIS_PORT", "6379") + ":6379",
 		"REDIS_LISTEN_PORT":        e.getOr("REDIS_PORT", "6379"),
 		"WEB_HTTP_PORT":            e.getOr("WEB_HTTP_PORT", "80"),

@@ -298,6 +298,7 @@ func TestComposeEnvVars(t *testing.T) {
 		"DB_PORT":                   "3310:3306",
 		"DB_LISTEN_PORT":            "3310",
 		"PMA_PORT":                  "8080:80",
+		"PMA_AUTOLOGIN":             "false",
 		"REDIS_PORT":                "6379:6379",
 		"REDIS_LISTEN_PORT":         "6379",
 		"WEB_HTTP_PORT":             "80",
@@ -337,7 +338,7 @@ func TestComposeEnvVarsLocalhostAndMissingValues(t *testing.T) {
 	}
 	if got["DB_PORT"] != "127.0.0.1:3306:3306" || got["MYSQL_PORT"] != "127.0.0.1:3307:3306" ||
 		got["MYSQL_LISTEN_PORT"] != "3307" || got["BIND_ADDRESS"] != "127.0.0.1" ||
-		got["MYSQL_VERSION"] != "8.0" {
+		got["MYSQL_VERSION"] != "8.0" || got["PMA_AUTOLOGIN"] != "true" {
 		t.Errorf("ports and defaults: %v", got)
 	}
 

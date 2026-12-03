@@ -39,6 +39,7 @@ services:
       PMA_VERBOSES: MariaDB
       PMA_PORTS: 3306
       FRANKEN_PASSWORD_FRANKEN_MARIADB: ${MARIADB_ROOT_PASSWORD}
+      FRANKEN_PMA_AUTOLOGIN: ${PMA_AUTOLOGIN:-true}
     volumes:
       - ./phpmyadmin/config.user.inc.php:/etc/phpmyadmin/config.user.inc.php:ro
     ports:
