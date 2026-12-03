@@ -499,14 +499,25 @@ func phpService(version string, o Options) []string {
 		"    image: " + phpversions.ImageName(version),
 		"    restart: always",
 		"    network_mode: host",
-	}
-	if o.Production {
-		lines = append(lines, "    user: ${UID}:${GID}")
+		// Site code runs as the user, never root, with no capability but the one
+		// the FrankenPHP binary needs to start (its file capability is refused
+		// at exec without it), and cannot gain more
+		"    user: ${UID}:${GID}",
+		"    cap_drop:",
+		"      - ALL",
+		"    cap_add:",
+		"      - NET_BIND_SERVICE",
+		"    security_opt:",
+		"      - no-new-privileges:true",
 	}
 	lines = append(lines,
 		"    environment:",
 		"      WEB_HTTP_PORT: '"+strconv.Itoa(httpPort)+"'",
 		"      WEB_HTTPS_PORT: '"+strconv.Itoa(httpsPort)+"'",
+		// The image's /config and /data belong to root: Caddy's state (config
+		// autosave, locks) goes where the user can write
+		"      XDG_CONFIG_HOME: /tmp/caddy-config",
+		"      XDG_DATA_HOME: /tmp/caddy-data",
 		"    volumes:",
 		"      - ${CUSTOM_PATH}:/${CUSTOM_PATH}",
 		"      - "+caddy+"/Caddyfile.worker:/etc/caddy/Caddyfile",

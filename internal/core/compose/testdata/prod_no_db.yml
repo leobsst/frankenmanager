@@ -31,9 +31,17 @@ services:
         max-file: "3"
     network_mode: host
     user: ${UID}:${GID}
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     environment:
       WEB_HTTP_PORT: '8380'
       WEB_HTTPS_PORT: '8343'
+      XDG_CONFIG_HOME: /tmp/caddy-config
+      XDG_DATA_HOME: /tmp/caddy-data
     volumes:
       - ${CUSTOM_PATH}:/${CUSTOM_PATH}
       - ${CADDY_DIR:-${PWD}/caddy}/Caddyfile.worker:/etc/caddy/Caddyfile

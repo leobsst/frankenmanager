@@ -207,9 +207,18 @@ services:
         max-size: "10m"
         max-file: "3"
     network_mode: host
+    user: ${UID}:${GID}
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     environment:
       WEB_HTTP_PORT: '8280'
       WEB_HTTPS_PORT: '8243'
+      XDG_CONFIG_HOME: /tmp/caddy-config
+      XDG_DATA_HOME: /tmp/caddy-data
     volumes:
       - ${CUSTOM_PATH}:/${CUSTOM_PATH}
       - ${CADDY_DIR:-./caddy}/Caddyfile.worker:/etc/caddy/Caddyfile
@@ -237,9 +246,18 @@ services:
         max-size: "10m"
         max-file: "3"
     network_mode: host
+    user: ${UID}:${GID}
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     environment:
       WEB_HTTP_PORT: '8480'
       WEB_HTTPS_PORT: '8443'
+      XDG_CONFIG_HOME: /tmp/caddy-config
+      XDG_DATA_HOME: /tmp/caddy-data
     volumes:
       - ${CUSTOM_PATH}:/${CUSTOM_PATH}
       - ${CADDY_DIR:-./caddy}/Caddyfile.worker:/etc/caddy/Caddyfile
@@ -267,9 +285,18 @@ services:
         max-size: "10m"
         max-file: "3"
     network_mode: host
+    user: ${UID}:${GID}
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     environment:
       WEB_HTTP_PORT: '8580'
       WEB_HTTPS_PORT: '8543'
+      XDG_CONFIG_HOME: /tmp/caddy-config
+      XDG_DATA_HOME: /tmp/caddy-data
     volumes:
       - ${CUSTOM_PATH}:/${CUSTOM_PATH}
       - ${CADDY_DIR:-./caddy}/Caddyfile.worker:/etc/caddy/Caddyfile
