@@ -1166,7 +1166,7 @@ export const actions = {
   /** With the app, sign-in happens from the instance list. */
   signIn: async (_password: string): Promise<string | null> => null,
   /** The domain only resolves on a device that uses the instance's LAN DNS. */
-  openSite: (name: string) => { window.open(`https://${name}`, '_blank') },
+  openSite: (name: string) => { window.open(`https://${name}`, '_blank', 'noopener') },
 }
 
 // ---------- FrankenManager updates (GET /api/v1/update) ----------

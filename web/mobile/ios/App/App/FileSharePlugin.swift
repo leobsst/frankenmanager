@@ -162,8 +162,9 @@ public class FileSharePlugin: CAPPlugin, CAPBridgedPlugin {
                 try? FileManager.default.removeItem(at: file)
             }
         }
+        // "." and ".." would name the shared directory or its parent (removed before the move): never taken
         let base = URL(fileURLWithPath: name).lastPathComponent
-        return dir.appendingPathComponent(base.isEmpty ? "file" : base)
+        return dir.appendingPathComponent(base.isEmpty || base == "." || base == ".." || base == "/" ? "file" : base)
     }
 
     private func present(_ file: URL, _ call: CAPPluginCall) {

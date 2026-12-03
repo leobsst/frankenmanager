@@ -31,6 +31,19 @@ export function openLinksInApp() {
     }
   }
 
+  // Addresses that would run in (or replace) the app's document, which holds the instances' tokens through the
+  // native bridge: never opened, whatever the page or instance that asks.
+  const protocol = (href: string | URL | undefined | null): string => {
+    if (!href) return ''
+    try {
+      return new URL(String(href), location.href).protocol
+    } catch {
+      return ''
+    }
+  }
+  const script = (href: string | URL | undefined | null) => ['javascript:', 'vbscript:'].includes(protocol(href))
+  const blocked = (href: string | URL | undefined | null) => script(href) || ['data:', 'file:', 'blob:'].includes(protocol(href))
+
   const nativeOpen = window.open.bind(window)
   const browser = (url: string) => Browser.open({ url }).catch(() => nativeOpen(url, '_blank'))
   const open = (url: string) => {
@@ -41,6 +54,7 @@ export function openLinksInApp() {
   }
 
   window.open = (href?: string | URL, target?: string, features?: string) => {
+    if (blocked(href)) return null
     const url = external(href)
     if (!url) return nativeOpen(href, target, features)
     open(url)
@@ -51,7 +65,13 @@ export function openLinksInApp() {
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
-    if (!a || a.hasAttribute('download')) return
+    if (!a) return
+    // A file saved by the page itself (download attribute) keeps its blob: or data: address; a script one never runs
+    if (a.hasAttribute('download') ? script(a.href) : blocked(a.href)) {
+      e.preventDefault()
+      return
+    }
+    if (a.hasAttribute('download')) return
     const url = external(a.href)
     if (!url) return
     e.preventDefault()

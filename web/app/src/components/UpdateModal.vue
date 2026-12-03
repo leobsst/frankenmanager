@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { checkUpdate, state, toast, updateAvailable, updates } from '../composables/useFm'
 import { releaseBlocks } from '../lib/markdown'
+import { httpUrl } from '../lib/safeUrl'
 import { formatDate, formatTime } from '../i18n'
 
 // `frankenmanager update --check`, then the update itself in a terminal of the host: the daemon runs as the user and
@@ -58,7 +59,7 @@ function copy() {
             <p class="mt-4 text-sm font-medium text-highlighted">
               {{ t('updateModal.whatsNew', { version: r.version }) }}
               <span v-if="r.published_at" class="text-xs font-normal text-muted">· {{ date(r.published_at) }}</span>
-              <ULink v-if="r.url" :to="r.url" target="_blank" class="ml-1 text-xs font-normal">GitHub</ULink>
+              <ULink v-if="httpUrl(r.url)" :to="httpUrl(r.url)" target="_blank" class="ml-1 text-xs font-normal">GitHub</ULink>
             </p>
             <template v-for="(b, i) in r.blocks" :key="i">
               <p v-if="b.kind === 'heading'" class="mt-3 text-xs font-semibold text-highlighted">

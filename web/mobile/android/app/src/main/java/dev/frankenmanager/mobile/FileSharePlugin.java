@@ -207,8 +207,9 @@ public class FileSharePlugin extends Plugin {
         File[] files = dir.listFiles();
         long old = System.currentTimeMillis() - KEEP_MS;
         if (files != null) for (File f : files) if (f.lastModified() < old) deleteTree(f);
+        // "." and ".." would name the shared directory or its parent (deleted on cancel): never taken
         String base = new File(name).getName();
-        return new File(dir, base.isEmpty() ? "file" : base);
+        return new File(dir, base.isEmpty() || base.equals(".") || base.equals("..") ? "file" : base);
     }
 
     private void share(File file, String mime) {

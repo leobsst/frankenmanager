@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { httpUrl } from '../lib/safeUrl'
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import PageHeader from '../components/PageHeader.vue'
 import MiniStats from '../components/MiniStats.vue'
@@ -64,7 +65,7 @@ async function submit() {
 // phpMyAdmin or pgAdmin URL provided by the daemon (dev only); empty: no admin interface to open. Never in the mobile
 // app (shell.dbAdmin), even when the daemon publishes its port (EXPOSE_SERVICES).
 const adminUrl = computed(() => (shell.dbAdmin ? state.adminUrl : ''))
-const openAdmin = (_e: Db['engine']) => { if (adminUrl.value) window.open(adminUrl.value, '_blank') }
+const openAdmin = (_e: Db['engine']) => { const url = httpUrl(adminUrl.value); if (url) window.open(url, '_blank', 'noopener') }
 
 function menuFor(d: Db): DropdownMenuItem[][] {
   const user = d.user || 'root'

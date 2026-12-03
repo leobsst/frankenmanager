@@ -8,6 +8,7 @@ import SideForm from './SideForm.vue'
 import ConfirmModal from './ConfirmModal.vue'
 import { formatBytes, formatDateTime, formatNumber } from '../i18n'
 import { shell } from '../lib/shell'
+import { httpUrl } from '../lib/safeUrl'
 import { actions, bucketObjects, downloadFile, loadObjects, objectDownloadUrl, objectLink, objectPublic, state, toast, type S3Object } from '../composables/useFm'
 
 // Object browser (v0.11.0): `GET /api/v1/s3/buckets/{bucket}/objects?prefix=` (one folder at a time),
@@ -77,7 +78,10 @@ watch(() => [link.open, link.key, link.expires] as const, async ([open, key, exp
   try { linkFor.value = await objectLink(bucket.value, o, expires) } catch (e) { toast('error', t('s3Objects.linkFailed'), e instanceof Error ? e.message : String(e)) }
 })
 async function openObject(o: S3Object) {
-  try { window.open((await objectLink(bucket.value, o)).url, '_blank') } catch (e) { toast('error', t('s3Objects.openFailed'), e instanceof Error ? e.message : String(e)) }
+  try {
+    const url = httpUrl((await objectLink(bucket.value, o)).url)
+    if (url) window.open(url, '_blank', 'noopener')
+  } catch (e) { toast('error', t('s3Objects.openFailed'), e instanceof Error ? e.message : String(e)) }
 }
 // Download: the browser opens it; the mobile app (shell.saveUrl) downloads the object and opens the share sheet.
 async function download(o: S3Object) {
