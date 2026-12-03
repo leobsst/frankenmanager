@@ -221,3 +221,17 @@ func TestPairingRemoteClosed(t *testing.T) {
 		t.Errorf("pair off the remote access: %d", w.Code)
 	}
 }
+
+// The link of the QR code is on the domain of DASHBOARD_PAIR_HOST, the one of
+// the project when it is empty.
+func TestPairingQRHost(t *testing.T) {
+	for host, want := range map[string]string{
+		"":                 "https://frankenmanager.dev/pair#v=1&",
+		"pair.example.org": "https://pair.example.org/pair#v=1&",
+		"Pair.Example.ORG": "https://pair.example.org/pair#v=1&",
+	} {
+		if qr := pairingQR(host, "https://192.168.1.10:9443", "code", "host", ""); !strings.HasPrefix(qr, want) {
+			t.Errorf("pairingQR(%q) = %q, want the prefix %q", host, qr, want)
+		}
+	}
+}

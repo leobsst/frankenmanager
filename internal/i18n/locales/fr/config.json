@@ -131,5 +131,7 @@
   "Addresses allowed to reach the dashboard remotely (IPv4, IPv6, CIDR, comma-separated); empty allows every address": "Adresses autorisées à accéder au dashboard à distance (IPv4, IPv6, CIDR, séparés par des virgules) ; vide autorise toutes les adresses",
   "Require the dashboard password on this machine too": "Exiger le mot de passe du dashboard sur cette machine aussi",
   "Certificate (PEM file) of the remote access; generated with mkcert when empty": "Certificat (fichier PEM) de l'accès distant ; généré avec mkcert s'il est vide",
-  "Private key (PEM file) of DASHBOARD_TLS_CERT": "Clé privée (fichier PEM) de DASHBOARD_TLS_CERT"
+  "Private key (PEM file) of DASHBOARD_TLS_CERT": "Clé privée (fichier PEM) de DASHBOARD_TLS_CERT",
+  "Domain of the pairing QR code link, the one the mobile app was built for (PAIR_HOST)": "Domaine du lien du QR code d'appairage, celui pour lequel l'app mobile a été compilée (PAIR_HOST)",
+  "not a domain name (without https://, port or path)": "ce n'est pas un nom de domaine (sans https://, port ni chemin)"
 }

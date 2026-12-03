@@ -1307,6 +1307,7 @@ frankenmanager completion powershell >> $PROFILE
 | `DASHBOARD_ALLOWED_IPS` | | Addresses allowed remotely (IPv4, IPv6, CIDR, comma-separated); empty allows every address the mode allows |
 | `DASHBOARD_LOCAL_AUTH` | `false` | Require the password on this machine too |
 | `DASHBOARD_TLS_CERT` / `DASHBOARD_TLS_KEY` | | Certificate of the remote access (PEM files); generated with mkcert when empty |
+| `DASHBOARD_PAIR_HOST` | `frankenmanager.dev` | Domain of the pairing QR code link (`https://<domain>/pair#…`). It must be the domain the mobile app was built for (`PAIR_HOST`, see [web/mobile](web/mobile/README.md)) |
 | `APP_ENV` | `dev` | `dev` for local development (always the case on a workstation), `prod`/`production` only to run FrankenManager on a public/cloud server, see [Production Mode](#production-mode) |
 | `DEFAULT_PHP_VERSION` | `8.3` | Default PHP version for new domains (`8.2` (deprecated), `8.3`, `8.4`, `8.5`) |
 | `UID` | (current user) | System user ID for file ownership |

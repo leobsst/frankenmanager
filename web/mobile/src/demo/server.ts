@@ -6,6 +6,7 @@ import {
   LOAD, LOG_LINES, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, type DemoBucket,
 } from './fixtures'
 import { DemoEventStream } from './stream'
+import { PAIR_LINK_HOST } from '../lib/pairing'
 
 /**
  * In-memory fake of the daemon API (`/api/v1`) behind the demo mode. It answers the routes the store and the pages
@@ -577,7 +578,7 @@ function pairing(): Schema<'Pairing'> {
   }, 25_000)
   return {
     id, code, url, name: DEMO_HOSTNAME, ca_fingerprint: ca, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
-    qr: `https://frankenmanager.dev/pair#v=1&url=${encodeURIComponent(url)}&code=${code}&name=${DEMO_HOSTNAME}&ca=${ca}`,
+    qr: `https://${PAIR_LINK_HOST}/pair#v=1&url=${encodeURIComponent(url)}&code=${code}&name=${DEMO_HOSTNAME}&ca=${ca}`,
   }
 }
 

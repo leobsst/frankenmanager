@@ -33,7 +33,7 @@ export interface PairRequest {
 export const PAIR_PATH = '/instances/appairer'
 
 /** The domain and path of the pairing links the system opens the app with (App Links / Universal Links). */
-export const PAIR_LINK_HOST = 'frankenmanager.dev'
+export const PAIR_LINK_HOST = __PAIR_HOST__
 export const PAIR_LINK_PATH = '/pair'
 
 const isUniversalPairLink = (link: URL) =>

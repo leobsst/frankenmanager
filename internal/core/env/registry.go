@@ -175,6 +175,12 @@ const (
 	// remote access, generated with mkcert when empty.
 	DashboardTLSCertKey = "DASHBOARD_TLS_CERT"
 	DashboardTLSKeyKey  = "DASHBOARD_TLS_KEY"
+	// DashboardPairHostKey is the domain of the link the pairing QR code
+	// holds: the one the mobile app has verified with the system (App Links,
+	// Universal Links).
+	DashboardPairHostKey = "DASHBOARD_PAIR_HOST"
+	// DefaultDashboardPairHost is the domain of the project.
+	DefaultDashboardPairHost = "frankenmanager.dev"
 	// DefaultDashboardRemotePort is the default HTTPS port of the remote
 	// access.
 	DefaultDashboardRemotePort = "9443"
@@ -223,6 +229,16 @@ func validatePort(v string) error {
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 1 || n > 65535 {
 		return i18n.NewError("not a port number (1-65535)")
+	}
+	return nil
+}
+
+// pairHostPattern is a domain name: dot-separated labels, no scheme, port or path.
+var pairHostPattern = regexp.MustCompile(`^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$`)
+
+func validatePairHost(v string) error {
+	if len(v) > 253 || !pairHostPattern.MatchString(v) {
+		return i18n.NewError("not a domain name (without https://, port or path)")
 	}
 	return nil
 }
@@ -364,6 +380,8 @@ func buildDefinitions() []Definition {
 			Apply: ApplyDaemon},
 		{Key: DashboardTLSKeyKey, Description: i18n.N("Private key (PEM file) of DASHBOARD_TLS_CERT"),
 			Apply: ApplyDaemon},
+		{Key: DashboardPairHostKey, Description: i18n.N("Domain of the pairing QR code link, the one the mobile app was built for (PAIR_HOST)"),
+			Default: static(DefaultDashboardPairHost), Validate: validatePairHost, Apply: ApplyDaemon},
 		{Key: DaemonAutostartKey, Description: i18n.N("Run the daemon (dashboard API, LAN DNS server) at login, through the OS service manager"),
 			Default: static("true"), Values: booleans, Apply: ApplyNow},
 

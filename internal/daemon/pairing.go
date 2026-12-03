@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/leobsst/frankenmanager/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -38,11 +39,17 @@ var (
 const pairingCodeBytes = 16
 
 // pairingLink is the link the QR code holds, read by the mobile app. It is an
-// https link of the project's own domain, which the app has verified with the
-// system (App Links, Universal Links): with the system camera, only the app
-// of the project opens it, where a custom URL scheme can be claimed by any
-// other app. The parameters are in the fragment, which no server ever gets.
-const pairingLink = "https://frankenmanager.dev/pair"
+// https link of the project's own domain (DASHBOARD_PAIR_HOST), which the app
+// has verified with the system (App Links, Universal Links): with the system
+// camera, only the app of the project opens it, where a custom URL scheme can
+// be claimed by any other app. The parameters are in the fragment, which no
+// server ever gets.
+func pairingLink(host string) string {
+	if host == "" {
+		host = env.DefaultDashboardPairHost
+	}
+	return "https://" + strings.ToLower(host) + "/pair"
+}
 
 // pairingCode is a valid code, kept as the SHA-256 of its text only.
 type pairingCode struct {
@@ -149,13 +156,13 @@ type PairedEvent struct {
 }
 
 // pairingQR is the text of the QR code read by the mobile app.
-func pairingQR(base, code, name, ca string) string {
+func pairingQR(host, base, code, name, ca string) string {
 	// In the order of the contract (url.Values.Encode sorts the keys)
 	parts := []string{"v=1", "url=" + url.QueryEscape(base), "code=" + url.QueryEscape(code), "name=" + url.QueryEscape(name)}
 	if ca != "" {
 		parts = append(parts, "ca="+url.QueryEscape(ca))
 	}
-	return pairingLink + "#" + strings.Join(parts, "&")
+	return pairingLink(host) + "#" + strings.Join(parts, "&")
 }
 
 // createPairing makes a pairing code for a device to come: only a client
@@ -184,7 +191,7 @@ func (s *Server) createPairing(w http.ResponseWriter, r *http.Request) {
 	}
 	code, id, expires := s.pairings.add(time.Now())
 	writeJSON(w, http.StatusOK, Pairing{ID: id, Code: code, Expires: expires.UTC(), URL: base, Name: name,
-		CAFingerprint: ca, QR: pairingQR(base, code, name, ca)})
+		CAFingerprint: ca, QR: pairingQR(cfg.PairHost, base, code, name, ca)})
 }
 
 // pair exchanges a pairing code for a session, on the remote access only

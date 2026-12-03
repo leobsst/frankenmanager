@@ -31,6 +31,9 @@ type AccessConfig struct {
 	// TLSCert and TLSKey are the certificate of the remote access, empty
 	// to generate one
 	TLSCert, TLSKey string
+	// PairHost is the domain of the pairing QR code link, empty for the
+	// one of the project
+	PairHost string
 	// DashboardOrigins are the pages of this machine that sign in at the
 	// HTTPS listener on 127.0.0.1 without the password
 	// (https://frankenmanager.test, see the dashboard package)

@@ -33,6 +33,7 @@ func loadAccess(dir string) (daemon.AccessConfig, error) {
 		LocalAuth:    e.Get(env.DashboardLocalAuthKey) == "true",
 		TLSCert:      e.Get(env.DashboardTLSCertKey),
 		TLSKey:       e.Get(env.DashboardTLSKeyKey),
+		PairHost:     e.Get(env.DashboardPairHostKey),
 	}
 	if !slices.Contains(access.Modes, cfg.Mode) {
 		cfg.Mode = access.Local

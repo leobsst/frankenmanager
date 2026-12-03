@@ -67,8 +67,13 @@ name: Release
 #   variables ANDROID_APPLICATION_ID (required: the id of the installed app,
 #             e.g. dev.frankenmanager.frankenmanager)
 #   The signing certificate of the APK must be the one declared in
-#   https://frankenmanager.dev/.well-known/assetlinks.json (verified App
-#   Links): the build checks the file that is deployed.
+#   https://<PAIR_HOST>/.well-known/assetlinks.json (verified App Links): the
+#   build checks the file that is deployed.
+#   variables PAIR_HOST (optional: the domain of the pairing links, the same as
+#             DASHBOARD_PAIR_HOST of the daemon; frankenmanager.dev by default),
+#             SITE_URL (optional: the address of the redirection to the
+#             repository used by the installers and the release notes, without
+#             a trailing slash; https://git.frankenmanager.dev by default)
 on:
   workflow_dispatch:
     inputs:
@@ -608,7 +613,7 @@ jobs:
             cat changelog_extract.md >> release_body.md
             echo "" >> release_body.md
           else
-            echo "See [CHANGELOG.md](https://git.frankenmanager.dev/blob/main/CHANGELOG.md) for full release notes." >> release_body.md
+            echo "See [CHANGELOG.md](${{ vars.SITE_URL || 'https://git.frankenmanager.dev' }}/blob/main/CHANGELOG.md) for full release notes." >> release_body.md
             echo "" >> release_body.md
           fi
 
@@ -619,19 +624,19 @@ jobs:
           ### Quick Install (macOS/Linux)
 
           ```bash
-          curl -fsSL https://git.frankenmanager.dev/install.sh | bash
+          curl -fsSL ${{ vars.SITE_URL || 'https://git.frankenmanager.dev' }}/install.sh | bash
           ```
 
           Or pin to this specific version:
 
           ```bash
-          VERSION=${{ needs.authorize.outputs.version }} curl -fsSL https://git.frankenmanager.dev/install.sh | bash
+          VERSION=${{ needs.authorize.outputs.version }} curl -fsSL ${{ vars.SITE_URL || 'https://git.frankenmanager.dev' }}/install.sh | bash
           ```
 
           ### Quick Install (Windows, PowerShell)
 
           ```powershell
-          irm https://git.frankenmanager.dev/install.ps1 | iex
+          irm ${{ vars.SITE_URL || 'https://git.frankenmanager.dev' }}/install.ps1 | iex
           ```
 
           ### Archives
@@ -732,8 +737,10 @@ jobs:
       IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
       IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
       ONESIGNAL_APP_ID: ${{ vars.ONESIGNAL_APP_ID }}
-      # Universal Links of the pairing QR code (Associated Domains capability)
+      # Universal Links of the pairing QR code (Associated Domains capability), of the domain PAIR_HOST
+      # (frankenmanager.dev when the variable is empty)
       IOS_APP_LINKS: "true"
+      PAIR_HOST: ${{ vars.PAIR_HOST }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
     steps:
@@ -853,6 +860,8 @@ jobs:
       # Read by scripts/app-version.mjs and android/app/build.gradle
       APP_VERSION: ${{ needs.authorize.outputs.mobile_version }}
       ANDROID_APPLICATION_ID: ${{ vars.ANDROID_APPLICATION_ID }}
+      # Domain of the pairing links (App Links of the manifest): frankenmanager.dev when the variable is empty
+      PAIR_HOST: ${{ vars.PAIR_HOST }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -907,9 +916,9 @@ jobs:
         working-directory: web/mobile/android
         run: ./gradlew --no-daemon assembleRelease
 
-      # The system only trusts the App Links of frankenmanager.dev for the
+      # The system only trusts the App Links of PAIR_HOST for the
       # package and certificate declared in the assetlinks.json deployed on
-      # frankenmanager.dev (the website lives in its own repository)
+      # PAIR_HOST (the website lives in its own repository)
       - name: Check the signature and the App Links declaration
         run: |
           APK=web/mobile/android/app/build/outputs/apk/release/app-release.apk
@@ -918,14 +927,14 @@ jobs:
           # "Signer #1 certificate SHA-256 digest: …" or "V2 Signer: certificate SHA-256 digest: …", by apksigner version
           CERT=$(grep -m1 -oE 'certificate SHA-256 digest: [0-9a-fA-F]+' "$RUNNER_TEMP/certs.txt" | awk '{print tolower($NF)}' || true)
           [ -n "$CERT" ] || { echo "::error::The APK is not signed."; exit 1; }
-          curl -fsS --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/assetlinks.json" \
-            https://frankenmanager.dev/.well-known/assetlinks.json \
-            || { echo "::error::https://frankenmanager.dev/.well-known/assetlinks.json is not reachable."; exit 1; }
+          LINKS="https://${PAIR_HOST:-frankenmanager.dev}/.well-known/assetlinks.json"
+          curl -fsS --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/assetlinks.json" "$LINKS" \
+            || { echo "::error::${LINKS} is not reachable."; exit 1; }
           DECLARED=$(jq -r --arg id "$ANDROID_APPLICATION_ID" \
             '.[] | select(.target.package_name == $id) | .target.sha256_cert_fingerprints[]' \
             "$RUNNER_TEMP/assetlinks.json" | tr -d ':' | tr 'A-F' 'a-f')
           if ! grep -qx "$CERT" <<< "$DECLARED"; then
-            echo "::error::The APK (${ANDROID_APPLICATION_ID}) is signed with ${CERT}, which https://frankenmanager.dev/.well-known/assetlinks.json does not declare for that package: its App Links would not be verified."
+            echo "::error::The APK (${ANDROID_APPLICATION_ID}) is signed with ${CERT}, which ${LINKS} does not declare for that package: its App Links would not be verified."
             exit 1
           fi
           mkdir -p android-assets

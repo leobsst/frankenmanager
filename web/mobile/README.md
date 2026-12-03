@@ -238,14 +238,17 @@ The dashboard of an instance shows a pairing QR code (remote access on, `DASHBOA
 holds a link:
 
 ```
-https://frankenmanager.dev/pair#v=1&url=<https base URL of the remote access>&code=<one-time code>&name=<host name>&ca=<SHA-256 of the root CA>
+https://<pairing domain>/pair#v=1&url=<https base URL of the remote access>&code=<one-time code>&name=<host name>&ca=<SHA-256 of the root CA>
 ```
 
 - In the app, "Appairer avec un QR code" (instance list, add form) opens the camera (`@capacitor/barcode-scanner`).
-- With the system camera, the system opens the app: the link is an `https://frankenmanager.dev/pair` link, which the
+- With the system camera, the system opens the app: the link is an `https://<pairing domain>/pair` link, which the
   domain declares as the app's (Android App Links: `autoVerify` intent filter in `android/app/src/main/AndroidManifest.xml`
-  and `assetlinks.json`; iOS Universal Links: `applinks:frankenmanager.dev` in `ios/App/App/App.entitlements`, built with
-  `IOS_APP_LINKS=true` and a paid team, and `apple-app-site-association`; the files are in `site/`). Unlike a custom URL
+  and `assetlinks.json`; iOS Universal Links: `applinks:<pairing domain>` in `ios/App/App/App.entitlements`, built with
+  `IOS_APP_LINKS=true` and a paid team, and `apple-app-site-association`; the files are on the website, which lives
+  in its own repository). The pairing domain is `frankenmanager.dev`, or the `PAIR_HOST` the app was built with
+  (`.env.local` or the environment; the Release workflow reads the `PAIR_HOST` variable): it must be the same as the
+  `DASHBOARD_PAIR_HOST` setting of the daemon, or the system camera no longer opens the app. Unlike a custom URL
   scheme, which any app can claim, only this app opens it. The parameters are in the fragment (`#…`): no server gets the
   code. Without the app, the browser shows a page that says to install it.
 - The older `frankenmanager://pair?v=1&url=…` form, shown by a daemon that has not been updated, is still read by the
@@ -431,5 +434,5 @@ the local signing and version files, `android/app/google-services.json`, and sig
   goes to TestFlight (never submitted for review), the Android app is a signed APK in a GitHub pre-release of the
   `mobile-vX.Y.Z` tag (a pre-release so that it is never the latest release, which the daemon's installer and updater
   read). Neither is published to the stores. The workflow checks that the APK is signed with a certificate declared in
-  `site/.well-known/assetlinks.json` for its package.
+  `https://<PAIR_HOST>/.well-known/assetlinks.json` (the deployed file) for its package.
 - The notifications are text only (no Notification Service Extension: no images, no confirmed delivery, no badge).

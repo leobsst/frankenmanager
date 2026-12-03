@@ -36,6 +36,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode = Integer.parseInt(setting('APP_BUILD') ?: appVersion.getProperty('versionCode') ?: '1')
         versionName = setting('APP_VERSION') ?: appVersion.getProperty('versionName') ?: "0.1.0"
+        // Domain of the pairing links (App Links of the manifest), the same as PAIR_HOST of the web build
+        manifestPlaceholders = [pairHost: (setting('PAIR_HOST') ?: 'frankenmanager.dev').toLowerCase()]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
