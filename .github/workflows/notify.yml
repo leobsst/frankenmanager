@@ -6,9 +6,10 @@ name: Notify
 #                one instance older than it
 #   app_version  the version of the app: a new app version reaches the devices still on an older one
 #
-# A daemon release notifies by itself once published (a draft when its notes are published), never a prerelease. A
-# new version of the app is announced from the Actions UI once it is live in the stores (after their review), for
-# one platform or both.
+# A daemon release notifies by itself once published (a draft when its notes are published), never a prerelease. The
+# Android app notifies by itself too: its APK is published as a mobile-vX.Y.Z pre-release (release.yml), announced to
+# the Android devices only, a tap opening that release (its notes, the APK and its checksum). A new version of the
+# app in the stores is announced from the Actions UI once it is live (after their review), for one platform or both.
 #
 # Setup (repository Settings › Secrets and variables › Actions): the ONESIGNAL_APP_ID variable and the
 # ONESIGNAL_API_KEY secret (an App API key), both from the OneSignal app (Settings › Keys & IDs). Optional variables:
@@ -45,10 +46,11 @@ jobs:
   push:
     name: Send the push notification
     runs-on: ubuntu-latest
-    # Daemon releases only (vX.Y.Z tags, not mobile-vX.Y.Z), never a prerelease.
+    # A daemon release (vX.Y.Z tag, never a prerelease) or the Android APK (mobile-vX.Y.Z pre-release).
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v'))
+      (!github.event.release.prerelease && startsWith(github.event.release.tag_name, 'v')) ||
+      startsWith(github.event.release.tag_name, 'mobile-v')
     steps:
       - name: Send
         env:
@@ -57,9 +59,11 @@ jobs:
           APP_STORE_URL: ${{ vars.APP_STORE_URL }}
           PLAY_STORE_URL: ${{ vars.PLAY_STORE_URL }}
           EVENT: ${{ github.event_name }}
-          TARGET: ${{ github.event_name == 'release' && 'daemon' || inputs.target }}
+          # The release published, which a tap on the notification of an Android APK opens
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          TARGET: ${{ github.event_name == 'release' && (startsWith(github.event.release.tag_name, 'mobile-v') && 'app' || 'daemon') || inputs.target }}
           VERSION: ${{ github.event.release.tag_name || inputs.version }}
-          PLATFORM: ${{ inputs.platform || 'all' }}
+          PLATFORM: ${{ inputs.platform || (startsWith(github.event.release.tag_name, 'mobile-v') && 'android' || 'all') }}
         run: |
           set -euo pipefail
           if [ -z "$ONESIGNAL_APP_ID" ] || [ -z "$ONESIGNAL_API_KEY" ]; then
@@ -67,6 +71,7 @@ jobs:
             exit 0
           fi
 
+          VERSION="${VERSION#mobile-v}"
           VERSION="${VERSION#v}"
           if ! [[ "$VERSION" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
             if [ "$EVENT" = release ]; then
@@ -76,7 +81,8 @@ jobs:
             echo "::error::Invalid version '${VERSION}': X.Y.Z expected."
             exit 1
           fi
-          NUMBER=$(( BASH_REMATCH[1] * 1000000 + BASH_REMATCH[2] * 1000 + BASH_REMATCH[3] ))
+          # 10#: a part like 01 is decimal, not an octal number
+          NUMBER=$(( 10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]} ))
 
           # One message per store for a new app version (each opens its own store page), one for all for the daemon.
           if [ "$TARGET" = daemon ]; then
@@ -93,12 +99,18 @@ jobs:
             CONTENT_FR="FrankenManager ${VERSION} est disponible sur votre téléphone : mettez l’app à jour."
             CONTENT_EN="FrankenManager ${VERSION} is available for your phone: update the app."
             if [ "$PLATFORM" = all ]; then PLATFORMS=(ios android); else PLATFORMS=("$PLATFORM"); fi
+            if [ "$EVENT" = release ]; then
+              CONTENT_FR="FrankenManager ${VERSION} est disponible pour Android : touchez pour télécharger l’APK."
+              CONTENT_EN="FrankenManager ${VERSION} is available for Android: tap to download the APK."
+            fi
           fi
 
           for P in "${PLATFORMS[@]}"; do
             case "$P" in
               ios) DEVICES='{"isIos": true, "isAndroid": false}'; URL="$APP_STORE_URL" ;;
-              android) DEVICES='{"isIos": false, "isAndroid": true}'; URL="$PLAY_STORE_URL" ;;
+              android) DEVICES='{"isIos": false, "isAndroid": true}'; URL="$PLAY_STORE_URL"
+                       # The APK release itself: its page is the download
+                       if [ "$EVENT" = release ]; then URL="$RELEASE_URL"; fi ;;
               *) DEVICES='{}'; URL="" ;;
             esac
             if [ "$TARGET" = app ] && [ -n "$URL" ] && ! [[ "$URL" =~ ^https:// ]]; then
