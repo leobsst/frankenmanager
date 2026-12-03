@@ -97,6 +97,14 @@ func (p *pairingCodes) take(code string, now time.Time) (string, bool) {
 	return id, true
 }
 
+// clear forgets every code: a new password signs every device out,
+// including those still to come with a code shown before.
+func (p *pairingCodes) clear() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.codes = nil
+}
+
 // prune forgets the expired codes; p.mu is held.
 func (p *pairingCodes) prune(now time.Time) {
 	kept := p.codes[:0]
@@ -186,7 +194,7 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	if s.limiter.locked(rq.ip, now) {
+	if !s.limiter.begin(rq.ip, now) {
 		writeError(w, http.StatusTooManyRequests, i18n.T("Too many wrong passwords: try again later."))
 		return
 	}

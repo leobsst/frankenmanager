@@ -79,7 +79,7 @@ func (m *Manager) save(engine, password string) error {
 		return nil
 	}
 	path := m.historyFile(engine)
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o660)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func (m *Manager) save(engine, password string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	return os.Chmod(path, 0o660)
+	return os.Chmod(path, 0o600)
 }
 
 func client(engine string) string {

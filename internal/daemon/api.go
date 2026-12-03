@@ -719,10 +719,11 @@ func (s *Server) setSetting(w http.ResponseWriter, r *http.Request) {
 		ws.Stack.Log.Success(d.Key + " = " + c.Shown)
 		if d.Apply == env.ApplyDaemon {
 			if d.Key == env.DashboardPasswordKey {
-				// A new password signs every device out
+				// A new password signs every device out, pairing codes included
 				if err := ws.Store.RemoveSessions(time.Time{}); err != nil {
 					return nil, err
 				}
+				s.pairings.clear()
 			}
 			s.ReloadAccess()
 			res.Hint = ""

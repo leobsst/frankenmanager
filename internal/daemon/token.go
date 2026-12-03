@@ -35,6 +35,7 @@ func LoadToken(dir string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err == nil {
 		if token := strings.TrimSpace(string(data)); token != "" {
+			_ = os.Chmod(path, 0o600) // an older or copied file may be wider
 			return token, nil
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {

@@ -110,19 +110,37 @@ type limiter struct {
 }
 
 type failures struct {
-	count int
-	until time.Time
+	count   int
+	pending int // attempts reserved by begin, not settled yet
+	until   time.Time
 }
 
-// locked reports whether ip may not try a password now.
-func (l *limiter) locked(ip string, now time.Time) bool {
+// begin reserves a password attempt for ip, before the (slow) check: it
+// refuses when ip is locked or has as many attempts in flight as it has
+// left, so that concurrent requests cannot try more than maxFailures
+// passwords. Every reserved attempt ends in failed or succeeded.
+func (l *limiter) begin(ip string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.fails == nil {
+		l.fails = map[string]*failures{}
+	}
 	f := l.fails[ip]
-	return f != nil && now.Before(f.until)
+	if f != nil && !f.until.IsZero() && !now.Before(f.until) {
+		f = nil // the lock is over: start again
+	}
+	if f == nil {
+		f = &failures{}
+		l.fails[ip] = f
+	}
+	if now.Before(f.until) || f.count+f.pending >= maxFailures {
+		return false
+	}
+	f.pending++
+	return true
 }
 
-// failed counts a wrong password of ip.
+// failed counts the wrong password of an attempt reserved by begin.
 func (l *limiter) failed(ip string, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -130,9 +148,12 @@ func (l *limiter) failed(ip string, now time.Time) {
 		l.fails = map[string]*failures{}
 	}
 	f := l.fails[ip]
-	if f == nil || (!f.until.IsZero() && now.After(f.until)) {
+	if f == nil {
 		f = &failures{}
 		l.fails[ip] = f
+	}
+	if f.pending > 0 {
+		f.pending--
 	}
 	f.count++
 	if f.count >= maxFailures {
@@ -433,13 +454,15 @@ func (s *Server) confirmed(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	now := time.Now()
-	if s.limiter.locked(rq.ip, now) {
-		writeError(w, http.StatusTooManyRequests, i18n.T("Too many wrong passwords: try again later."))
-		return false
-	}
 	password := r.Header.Get(confirmHeader)
 	if password == "" {
 		writeError(w, http.StatusPreconditionRequired, i18n.T("Confirm this action with the dashboard password."))
+		return false
+	}
+	// Reserved after the header check: a request without a password never
+	// counts, and every reservation ends in failed or succeeded below
+	if !s.limiter.begin(rq.ip, now) {
+		writeError(w, http.StatusTooManyRequests, i18n.T("Too many wrong passwords: try again later."))
 		return false
 	}
 	if !access.CheckPassword(s.access().PasswordHash, password) {

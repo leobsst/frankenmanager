@@ -28,11 +28,13 @@ type Entry struct {
 }
 
 // List returns every setting of e, the secrets masked unless showSecrets.
+// The dashboard password is always masked: its stored hash verifies the
+// password offline, which a session that never proved it must not get.
 func List(e *env.Env, showSecrets bool) []Entry {
 	var out []Entry
 	for _, d := range env.Definitions() {
 		value := e.Get(d.Key)
-		if d.Secret && value != "" && !showSecrets {
+		if d.Secret && value != "" && (!showSecrets || d.Key == env.DashboardPasswordKey) {
 			value = Masked
 		}
 		out = append(out, Entry{

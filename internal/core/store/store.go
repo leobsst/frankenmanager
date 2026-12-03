@@ -183,6 +183,11 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, i18n.Errorf("open %s: %w", path, err)
 	}
+	// The configuration holds the stack's secrets in clear (database root
+	// passwords, S3 keys...): readable by the user only, journals included
+	for _, f := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
+		_ = os.Chmod(f, 0o600)
+	}
 	return s, nil
 }
 

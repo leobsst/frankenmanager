@@ -210,6 +210,12 @@ func (e *Extractor) ensureStructure() error {
 			return err
 		}
 	}
+	// The data directory holds the configuration, its secrets and the
+	// daemon token: closed to the other users (the containers mount
+	// subdirectories, which this does not change)
+	if err := os.Chmod(e.Dir, 0o700); err != nil && !errors.Is(err, fs.ErrPermission) {
+		return err
+	}
 	return nil
 }
 

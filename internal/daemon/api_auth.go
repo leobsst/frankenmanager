@@ -68,7 +68,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	if s.limiter.locked(rq.ip, now) {
+	if !s.limiter.begin(rq.ip, now) {
 		writeError(w, http.StatusTooManyRequests, i18n.T("Too many wrong passwords: try again later."))
 		return
 	}
@@ -249,7 +249,7 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	if cfg.PasswordSet() {
-		if s.limiter.locked(rq.ip, now) {
+		if !s.limiter.begin(rq.ip, now) {
 			writeError(w, http.StatusTooManyRequests, i18n.T("Too many wrong passwords: try again later."))
 			return
 		}
@@ -275,6 +275,7 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 		if err := ws.Store.RemoveSessions(time.Time{}); err != nil {
 			return nil, err
 		}
+		s.pairings.clear()
 		s.logAccess(rq, "password_changed", r.UserAgent())
 		ws.Stack.Log.Success(i18n.T("Dashboard password changed: every device is signed out."))
 		s.ReloadAccess()
