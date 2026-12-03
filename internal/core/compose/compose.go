@@ -341,7 +341,11 @@ func pgAdminService() []string {
 		"    environment:",
 		"      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@admin.com}",
 		"      PGADMIN_DEFAULT_PASSWORD: ${POSTGRES_PASSWORD}",
-		"      PGADMIN_CONFIG_SERVER_MODE: 'False'",
+		// Server mode: pgAdmin asks for the login above. The desktop mode signs
+		// in by itself, so whoever reaches the port gets every saved connection.
+		// Without a master password, the saved passwords are protected by the login.
+		"      PGADMIN_CONFIG_SERVER_MODE: 'True'",
+		"      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'",
 		"    ports:",
 		"      - ${PGADMIN_PORT:-127.0.0.1:8081:80}",
 		"    depends_on:",
