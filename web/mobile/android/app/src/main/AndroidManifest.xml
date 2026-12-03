@@ -22,14 +22,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!--
-              Pairing links (frankenmanager://pair?...): the QR code shown by the dashboard opens the app when scanned
-              with the system camera. Handled by src/lib/pairing.ts (appUrlOpen event of @capacitor/app).
+              Pairing links (https://frankenmanager.dev/pair#...): the QR code shown by the dashboard opens the app when
+              scanned with the system camera. autoVerify: the system checks https://frankenmanager.dev/.well-known/
+              assetlinks.json (site/) when the app is installed, so that no other app opens these links. Handled by
+              src/lib/pairing.ts (appUrlOpen event of @capacitor/app).
             -->
-            <intent-filter>
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="frankenmanager" android:host="pair" />
+                <data android:scheme="https" android:host="frankenmanager.dev" android:path="/pair" />
             </intent-filter>
         </activity>
 

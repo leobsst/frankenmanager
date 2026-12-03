@@ -577,7 +577,7 @@ function pairing(): Schema<'Pairing'> {
   }, 25_000)
   return {
     id, code, url, name: DEMO_HOSTNAME, ca_fingerprint: ca, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
-    qr: `frankenmanager://pair?v=1&url=${encodeURIComponent(url)}&code=${code}&name=${DEMO_HOSTNAME}&ca=${ca}`,
+    qr: `https://frankenmanager.dev/pair#v=1&url=${encodeURIComponent(url)}&code=${code}&name=${DEMO_HOSTNAME}&ca=${ca}`,
   }
 }
 

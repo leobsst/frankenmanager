@@ -2732,8 +2732,8 @@ export interface paths {
          *     codes are valid at once, a new one replaces the oldest. When a device uses it, the
          *     event stream sends `event: paired` with a `PairedEvent`.
          *
-         *     The QR text is `frankenmanager://pair?v=1&url=<url>&code=<code>&name=<name>&ca=<ca_fingerprint>`
-         *     (URL-encoded values, `ca` left out without fingerprint).
+         *     The QR text is `https://frankenmanager.dev/pair#v=1&url=<url>&code=<code>&name=<name>&ca=<ca_fingerprint>`
+         *     (URL-encoded values in the fragment, `ca` left out without fingerprint).
          *
          *     `409` when the remote access is closed (`DASHBOARD_ACCESS=local`), does not run (no
          *     password, no certificate) or has no known address: a phone could not reach it.
@@ -3637,7 +3637,7 @@ export interface components {
             name: string;
             /** @description Lowercase hex SHA-256 of the mkcert root CA certificate (DER) that signed the certificate of the remote access. Left out with DASHBOARD_TLS_CERT, or when the CA cannot be read. */
             ca_fingerprint?: string;
-            /** @description The text of the QR code: frankenmanager://pair?v=1&url=…&code=…&name=…&ca=… */
+            /** @description The text of the QR code: https://frankenmanager.dev/pair#v=1&url=…&code=…&name=…&ca=… */
             qr: string;
         };
         PairedEvent: {

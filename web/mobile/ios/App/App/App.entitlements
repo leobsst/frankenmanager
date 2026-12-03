@@ -6,5 +6,12 @@
 	     Xcode switches it to production when exporting for the App Store. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Universal Links of the pairing QR code (https://frankenmanager.dev/pair): the domain declares the app in
+	     /.well-known/apple-app-site-association (site/). The file is used when ONESIGNAL_APP_ID or IOS_APP_LINKS=true is
+	     set (scripts/ios-signing.mjs): both capabilities need a paid team. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:frankenmanager.dev</string>
+	</array>
 </dict>
 </plist>

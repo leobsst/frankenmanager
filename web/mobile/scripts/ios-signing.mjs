@@ -5,6 +5,8 @@
  *   IOS_BUNDLE_ID  app identifier, unique to your team (dev.frankenmanager.mobile by default)
  *   ONESIGNAL_APP_ID   with it, the app signs with the Push Notifications capability (App/App.entitlements): a free
  *                      Apple account has none, so it is only asked when the notifications are set up
+ *   IOS_APP_LINKS=true with it, the app signs with the Associated Domains capability (Universal Links of the pairing
+ *                      QR code, frankenmanager.dev): a paid team too, and the domain must serve site/.well-known
  *
  * Without IOS_TEAM_ID, the file is left alone: a signing.local.xcconfig already written stays in place.
  */
@@ -38,6 +40,7 @@ if (bundle && !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(bundle)) {
 const lines = ['// Written by scripts/ios-signing.mjs, not committed.', `DEVELOPMENT_TEAM = ${team}`]
 if (bundle) lines.push(`PRODUCT_BUNDLE_IDENTIFIER = ${bundle}`)
 const push = !!process.env.ONESIGNAL_APP_ID?.trim()
-if (push) lines.push('CODE_SIGN_ENTITLEMENTS = App/App.entitlements')
+const appLinks = process.env.IOS_APP_LINKS?.trim() === 'true'
+if (push || appLinks) lines.push('CODE_SIGN_ENTITLEMENTS = App/App.entitlements')
 writeFileSync(out, lines.join('\n') + '\n')
-console.log(`ios-signing: team ${team}${bundle ? `, ${bundle}` : ''}${push ? ', push notifications' : ''}.`)
+console.log(`ios-signing: team ${team}${bundle ? `, ${bundle}` : ''}${push ? ', push notifications' : ''}${appLinks ? ', universal links' : ''}.`)

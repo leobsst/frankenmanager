@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.frankenmanager.mobile",
+      "sha256_cert_fingerprints": [
+        "46:91:AB:94:09:12:24:EA:79:5B:41:F6:C8:CC:41:1A:0E:E8:55:C6:1B:31:8E:09:D6:C0:D9:22:96:10:42:32"
+      ]
+    }
+  }
+]

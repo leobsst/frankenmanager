@@ -60,7 +60,7 @@ onMounted(() => {
       else void CapApp.exitApp()
     })
   }
-  // Pairing links (frankenmanager://pair?…) opening the app: system camera, link from another app.
+  // Pairing links (https://frankenmanager.dev/pair#…) opening the app: system camera, link from another app.
   void listenPairingLinks(router)
   // iOS: swipe from the left edge to go back to the previous page.
   mountBackSwipe(router)

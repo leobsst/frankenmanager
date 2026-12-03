@@ -106,10 +106,15 @@ func TestPairing(t *testing.T) {
 		t.Errorf("pairing = %+v", p)
 	}
 	qr, err := url.Parse(p.QR)
-	if err != nil || qr.Scheme != "frankenmanager" || qr.Host != "pair" {
+	if err != nil || qr.Scheme != "https" || qr.Host != "frankenmanager.dev" || qr.Path != "/pair" || qr.RawQuery != "" {
 		t.Fatalf("qr = %q", p.QR)
 	}
-	if q := qr.Query(); q.Get("v") != "1" || q.Get("url") != p.URL || q.Get("code") != p.Code || q.Get("name") != p.Name || q.Has("ca") {
+	// The parameters are in the fragment: no server gets the code
+	q, err := url.ParseQuery(qr.Fragment)
+	if err != nil {
+		t.Fatalf("qr fragment = %q", qr.Fragment)
+	}
+	if q.Get("v") != "1" || q.Get("url") != p.URL || q.Get("code") != p.Code || q.Get("name") != p.Name || q.Has("ca") {
 		t.Errorf("qr query = %v", q)
 	}
 

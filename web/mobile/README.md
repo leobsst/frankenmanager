@@ -218,14 +218,20 @@ The dashboard of an instance shows a pairing QR code (remote access on, `DASHBOA
 holds a link:
 
 ```
-frankenmanager://pair?v=1&url=<https base URL of the remote access>&code=<one-time code>&name=<host name>&ca=<SHA-256 of the root CA>
+https://frankenmanager.dev/pair#v=1&url=<https base URL of the remote access>&code=<one-time code>&name=<host name>&ca=<SHA-256 of the root CA>
 ```
 
 - In the app, "Appairer avec un QR code" (instance list, add form) opens the camera (`@capacitor/barcode-scanner`).
-- With the system camera, the link opens the app through the `frankenmanager` URL scheme (`CFBundleURLTypes` in
-  `ios/App/App/Info.plist`, intent filter in `android/app/src/main/AndroidManifest.xml`).
+- With the system camera, the system opens the app: the link is an `https://frankenmanager.dev/pair` link, which the
+  domain declares as the app's (Android App Links: `autoVerify` intent filter in `android/app/src/main/AndroidManifest.xml`
+  and `assetlinks.json`; iOS Universal Links: `applinks:frankenmanager.dev` in `ios/App/App/App.entitlements`, built with
+  `IOS_APP_LINKS=true` and a paid team, and `apple-app-site-association`; the files are in `site/`). Unlike a custom URL
+  scheme, which any app can claim, only this app opens it. The parameters are in the fragment (`#…`): no server gets the
+  code. Without the app, the browser shows a page that says to install it.
+- The older `frankenmanager://pair?v=1&url=…` form, shown by a daemon that has not been updated, is still read by the
+  scanner of the app, no longer by the system camera.
 
-Both lead to the pairing page: it refuses anything that is not a `frankenmanager://pair` link of version 1 or whose
+Both lead to the pairing page: it refuses anything that is not a pairing link of version 1 or whose
 `url` is not HTTPS, shows the host name, the address and the fingerprint of the root CA (to compare with the CA
 installed on the phone), then exchanges the code: `POST <url>/api/v1/auth/pair` with `{"code", "device"}`, answered
 like a sign-in (`{"token", "session"}`). An invalid, expired or used code answers `401`, too many attempts `429`. The

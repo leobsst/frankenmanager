@@ -8,8 +8,8 @@ import { assertRoom, findByUrl, newId, setCurrent, upsertInstance } from '@app/l
 import { formatFingerprint, parsePairLink, type PairRequest } from '../lib/pairing'
 
 /**
- * Confirmation of a pairing link (scanned in the app, or opened by the system camera through the frankenmanager://
- * scheme): shows what the phone is about to trust, then exchanges the one-time code for a session token.
+ * Confirmation of a pairing link (scanned in the app, or opened by the system camera through the App Links / Universal
+ * Links of frankenmanager.dev): shows what the phone is about to trust, then exchanges the one-time code for a session token.
  */
 const { t } = useI18n()
 const route = useRoute()

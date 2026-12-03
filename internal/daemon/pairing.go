@@ -37,8 +37,12 @@ var (
 // pairingCodeBytes is the entropy of a pairing code (128 bits).
 const pairingCodeBytes = 16
 
-// pairingScheme is the URL the QR code holds, read by the mobile app.
-const pairingScheme = "frankenmanager://pair"
+// pairingLink is the link the QR code holds, read by the mobile app. It is an
+// https link of the project's own domain, which the app has verified with the
+// system (App Links, Universal Links): with the system camera, only the app
+// of the project opens it, where a custom URL scheme can be claimed by any
+// other app. The parameters are in the fragment, which no server ever gets.
+const pairingLink = "https://frankenmanager.dev/pair"
 
 // pairingCode is a valid code, kept as the SHA-256 of its text only.
 type pairingCode struct {
@@ -151,7 +155,7 @@ func pairingQR(base, code, name, ca string) string {
 	if ca != "" {
 		parts = append(parts, "ca="+url.QueryEscape(ca))
 	}
-	return pairingScheme + "?" + strings.Join(parts, "&")
+	return pairingLink + "#" + strings.Join(parts, "&")
 }
 
 // createPairing makes a pairing code for a device to come: only a client
