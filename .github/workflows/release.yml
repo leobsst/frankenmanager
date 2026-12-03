@@ -855,6 +855,8 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      # Built into the web app (vite.config.ts): without it, the app does not offer the notifications
+      ONESIGNAL_APP_ID: ${{ vars.ONESIGNAL_APP_ID }}
     steps:
       # The whole history: the build number (versionCode) is the commit count
       - uses: actions/checkout@v7
