@@ -23,8 +23,10 @@ import (
 
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/core/safefile"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/validate"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -134,6 +136,10 @@ func (g *Generator) GenerateForVersion(domains []string, phpVersion string) erro
 // GenerateForVersionRoot is GenerateForVersion with the root of the new
 // site files set to root, relative to the projects root ("" keeps the
 // template's). An existing site file is kept as is, root included.
+//
+// The PHP container mounts the version directory read-write: whatever else
+// than a regular file is there (a symbolic link planted by site code,
+// dangling or not) is replaced, never written through.
 func (g *Generator) GenerateForVersionRoot(domains []string, phpVersion, root string) error {
 	versionDir := g.versionDir(phpVersion)
 	if err := os.MkdirAll(versionDir, dirMode); err != nil {
@@ -143,11 +149,13 @@ func (g *Generator) GenerateForVersionRoot(domains []string, phpVersion, root st
 	for _, domain := range domains {
 		simple := SimpleDomain(domain)
 		path := filepath.Join(versionDir, simple+suffix)
-		if exists(path) {
+		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
 			if root != "" {
 				g.Log.Warning(i18n.Tf("%s already exists: its root is kept, --root is ignored.", path))
 			}
 			continue
+		} else if err == nil {
+			g.Log.Warning(i18n.Tf("%s is not a regular file: it is replaced.", path))
 		}
 		g.Log.Info(i18n.Tf("Creating %s%s (PHP %s)...", simple, suffix, phpVersion))
 		content, err := g.buildWorkerSite(domain, simple)
@@ -157,7 +165,7 @@ func (g *Generator) GenerateForVersionRoot(domains []string, phpVersion, root st
 		if root != "" {
 			content = withRoot(content, root)
 		}
-		if err := os.WriteFile(path, []byte(content), fileMode); err != nil {
+		if err := safefile.WriteFile(path, []byte(content), fileMode); err != nil {
 			return err
 		}
 	}
@@ -266,7 +274,9 @@ func (g *Generator) Archive(domains []string) error {
 		name := fileName(domain)
 		src := ""
 		for _, dir := range versionDirs {
-			if p := filepath.Join(dir, name); exists(p) {
+			// Whatever is there, a link planted by site code included: it
+			// leaves the directory the container writes to
+			if p := filepath.Join(dir, name); present(p) {
 				src = p
 				break
 			}
@@ -337,7 +347,7 @@ func (g *Generator) archivedPHP(simple string) string {
 	files, _ := filepath.Glob(filepath.Join(g.ArchiveDir(), "php-*", simple+suffix))
 	best, bestTime := "", time.Time{}
 	for _, f := range files {
-		if info, err := os.Stat(f); err == nil && (best == "" || info.ModTime().After(bestTime)) {
+		if info, err := os.Lstat(f); err == nil && (best == "" || info.ModTime().After(bestTime)) {
 			best, bestTime = f, info.ModTime()
 		}
 	}
@@ -347,6 +357,11 @@ func (g *Generator) archivedPHP(simple string) string {
 // RestoreToVersion moves the archived PHP site files of domains (full or
 // simple names) to sites/php-<phpVersion>/, replacing the target, and
 // returns the full domains restored.
+//
+// A full domain is restored under that name. A simple name takes the
+// address of its site file, which site code could rewrite through the
+// container's mount, only when it is a valid domain with that simple name:
+// <simple>.test otherwise.
 func (g *Generator) RestoreToVersion(domains []string, phpVersion string) ([]string, error) {
 	versionDir := g.versionDir(phpVersion)
 	if err := os.MkdirAll(versionDir, dirMode); err != nil {
@@ -354,15 +369,19 @@ func (g *Generator) RestoreToVersion(domains []string, phpVersion string) ([]str
 	}
 	var restored []string
 	for _, domain := range domains {
+		if err := validate.RestoreName(domain); err != nil {
+			g.Log.Warning(i18n.Tf("Cannot restore '%s': %v", domain, err))
+			continue
+		}
 		simple := SimpleDomain(domain)
 		src := g.archivedPHP(simple)
 		if src == "" {
 			g.Log.Warning(i18n.Tf("Archived Caddyfile for '%s' not found, skipping", domain))
 			continue
 		}
-		full := extractDomain(src)
-		if full == "" {
-			full = simple + ".test"
+		full, ok := restoredName(g.Log, domain, src)
+		if !ok {
+			continue
 		}
 		if err := replace(src, filepath.Join(versionDir, simple+suffix)); err != nil {
 			return restored, err
@@ -371,6 +390,30 @@ func (g *Generator) RestoreToVersion(domains []string, phpVersion string) ([]str
 		restored = append(restored, full)
 	}
 	return restored, nil
+}
+
+// restoredName returns the domain an archived site file is restored as,
+// asked as domain (full or simple name, see RestoreToVersion), false with a
+// warning when it is not a valid domain.
+func restoredName(log Logger, domain, src string) (string, bool) {
+	address := extractDomain(src)
+	full := domain
+	if validate.Domain(domain) != nil {
+		// A simple name
+		full = domain + ".test"
+		if address != "" && validate.Domain(address) == nil && SimpleDomain(address) == domain {
+			full = address
+		} else if address != "" {
+			log.Warning(i18n.Tf("The archived Caddyfile of '%s' serves '%s': restored as %s.", domain, address, full))
+		}
+	} else if address != "" && address != full {
+		log.Warning(i18n.Tf("The archived Caddyfile of '%s' serves '%s': edit it to match.", full, address))
+	}
+	if err := validate.Domain(full); err != nil {
+		log.Warning(i18n.Tf("Cannot restore '%s': %v", domain, err))
+		return "", false
+	}
+	return full, true
 }
 
 var (
@@ -401,26 +444,38 @@ func (g *Generator) restoreStatic(domains []string, move bool) ([]store.StaticHo
 			return nil, err
 		}
 	}
+	// Peeked first, then moved: the warnings are given once
+	log := g.Log
+	if move {
+		log = quiet{}
+	}
 	var restored []store.StaticHost
 	for _, domain := range domains {
-		simple := SimpleDomain(domain)
-		src := filepath.Join(g.StaticArchiveDir(), simple+suffix)
-		data, err := os.ReadFile(src)
-		if err != nil {
-			if !move {
-				g.Log.Warning(i18n.Tf("Archived Caddyfile for '%s' not found, skipping", domain))
-			}
+		if err := validate.RestoreName(domain); err != nil {
+			log.Warning(i18n.Tf("Cannot restore '%s': %v", domain, err))
 			continue
 		}
-		h := store.StaticHost{Domain: extractDomain(src), SPA: staticSPA.Match(data)}
-		if h.Domain == "" {
-			h.Domain = simple + ".test"
+		simple := SimpleDomain(domain)
+		src := filepath.Join(g.StaticArchiveDir(), simple+suffix)
+		data, err := safefile.ReadFile(src)
+		if err != nil {
+			log.Warning(i18n.Tf("Archived Caddyfile for '%s' not found, skipping", domain))
+			continue
 		}
+		name, ok := restoredName(log, domain, src)
+		if !ok {
+			continue
+		}
+		h := store.StaticHost{Domain: name, SPA: staticSPA.Match(data)}
 		if m := staticRoot.FindSubmatch(data); m != nil {
 			h.Root = string(m[1])
 		}
 		if h.Root == "" {
 			h.Root = "."
+		}
+		if err := validate.Root(h.Root); err != nil {
+			log.Warning(i18n.Tf("Cannot restore '%s': %v", domain, err))
+			continue
 		}
 		if move {
 			if err := replace(src, filepath.Join(g.StaticDir(), simple+suffix)); err != nil {
@@ -433,10 +488,17 @@ func (g *Generator) restoreStatic(domains []string, move bool) ([]store.StaticHo
 	return restored, nil
 }
 
+// quiet drops the messages.
+type quiet struct{}
+
+func (quiet) Info(string)    {}
+func (quiet) Success(string) {}
+func (quiet) Warning(string) {}
+
 // extractDomain returns the site address of a site file's first line
 // ("http://my.app.test {" -> "my.app.test"), "" when there is none.
 func extractDomain(path string) string {
-	data, err := os.ReadFile(path)
+	data, err := safefile.ReadFile(path)
 	if err != nil {
 		return ""
 	}
@@ -459,6 +521,13 @@ func replace(src, dst string) error {
 
 func exists(p string) bool {
 	_, err := os.Stat(p)
+	return err == nil
+}
+
+// present reports whether anything is at p, a dangling symbolic link
+// included.
+func present(p string) bool {
+	_, err := os.Lstat(p)
 	return err == nil
 }
 

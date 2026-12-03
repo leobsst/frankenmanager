@@ -22,6 +22,18 @@ func TestDomain(t *testing.T) {
 	}
 }
 
+// Restore names become file names and glob patterns
+func TestRestoreName(t *testing.T) {
+	for name, ok := range map[string]bool{
+		"blog": true, "my-app": true, "my.app.test": true, "localhost": true,
+		"*": false, "b?og": false, "[a]": false, "../x": false, "a/b": false, "..": false, "": false, "-a": false,
+	} {
+		if got := RestoreName(name) == nil; got != ok {
+			t.Errorf("RestoreName(%q) valid = %v", name, got)
+		}
+	}
+}
+
 func TestProxyTarget(t *testing.T) {
 	for target, ok := range map[string]bool{
 		"127.0.0.1:8006": true, "http://127.0.0.1:8006": true, "https://backend.internal:9000/": true,

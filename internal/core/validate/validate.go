@@ -31,6 +31,19 @@ func Domain(domain string) error {
 	return &Error{i18n.Tf("Invalid domain name: %s", domain)}
 }
 
+// simpleNameRe: a single label, as a domain without its TLD ("blog").
+var simpleNameRe = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
+
+// RestoreName checks a host to restore: a domain, or a simple name without
+// TLD (one label). The name becomes a file name and a glob pattern: no
+// glob character, no separator, no "..".
+func RestoreName(name string) error {
+	if simpleNameRe.MatchString(name) {
+		return nil
+	}
+	return Domain(name)
+}
+
 // ProxyTarget checks a reverse-proxy upstream address.
 func ProxyTarget(target string) error {
 	if proxyTargetRe.MatchString(target) {

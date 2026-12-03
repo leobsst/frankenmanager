@@ -2,6 +2,7 @@ package domains
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
 	"github.com/leobsst/frankenmanager/internal/core/compose"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
+	"github.com/leobsst/frankenmanager/internal/core/safefile"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 	"github.com/leobsst/frankenmanager/internal/randstr"
 )
@@ -58,7 +60,9 @@ func (s *Service) SiteFile(host string) (SiteFile, error) {
 	if err != nil {
 		return f, err
 	}
-	data, err := os.ReadFile(f.Path)
+	// The PHP containers mount their sites directory read-write: a link
+	// planted there is not followed
+	data, err := safefile.ReadFile(f.Path)
 	if err != nil {
 		return f, err
 	}
@@ -95,7 +99,7 @@ func (s *Service) validateSite(ctx context.Context, f SiteFile, content string) 
 	// Through the log directory, mounted at /var/log in both containers
 	name := ".fm-check-" + randstr.New("abcdefghijklmnopqrstuvwxyz0123456789", 12) + "_Caddyfile"
 	path := filepath.Join(s.CaddyDir, "log", name)
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := safefile.WriteFile(path, []byte(content), 0o644); err != nil {
 		return err
 	}
 	defer func() { _ = os.Remove(path) }()
@@ -124,7 +128,7 @@ func (s *Service) SaveSite(ctx context.Context, host, content string) (SiteFile,
 	if err := s.validateSite(ctx, f, content); err != nil {
 		return f, err
 	}
-	if err := os.WriteFile(f.Path, []byte(content), 0o644); err != nil {
+	if err := safefile.WriteFile(f.Path, []byte(content), 0o644); err != nil {
 		return f, err
 	}
 	s.Log.Success(i18n.Tf("Caddyfile of %s saved.", host))
@@ -136,10 +140,17 @@ func (s *Service) SaveSite(ctx context.Context, host, content string) (SiteFile,
 // domain keeps its root), then restarts what serves it.
 func (s *Service) ResetSite(ctx context.Context, host string) (SiteFile, error) {
 	f, err := s.SiteFile(host)
+	if errors.Is(err, safefile.ErrNotRegular) {
+		// Not a regular file (a link planted from a container): the template
+		// replaces it, with its own root
+		if f, err = s.siteFile(host); err == nil && f.Kind == "php" {
+			f.Template, err = s.generator(s.Log).PHPTemplate(host, "")
+		}
+	}
 	if err != nil {
 		return f, err
 	}
-	if err := os.WriteFile(f.Path, []byte(f.Template), 0o644); err != nil {
+	if err := safefile.WriteFile(f.Path, []byte(f.Template), 0o644); err != nil {
 		return f, err
 	}
 	s.Log.Success(i18n.Tf("Caddyfile of %s reset to the template.", host))

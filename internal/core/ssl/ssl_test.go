@@ -61,12 +61,27 @@ func TestGenerateAll(t *testing.T) {
 	if err := m.GenerateAll(context.Background(), []string{"a.test", "b.test", "c.test"}, false, false); err != nil {
 		t.Fatal(err)
 	}
+	// mkcert writes into a temporary directory, the files are then moved
+	// into the certs directory; the names come after "--"
+	var lines []string
+	for _, c := range r.Calls {
+		line := c.Name + " " + strings.Join(c.Args, " ")
+		if len(c.Args) > 3 {
+			line = strings.ReplaceAll(line, filepath.Dir(c.Args[1]), "TMP")
+		}
+		lines = append(lines, line)
+	}
 	cert := func(d string) string {
-		return "mkcert -cert-file " + filepath.Join(m.Dir, d+".pem") + " -key-file " + filepath.Join(m.Dir, d+"-key.pem") + " " + d
+		return "mkcert -cert-file " + filepath.Join("TMP", d+".pem") + " -key-file " + filepath.Join("TMP", d+"-key.pem") + " -- " + d
 	}
 	want := []string{"mkcert -CAROOT", cert("localhost"), cert("b.test"), cert("c.test")}
-	if !slices.Equal(r.Lines(), want) {
+	if !slices.Equal(lines, want) {
 		t.Errorf("calls = %v", r.Lines())
+	}
+	for _, d := range []string{"localhost", "b.test", "c.test"} {
+		if data, _ := os.ReadFile(filepath.Join(m.Dir, d+"-key.pem")); string(data) != "cert" {
+			t.Errorf("%s: certificate not moved into the certs directory", d)
+		}
 	}
 	// Without it, mkcert reads the Firefox profiles: a macOS privacy prompt
 	for _, c := range r.Calls[1:] {
@@ -130,5 +145,44 @@ func TestInstallCAErrors(t *testing.T) {
 	}
 	if err := m.GenerateLocalhost(ctx); err == nil || !strings.HasPrefix(err.Error(), "Failed to generate localhost certificate") {
 		t.Errorf("localhost: %v", err)
+	}
+}
+
+// The containers mount the certs directory read-write: links planted there
+// are replaced, never written through.
+func TestGenerateAllIgnoresPlantedLinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links need privileges on Windows")
+	}
+	m, _, _, _ := setup(t)
+	outside := t.TempDir()
+	victim := filepath.Join(outside, "victim")
+	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"rootCA.pem", "localhost-key.pem"} {
+		if err := os.Symlink(victim, filepath.Join(m.Dir, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(outside, "created"), filepath.Join(m.Dir, "a.test.pem")); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.GenerateAll(context.Background(), []string{"a.test"}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(victim); string(data) != "keep" {
+		t.Errorf("file outside the certs directory overwritten: %q", data)
+	}
+	if info, _ := os.Stat(victim); info.Mode().Perm() != 0o600 {
+		t.Errorf("file outside the certs directory chmoded: %v", info.Mode())
+	}
+	if _, err := os.Lstat(filepath.Join(outside, "created")); err == nil {
+		t.Error("file created outside the certs directory")
+	}
+	for _, f := range []string{"rootCA.pem", "localhost-key.pem", "a.test.pem"} {
+		if info, err := os.Lstat(filepath.Join(m.Dir, f)); err != nil || !info.Mode().IsRegular() {
+			t.Errorf("%s: link not replaced: %v", f, err)
+		}
 	}
 }

@@ -64,5 +64,9 @@
   "LAN DNS server: invalid Corefile, keeping the previous one: %v\n": "Serveur DNS du réseau local : Corefile invalide, le précédent est conservé : %v\n",
   "Creating %s (static)...": "Création de %s (statique)...",
   "Removing the unsupported br encoding from %s...": "Suppression de l'encodage br non supporté de %s...",
-  "%s already exists: its root is kept, --root is ignored.": "%s existe déjà : sa racine est conservée, --root est ignoré."
+  "%s already exists: its root is kept, --root is ignored.": "%s existe déjà : sa racine est conservée, --root est ignoré.",
+  "%s is not a regular file: it is replaced.": "%s n'est pas un fichier ordinaire : il est remplacé.",
+  "Cannot restore '%s': %v": "Impossible de restaurer « %s » : %v",
+  "The archived Caddyfile of '%s' serves '%s': restored as %s.": "Le Caddyfile archivé de « %s » sert « %s » : restauré en %s.",
+  "The archived Caddyfile of '%s' serves '%s': edit it to match.": "Le Caddyfile archivé de « %s » sert « %s » : modifiez-le en conséquence."
 }

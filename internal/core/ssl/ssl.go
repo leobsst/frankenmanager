@@ -3,6 +3,8 @@ package ssl
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/leobsst/frankenmanager/internal/command"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
+	"github.com/leobsst/frankenmanager/internal/core/safefile"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -101,7 +104,9 @@ func (m *Manager) InstallCA(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(m.Dir, "rootCA.pem"), data, 0o644)
+	// The containers mount the certs directory read-write: never through a
+	// link planted there
+	return safefile.WriteFile(filepath.Join(m.Dir, "rootCA.pem"), data, 0o644)
 }
 
 // generateEnv limits mkcert's trust store checks to the system store: before
@@ -113,14 +118,52 @@ func (m *Manager) InstallCA(ctx context.Context) error {
 var generateEnv = map[string]string{"TRUST_STORES": "system"}
 
 // generate runs mkcert for domain into <domain>.pem / <domain>-key.pem,
-// valid for domain and the extra names.
+// valid for domain and the extra names. mkcert writes them into a private
+// temporary directory, then they are moved into the certs directory without
+// following a link the containers may have planted there (mkcert would
+// write through it). The names come after "--": never read as flags.
 func (m *Manager) generate(ctx context.Context, mkcert, domain string, extra ...string) (command.Result, error) {
-	args := []string{
-		"-cert-file", filepath.Join(m.Dir, domain+".pem"),
-		"-key-file", filepath.Join(m.Dir, domain+"-key.pem"),
-		domain,
+	tmp, err := os.MkdirTemp("", "frankenmanager-cert-")
+	if err != nil {
+		return command.Result{}, err
 	}
-	return m.Run.Run(ctx, command.Cmd{Name: mkcert, Args: append(args, extra...), Env: generateEnv})
+	defer func() { _ = os.RemoveAll(tmp) }()
+	if domain == "" || domain == ".." || strings.ContainsAny(domain, `/\`) {
+		return command.Result{}, &Error{i18n.Tf("Invalid domain name: %s", domain)}
+	}
+	files := []string{domain + ".pem", domain + "-key.pem"}
+	args := []string{
+		"-cert-file", filepath.Join(tmp, files[0]),
+		"-key-file", filepath.Join(tmp, files[1]),
+		"--", domain,
+	}
+	res, err := m.Run.Run(ctx, command.Cmd{Name: mkcert, Args: append(args, extra...), Env: generateEnv})
+	if err != nil || !res.OK() {
+		return res, err
+	}
+	for _, f := range files {
+		if err := install(filepath.Join(tmp, f), filepath.Join(m.Dir, f)); err != nil {
+			return res, err
+		}
+	}
+	return res, nil
+}
+
+// install copies the file mkcert wrote at src to dst, with its mode. mkcert
+// succeeded: a file it did not write is left as is.
+func install(src, dst string) error {
+	info, err := os.Lstat(src)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	return safefile.WriteFile(dst, data, info.Mode().Perm())
 }
 
 // GenerateLocalhost (re)generates the localhost certificate.
@@ -202,13 +245,20 @@ func (m *Manager) GenerateAll(ctx context.Context, domains []string, force, prod
 		m.Log.Success(i18n.T("SSL certificates generated!"))
 	}
 
+	// Through a root: a regular file swapped for a link meanwhile cannot
+	// get another file outside the directory changed
+	root, err := os.OpenRoot(m.Dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
 	entries, err := os.ReadDir(m.Dir)
 	if err != nil {
 		return err
 	}
 	for _, e := range entries {
 		if e.Type().IsRegular() {
-			if err := os.Chmod(filepath.Join(m.Dir, e.Name()), certMode); err != nil {
+			if err := root.Chmod(e.Name(), certMode); err != nil {
 				return err
 			}
 		}

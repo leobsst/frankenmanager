@@ -3,6 +3,7 @@ package caddyfile
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -441,6 +442,66 @@ func TestRestoreStatic(t *testing.T) {
 	}
 	if !exists(filepath.Join(g.StaticDir(), "front_Caddyfile")) || exists(filepath.Join(g.StaticArchiveDir(), "front_Caddyfile")) {
 		t.Error("site file not moved back")
+	}
+}
+
+// The PHP container mounts its sites directory read-write: a link planted
+// there, even dangling, is replaced by the new site file, never written
+// through.
+func TestGenerateForVersionReplacesPlantedLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symbolic links need privileges on Windows")
+	}
+	dataDir, caddyDir := newCaddyDir(t)
+	log := &memLog{}
+	g := New(caddyDir, dataDir, log)
+	target := filepath.Join(t.TempDir(), "created")
+	path := filepath.Join(g.SitesDir, "php-8.4", "app_Caddyfile")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.GenerateForVersion([]string{"app.test"}, "8.4"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(target); err == nil {
+		t.Error("written through the link")
+	}
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() || !strings.HasPrefix(read(t, path), "http://app.test {") {
+		t.Errorf("link not replaced by the site file: %v", err)
+	}
+	if !strings.HasPrefix(log.lines[0], "warning: ") {
+		t.Errorf("no warning: %v", log.lines)
+	}
+}
+
+// Site code can rewrite an archived site file through the container's
+// mount: a restore registers the name asked, or <simple>.test, never an
+// address that is not a domain of that simple name.
+func TestRestoreIgnoresRewrittenAddress(t *testing.T) {
+	caddyDir := t.TempDir()
+	log := &memLog{}
+	g := New(caddyDir, caddyDir, log)
+	archive := filepath.Join(g.ArchiveDir(), "php-8.4")
+	for name, address := range map[string]string{
+		"blog": "-cert-file=/x", "shop": "other.test", "app": "evil.test", "good": "good.dev",
+	} {
+		write(t, filepath.Join(archive, name+suffix), "http://"+address+" {\n}\n")
+	}
+	restored, err := g.RestoreToVersion([]string{"blog", "shop", "app.test", "good", "*", "../php-8.4/x"}, "8.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"blog.test", "shop.test", "app.test", "good.dev"}; !slices.Equal(restored, want) {
+		t.Errorf("restored = %v, want %v", restored, want)
+	}
+
+	// A static host's root is checked too
+	write(t, filepath.Join(g.StaticArchiveDir(), "front"+suffix), "front.test {\n\troot * /{$CUSTOM_PATH}/../../etc/\n}\n")
+	if hosts := g.ArchivedStatic([]string{"front"}); len(hosts) != 0 {
+		t.Errorf("static hosts = %v", hosts)
 	}
 }
 

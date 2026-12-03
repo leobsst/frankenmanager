@@ -14,6 +14,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/validate"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -233,7 +234,14 @@ func (s *Service) Remove(ctx context.Context, names []string) (RemoveResult, err
 
 // restorable returns the names that can be restored: not active (compared
 // without their TLD: app.test is active when app.dev is registered), once.
+// A name is a domain or a simple name (without TLD): it becomes a file name
+// and a glob pattern.
 func (s *Service) restorable(names []string) ([]string, error) {
+	for _, name := range names {
+		if err := validate.RestoreName(name); err != nil {
+			return nil, err
+		}
+	}
 	existing, err := s.Store.DomainNames()
 	if err != nil {
 		return nil, err
@@ -277,10 +285,18 @@ func (s *Service) RestoreStatic(ctx context.Context, names []string, forceSSL bo
 	}
 	g := s.generator(s.Log)
 	statics := g.ArchivedStatic(restore)
+	// The names read from the site files are checked as on add
+	kept, _, err := s.restoredHosts(hostNames(statics))
+	if err != nil {
+		return StaticResult{}, err
+	}
+	statics = slices.DeleteFunc(statics, func(h store.StaticHost) bool { return !slices.Contains(kept, h.Domain) })
 	if len(statics) == 0 {
 		s.Log.Info(i18n.T("No Caddyfiles were restored."))
 		return StaticResult{}, nil
 	}
+	// Each one is asked again by the name it is restored as: the same host
+	restore = kept
 	customPath, err := s.projectPath()
 	if err != nil {
 		return StaticResult{}, err
@@ -328,8 +344,21 @@ func (s *Service) Restore(ctx context.Context, names []string, php string, force
 	err = func() error {
 		s.Log.Info(i18n.Tf("Restoring %d domain(s) with PHP %s...", len(restore), php))
 		s.Log.Step(i18n.T("Restoring Caddyfiles..."))
-		var err error
-		if restored, err = s.generator(s.Log).RestoreToVersion(restore, php); err != nil {
+		g := s.generator(s.Log)
+		moved, err := g.RestoreToVersion(restore, php)
+		if err != nil {
+			// Back to the archive, ready for another restore
+			_ = s.generator(events.NewLog(nil)).Archive(moved)
+			return err
+		}
+		// Checked as on add before anything is done with them; the others
+		// go back to the archive
+		var rejected []string
+		if restored, rejected, err = s.restoredHosts(moved); err != nil {
+			_ = s.generator(events.NewLog(nil)).Archive(moved)
+			return err
+		}
+		if err := s.generator(events.NewLog(nil)).Archive(rejected); err != nil {
 			return err
 		}
 		if len(restored) == 0 {
@@ -377,6 +406,42 @@ func (s *Service) Restore(ctx context.Context, names []string, php string, force
 		return PHPResult{}, nil
 	}
 	return PHPResult{Domains: restored, PHP: php}, nil
+}
+
+// restoredHosts splits the names a restore brings back into those that can
+// be registered (valid, not registered yet, once) and the rejected ones,
+// warning about each of these.
+func (s *Service) restoredHosts(names []string) (kept, rejected []string, err error) {
+	taken, err := takenHosts(s.Store)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, name := range names {
+		switch err := validate.Domain(name); {
+		case err != nil:
+			s.Log.Warning(i18n.Tf("Cannot restore '%s': %v", name, err))
+		case slices.Contains(taken, name):
+			s.Log.Info(i18n.Tf("Domain '%s' is already configured, skipping.", name))
+		case slices.Contains(kept, name):
+			// The site file of the one kept: nothing to put back
+			s.Log.Info(i18n.Tf("Domain '%s' is duplicated in input, skipping.", name))
+			continue
+		default:
+			kept = append(kept, name)
+			continue
+		}
+		rejected = append(rejected, name)
+	}
+	return kept, rejected, nil
+}
+
+// hostNames returns the domains of static hosts.
+func hostNames(hosts []store.StaticHost) []string {
+	names := make([]string, len(hosts))
+	for i, h := range hosts {
+		names[i] = h.Domain
+	}
+	return names
 }
 
 // SwitchResult is what SwitchPHP did.
