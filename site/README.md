@@ -24,9 +24,12 @@ curl -sI https://frankenmanager.dev/.well-known/assetlinks.json
 curl -s  https://frankenmanager.dev/.well-known/apple-app-site-association
 ```
 
-## Publishing on Cloudflare Pages
+## Publishing on Cloudflare (Workers static assets)
 
-1. Cloudflare dashboard › Workers & Pages › Create › Pages › connect the GitHub repository (or `wrangler pages deploy site`).
-2. No build command; build output directory: `site`. Production branch: `main`.
-3. Custom domains › add `frankenmanager.dev` (the zone is already on Cloudflare: the DNS record is created for you).
-4. Check that no rule of the zone redirects `frankenmanager.dev` (Redirect Rules, “Always Use HTTPS” is fine, a redirect to `www` or to another host is not), then run the two `curl` commands above.
+The Cloudflare project is built from this repository with the root directory `/site`, no build command and the deploy
+command `npx wrangler deploy`, which reads `wrangler.jsonc` (the `name` must be the one of the project in the
+dashboard). `.assetsignore` keeps the config and this file out of what is served; `_headers` is applied, not served.
+
+1. Workers & Pages › the project › Settings › Domains & Routes: `frankenmanager.dev` must be a custom domain of it.
+2. Check that no rule of the zone redirects `frankenmanager.dev` (Redirect Rules; “Always Use HTTPS” is fine, a
+   redirect to `www` or to another host is not), then run the two `curl` commands above.
