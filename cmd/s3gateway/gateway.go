@@ -79,6 +79,22 @@ type target struct {
 	bucket, key string
 }
 
+// canonicalHost reports whether host reads the same for the gateway and
+// for Garage: lowercase, and either a name or a host:port that splits
+// (a bracketed IPv6 address included). An odd Host ("a.s3...:1:2", mixed
+// case) could make them pick different buckets, so that an ACL is recorded
+// on a bucket Garage never checked the key against.
+func canonicalHost(host string) bool {
+	if host == "" || host != strings.ToLower(host) {
+		return false
+	}
+	if strings.Contains(host, ":") {
+		_, _, err := net.SplitHostPort(host)
+		return err == nil
+	}
+	return true
+}
+
 // parseTarget finds the bucket in the host (virtual-host style) or in the
 // first path segment (path style).
 func (g *Gateway) parseTarget(r *http.Request) target {
@@ -107,6 +123,11 @@ func (t target) resource() string {
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == HealthPath {
 		w.WriteHeader(http.StatusOK)
+		return
+	}
+	if !canonicalHost(r.Host) {
+		// Garage reads the bucket from the same Host: both must agree
+		writeError(w, r, http.StatusBadRequest, "InvalidArgument", "Invalid Host header.", r.URL.Path)
 		return
 	}
 	t := g.parseTarget(r)
@@ -236,6 +257,12 @@ func (g *Gateway) forwardTracked(w http.ResponseWriter, r *http.Request, t targe
 		g.forward(w, r, nil)
 		return
 	}
+	// Garage checks the key against the bucket it reads itself: record the
+	// ACL only when the key may also write the bucket the gateway read
+	if !g.mayWrite(r, bucket.ID) {
+		g.forward(w, r, nil)
+		return
+	}
 	track := after(bucket.ID)
 	g.forward(w, r, func(res *http.Response) error {
 		if err := track(res); err != nil {
@@ -244,6 +271,25 @@ func (g *Gateway) forwardTracked(w http.ResponseWriter, r *http.Request, t targe
 		}
 		return nil
 	})
+}
+
+// mayWrite reports whether the key r is signed with may write the bucket.
+// The signature itself is Garage's to check: the write only succeeds when
+// it holds, and the ACL is only recorded then.
+func (g *Gateway) mayWrite(r *http.Request, bucketID string) bool {
+	id, err := sigv4.AccessKeyID(r)
+	if err != nil {
+		return false
+	}
+	key, err := g.admin.Key(r.Context(), id)
+	if err != nil {
+		if !errors.Is(err, errNotFound) {
+			log.Printf("key %s: %v", id, err)
+		}
+		return false
+	}
+	p := key.On(bucketID)
+	return p.Owner || p.Write
 }
 
 // trackDeleteObjects reads the keys of a DeleteObjects request, then

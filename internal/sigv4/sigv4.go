@@ -287,6 +287,13 @@ func parseAuth(r *http.Request) (auth, error) {
 	return a, nil
 }
 
+// AccessKeyID returns the access key a signed request claims, without
+// checking its signature.
+func AccessKeyID(r *http.Request) (string, error) {
+	a, err := parseAuth(r)
+	return a.accessKey, err
+}
+
 // Anonymous reports whether r carries no credentials: neither an
 // Authorization header nor a presigned query.
 func Anonymous(r *http.Request) bool {

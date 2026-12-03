@@ -63,10 +63,19 @@ func (s *Service) Objects(ctx context.Context, bucket, prefix, token string) (Ob
 	return page, nil
 }
 
-// checkKey refuses an empty object key or one with a path trick.
+// checkKey refuses an empty object key or one with a path trick: a leading
+// "/", a "." or ".." segment, or an empty segment ("a//b"). Clients and
+// backends normalize such paths differently (another object, a parent
+// directory on a device). A trailing "/" (folder marker) stays valid.
 func checkKey(key string) error {
 	if key == "" || strings.HasPrefix(key, "/") || len(key) > 1024 {
 		return i18n.Errorf("Invalid object key '%s'.", key)
+	}
+	segments := strings.Split(key, "/")
+	for i, seg := range segments {
+		if seg == "." || seg == ".." || (seg == "" && i < len(segments)-1) {
+			return i18n.Errorf("Invalid object key '%s'.", key)
+		}
 	}
 	return nil
 }
@@ -92,11 +101,13 @@ func (s *Service) Upload(ctx context.Context, bucket, key, contentType string, b
 	return info, nil
 }
 
-// DeleteObjects deletes objects of bucket.
+// DeleteObjects deletes objects of bucket. The keys travel in the request
+// body, never in a path: an object with a path trick in its key (refused
+// everywhere else) can still be removed.
 func (s *Service) DeleteObjects(ctx context.Context, bucket string, keys []string) error {
 	for _, k := range keys {
-		if err := checkKey(k); err != nil {
-			return err
+		if k == "" || len(k) > 1024 {
+			return i18n.Errorf("Invalid object key '%s'.", k)
 		}
 	}
 	if _, err := s.bucket(ctx, bucket); err != nil {
