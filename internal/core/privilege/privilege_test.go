@@ -3,6 +3,7 @@ package privilege
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -61,6 +62,8 @@ func TestHelperScript(t *testing.T) {
 		`echo -e "$IP\t$HOSTNAME" >> "$HOSTS_FILE"`,
 		`grep -Ev "$PATTERN" "$HOSTS_FILE" > "$TMP_FILE" || true`,
 		`cat "$TMP_FILE" > "$HOSTS_FILE"`,
+		"PATH=/usr/bin:/bin\nexport PATH",
+		`PATTERN="^$ESC_IP[[:space:]]+$ESC_HOSTNAME[[:space:]]*$"`,
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("helper misses %q", want)
@@ -68,6 +71,44 @@ func TestHelperScript(t *testing.T) {
 	}
 	if strings.Contains(s, "sed -E") {
 		t.Error("helper still uses sed")
+	}
+}
+
+// The helper matches the IP and the hostname literally: a '.' is no regex
+// wildcard, so "l.calhost" (which passes the hostname checks) can never
+// remove the localhost entries of the root-owned hosts file.
+func TestHelperMatchesLiterally(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil || runtime.GOOS == "windows" {
+		t.Skip("no bash")
+	}
+	dir := t.TempDir()
+	hosts := filepath.Join(dir, "hosts")
+	if err := os.WriteFile(hosts, []byte("127.0.0.1\tlocalhost\n::1\tlocalhost\n127.0.0.1\tkeep.test\n127.0.0.1\tshop.test\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	helper := filepath.Join(dir, "helper")
+	if err := os.WriteFile(helper, []byte(HelperScript(hosts)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) string {
+		out, _ := exec.Command(bash, append([]string{helper}, args...)...).CombinedOutput()
+		return strings.TrimSpace(string(out))
+	}
+	for _, tc := range []struct{ args, want string }{
+		{"remove 127.0.0.1 l.calhost", "Entry not found"},
+		{"remove ::1 l.calhost", "Entry not found"},
+		{"remove 127.0.0.1 shop.test", "Removed 127.0.0.1 shop.test"},
+		{"add 127.0.0.1 keep.test", "Entry already exists"},
+		{"add 127.0.0.1 new.test", "Added 127.0.0.1 new.test"},
+	} {
+		if got := run(strings.Fields(tc.args)...); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.args, got, tc.want)
+		}
+	}
+	want := "127.0.0.1\tlocalhost\n::1\tlocalhost\n127.0.0.1\tkeep.test\n127.0.0.1\tnew.test\n"
+	if got, _ := os.ReadFile(hosts); string(got) != want {
+		t.Errorf("hosts:\n%s", got)
 	}
 }
 

@@ -348,6 +348,10 @@ func HelperScript(hostsPath string) string {
 
 set -euo pipefail
 
+# Run as root through sudo: never resolve a command through the caller's PATH
+PATH=/usr/bin:/bin
+export PATH
+
 HOSTS_FILE="` + hostsPath + `"
 ACTION="${1:-}"
 IP="${2:-}"
@@ -377,7 +381,11 @@ if ! [[ "$HOSTNAME" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*[a-zA-Z0-9]$ ]]; then
     exit 1
 fi
 
-PATTERN="^$IP[[:space:]]+$HOSTNAME[[:space:]]*$"
+# Match the IP and hostname literally: '.' must not be a regex wildcard,
+# or "l.calhost" would match (and remove) the localhost entries
+ESC_IP="$(printf '%s' "$IP" | sed 's/\./\\./g')"
+ESC_HOSTNAME="$(printf '%s' "$HOSTNAME" | sed 's/\./\\./g')"
+PATTERN="^$ESC_IP[[:space:]]+$ESC_HOSTNAME[[:space:]]*$"
 
 if [[ "$ACTION" == "add" ]]; then
     # Allow trailing whitespace in the pattern
