@@ -96,6 +96,7 @@
   "Run the daemon (dashboard API, LAN DNS server) at login, through the OS service manager": "Lancer le daemon (API du dashboard, serveur DNS LAN) à l'ouverture de session, via le gestionnaire de services du système",
   "Run a Redis cache server": "Lancer un serveur de cache Redis",
   "Redis port": "Port de Redis",
+  "Redis password (empty: no authentication, Redis then stays on 127.0.0.1 even with EXPOSE_SERVICES)": "Mot de passe de Redis (vide : pas d'authentification, Redis reste alors sur 127.0.0.1 même avec EXPOSE_SERVICES)",
   "Run a Soketi WebSocket server at wss://ws.frankenmanager.test": "Lancer un serveur WebSocket Soketi sur wss://ws.frankenmanager.test",
   "Soketi port": "Port de Soketi",
   "Soketi app ID (generated on start when empty)": "ID de l'application Soketi (généré au démarrage s'il est vide)",

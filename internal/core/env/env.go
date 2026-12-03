@@ -311,6 +311,14 @@ func (e *Env) ComposeEnvVars(projectDir, customPath string, dbEngines []string) 
 	if e.ServicesExposed() {
 		localhost, bind = "", "0.0.0.0"
 	}
+	// Redis has no authentication without REDIS_PASSWORD: it then stays on
+	// 127.0.0.1 even with EXPOSE_SERVICES, or any peer of the network would
+	// read and write the sessions, caches and queues of every project
+	redisPassword := e.Get("REDIS_PASSWORD")
+	redisLocalhost, redisBind := "127.0.0.1:", "127.0.0.1"
+	if redisPassword != "" {
+		redisLocalhost, redisBind = localhost, bind
+	}
 	uid, err := e.Require("UID")
 	if err != nil {
 		return nil, err
@@ -329,8 +337,10 @@ func (e *Env) ComposeEnvVars(projectDir, customPath string, dbEngines []string) 
 		"DB_LISTEN_PORT":           e.getOr("DB_PORT", "3306"),
 		"PMA_PORT":                 localhost + e.getOr("PMA_PORT", "8080") + ":80",
 		"PMA_AUTOLOGIN":            strconv.FormatBool(!e.ServicesExposed()), // root auto-login only on 127.0.0.1
-		"REDIS_PORT":               localhost + e.getOr("REDIS_PORT", "6379") + ":6379",
+		"REDIS_PORT":               redisLocalhost + e.getOr("REDIS_PORT", "6379") + ":6379",
 		"REDIS_LISTEN_PORT":        e.getOr("REDIS_PORT", "6379"),
+		"REDIS_BIND_ADDRESS":       redisBind,
+		"REDIS_PASSWORD":           redisPassword,
 		"WEB_HTTP_PORT":            e.getOr("WEB_HTTP_PORT", "80"),
 		"WEB_HTTPS_PORT":           e.getOr("WEB_HTTPS_PORT", "443"),
 		"MYSQL_MAX_ALLOWED_PACKET": e.getOr("MYSQL_MAX_ALLOWED_PACKET", "512M"),

@@ -299,8 +299,10 @@ func TestComposeEnvVars(t *testing.T) {
 		"DB_LISTEN_PORT":            "3310",
 		"PMA_PORT":                  "8080:80",
 		"PMA_AUTOLOGIN":             "false",
-		"REDIS_PORT":                "6379:6379",
+		"REDIS_PORT":                "127.0.0.1:6379:6379", // no REDIS_PASSWORD: never exposed
 		"REDIS_LISTEN_PORT":         "6379",
+		"REDIS_BIND_ADDRESS":        "127.0.0.1",
+		"REDIS_PASSWORD":            "",
 		"WEB_HTTP_PORT":             "80",
 		"WEB_HTTPS_PORT":            "443",
 		"MYSQL_MAX_ALLOWED_PACKET":  "512M",
@@ -327,6 +329,33 @@ func TestComposeEnvVars(t *testing.T) {
 				t.Errorf("%s = %q, want %q", k, got[k], want[k])
 			}
 		}
+	}
+}
+
+// Redis has no authentication without REDIS_PASSWORD: EXPOSE_SERVICES only
+// exposes it once a password is set.
+func TestComposeEnvVarsRedisExposedOnlyWithPassword(t *testing.T) {
+	for _, tc := range []struct {
+		name, content        string
+		port, bind, password string
+	}{
+		{"local, no password", "", "127.0.0.1:6380:6379", "127.0.0.1", ""},
+		{"exposed, no password", "EXPOSE_SERVICES=true\n", "127.0.0.1:6380:6379", "127.0.0.1", ""},
+		{"local, password", "REDIS_PASSWORD=s3cret\n", "127.0.0.1:6380:6379", "127.0.0.1", "s3cret"},
+		{"exposed, password", "EXPOSE_SERVICES=true\nREDIS_PASSWORD=s3cret\n", "6380:6379", "0.0.0.0", "s3cret"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t, "UID=1\nGID=1\nREDIS_PORT=6380\n"+tc.content)
+			got, err := e.ComposeEnvVars("/data", "", []string{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got["REDIS_PORT"] != tc.port || got["REDIS_BIND_ADDRESS"] != tc.bind ||
+				got["REDIS_PASSWORD"] != tc.password || got["REDIS_LISTEN_PORT"] != "6380" {
+				t.Errorf("REDIS_PORT=%q REDIS_BIND_ADDRESS=%q REDIS_PASSWORD=%q REDIS_LISTEN_PORT=%q",
+					got["REDIS_PORT"], got["REDIS_BIND_ADDRESS"], got["REDIS_PASSWORD"], got["REDIS_LISTEN_PORT"])
+			}
+		})
 	}
 }
 

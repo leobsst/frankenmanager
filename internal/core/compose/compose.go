@@ -393,6 +393,28 @@ func phpMyAdminService(engines []string) []string {
 	return append(lines, "    networks:", "      - franken_network", "")
 }
 
+// redisAuth adds --requirepass when REDIS_PASSWORD is set. The container's
+// shell expands it ($$ escapes the compose interpolation), so the password
+// never lands in the compose file. Without it Redis runs as before, without
+// authentication, and stays on 127.0.0.1 (see env.Env.ComposeEnvVars).
+const redisAuth = `$${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}`
+
+// redisEnv hands REDIS_PASSWORD to the shell of the Redis container.
+var redisEnv = []string{"    environment:", "      REDIS_PASSWORD: ${REDIS_PASSWORD:-}"}
+
+// redisCommand runs redis-server with args from a shell expanding redisAuth,
+// through the image's entrypoint so that it still drops the root privileges.
+func redisCommand(args string) string {
+	return `    command: ["sh", "-c", "exec docker-entrypoint.sh redis-server ` + args + redisAuth + `"]`
+}
+
+// redisHealthcheck pings Redis with the redis-cli args, authenticated
+// through REDISCLI_AUTH when REDIS_PASSWORD is set: a refused ping fails.
+func redisHealthcheck(args string) []string {
+	return healthcheck(`["CMD-SHELL", "[ -z \"$$REDIS_PASSWORD\" ] || export REDISCLI_AUTH=\"$$REDIS_PASSWORD\"; `+
+		`redis-cli `+args+`ping | grep -q PONG"]`, "10s")
+}
+
 func redisService(production bool) []string {
 	lines := []string{
 		"  cache:",
@@ -401,14 +423,16 @@ func redisService(production bool) []string {
 		"    restart: always",
 	}
 	if production {
-		lines = append(lines, "    network_mode: host",
-			"    command: redis-server --port ${REDIS_LISTEN_PORT:-6379} --bind "+bindAddress)
-		lines = append(lines, healthcheck(`["CMD", "redis-cli", "-p", "${REDIS_LISTEN_PORT:-6379}", "ping"]`, "10s")...)
+		lines = append(lines, "    network_mode: host")
+		lines = append(lines, redisEnv...)
+		lines = append(lines, redisCommand("--port ${REDIS_LISTEN_PORT:-6379} --bind ${REDIS_BIND_ADDRESS:-127.0.0.1} "))
+		lines = append(lines, redisHealthcheck("-p ${REDIS_LISTEN_PORT:-6379} ")...)
 		return append(lines, "")
 	}
-	lines = append(lines, "    command: redis-server", "    ports:", "      - ${REDIS_PORT:-127.0.0.1:6379:6379}")
+	lines = append(lines, redisEnv...)
+	lines = append(lines, redisCommand(""), "    ports:", "      - ${REDIS_PORT:-127.0.0.1:6379:6379}")
 	lines = append(lines, devNetwork...)
-	lines = append(lines, healthcheck(`["CMD", "redis-cli", "ping"]`, "10s")...)
+	lines = append(lines, redisHealthcheck("")...)
 	return append(lines, "")
 }
 

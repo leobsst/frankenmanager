@@ -79,7 +79,7 @@ func TestClient(t *testing.T) {
 		}
 		return "-ERR unknown\r\n"
 	})
-	c, err := Dial(context.Background(), addr)
+	c, err := Dial(context.Background(), addr, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,5 +109,39 @@ func TestClient(t *testing.T) {
 	}
 	if cmds := got(); strings.Join(cmds[1], " ") != "SCAN 0 MATCH * COUNT 50" {
 		t.Errorf("commands = %v", cmds)
+	}
+}
+
+// Dial authenticates first when a password is given, and fails when Redis
+// refuses it.
+func TestDialAuth(t *testing.T) {
+	reply := func(args []string) string {
+		switch {
+		case args[0] == "AUTH" && len(args) == 2 && args[1] == "s3cret":
+			return "+OK\r\n"
+		case args[0] == "AUTH":
+			return "-WRONGPASS invalid username-password pair or user is disabled.\r\n"
+		}
+		return ":1\r\n"
+	}
+
+	addr, got := fakeRedis(t, reply)
+	c, err := Dial(context.Background(), addr, "s3cret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if n, err := c.Delete([]string{"k"}); n != 1 || err != nil {
+		t.Errorf("Delete = %d, %v", n, err)
+	}
+	if cmds := got(); len(cmds) != 2 || strings.Join(cmds[0], " ") != "AUTH s3cret" {
+		t.Errorf("commands = %v", cmds)
+	}
+
+	addr, _ = fakeRedis(t, reply)
+	var rerr Error
+	if _, err := Dial(context.Background(), addr, "wrong"); !errors.As(err, &rerr) ||
+		!strings.Contains(err.Error(), "WRONGPASS") {
+		t.Errorf("wrong password: err = %v", err)
 	}
 }

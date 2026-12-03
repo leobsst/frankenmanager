@@ -79,9 +79,11 @@ services:
         max-size: "10m"
         max-file: "3"
     network_mode: host
-    command: redis-server --port ${REDIS_LISTEN_PORT:-6379} --bind ${BIND_ADDRESS:-127.0.0.1}
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    command: ["sh", "-c", "exec docker-entrypoint.sh redis-server --port ${REDIS_LISTEN_PORT:-6379} --bind ${REDIS_BIND_ADDRESS:-127.0.0.1} $${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"]
     healthcheck:
-      test: ["CMD", "redis-cli", "-p", "${REDIS_LISTEN_PORT:-6379}", "ping"]
+      test: ["CMD-SHELL", "[ -z \"$$REDIS_PASSWORD\" ] || export REDISCLI_AUTH=\"$$REDIS_PASSWORD\"; redis-cli -p ${REDIS_LISTEN_PORT:-6379} ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5

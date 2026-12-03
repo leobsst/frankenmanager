@@ -21,8 +21,9 @@ type Client struct {
 	r    *bufio.Reader
 }
 
-// Dial connects to the Redis server at addr (host:port).
-func Dial(ctx context.Context, addr string) (*Client, error) {
+// Dial connects to the Redis server at addr (host:port) and, when password
+// is not empty, authenticates with it (AUTH).
+func Dial(ctx context.Context, addr, password string) (*Client, error) {
 	var d net.Dialer
 	conn, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
@@ -33,7 +34,14 @@ func Dial(ctx context.Context, addr string) (*Client, error) {
 	} else {
 		_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
 	}
-	return &Client{conn: conn, r: bufio.NewReader(conn)}, nil
+	c := &Client{conn: conn, r: bufio.NewReader(conn)}
+	if password != "" {
+		if _, err := c.Do("AUTH", password); err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+	}
+	return c, nil
 }
 
 // Close closes the connection.

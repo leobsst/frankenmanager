@@ -370,6 +370,8 @@ func buildDefinitions() []Definition {
 		{Key: "REDIS_ENABLED", Description: i18n.N("Run a Redis cache server"),
 			Default: static("false"), Values: booleans, Apply: ApplyLive, Service: "redis"},
 		{Key: "REDIS_PORT", Description: i18n.N("Redis port"), Default: static("6379"), Validate: validatePort, Apply: ApplyRecreate},
+		{Key: "REDIS_PASSWORD", Description: i18n.N("Redis password (empty: no authentication, Redis then stays on 127.0.0.1 even with EXPOSE_SERVICES)"),
+			Secret: true, Apply: ApplyRecreate},
 
 		{Key: "SOKETI_ENABLED", Description: i18n.N("Run a Soketi WebSocket server at wss://ws.frankenmanager.test"),
 			Default: static("false"), Values: booleans, Apply: ApplyLive, Service: "soketi"},

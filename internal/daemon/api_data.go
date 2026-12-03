@@ -31,7 +31,7 @@ func redisClient(ctx context.Context, ws *Workspace) (*redis.Client, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	c, err := redis.Dial(ctx, net.JoinHostPort("127.0.0.1", port))
+	c, err := redis.Dial(ctx, net.JoinHostPort("127.0.0.1", port), ws.Env.Get("REDIS_PASSWORD"))
 	if err != nil {
 		return nil, i18n.Errorf("Redis does not answer: %v", err)
 	}

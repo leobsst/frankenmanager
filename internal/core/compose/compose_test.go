@@ -70,6 +70,29 @@ func TestWritePHPMyAdminConfigInDevelopmentOnly(t *testing.T) {
 	}
 }
 
+// Redis requires REDIS_PASSWORD when it is set, read by the container's
+// shell rather than written in the file, and listens in production on
+// REDIS_BIND_ADDRESS (127.0.0.1 without a password), not on the
+// BIND_ADDRESS of the other services.
+func TestRedisServiceAuthentication(t *testing.T) {
+	for _, production := range []bool{false, true} {
+		got := strings.Join(redisService(production), "\n")
+		for _, want := range []string{
+			"      REDIS_PASSWORD: ${REDIS_PASSWORD:-}",
+			`$${REDIS_PASSWORD:+--requirepass \"$$REDIS_PASSWORD\"}"]`,
+			`export REDISCLI_AUTH=\"$$REDIS_PASSWORD\"`,
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("production=%v: missing %q in:\n%s", production, want, got)
+			}
+		}
+		if production && (!strings.Contains(got, "--bind ${REDIS_BIND_ADDRESS:-127.0.0.1}") ||
+			strings.Contains(got, "${BIND_ADDRESS")) {
+			t.Errorf("production Redis must bind REDIS_BIND_ADDRESS:\n%s", got)
+		}
+	}
+}
+
 // The reverse proxy mounts the static sites and the projects root only
 // when there are static hosts.
 func TestCaddyServiceStaticSites(t *testing.T) {

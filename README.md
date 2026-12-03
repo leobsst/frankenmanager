@@ -1320,6 +1320,7 @@ frankenmanager completion powershell >> $PROFILE
 | `PGADMIN_PORT` | `8081` | pgAdmin port |
 | `REDIS_ENABLED` | `false` | Run the Redis cache container |
 | `REDIS_PORT` | `6379` | Redis port |
+| `REDIS_PASSWORD` | (empty) | Redis password (`requirepass`); never generated. Without it Redis has no authentication and stays on `127.0.0.1`, even with `EXPOSE_SERVICES=true` |
 | `SOKETI_ENABLED` | `false` | Run the Soketi WebSocket server (see [WebSocket server (Soketi)](#websocket-server-soketi)) |
 | `SOKETI_PORT` | `6001` | Soketi port the PHP apps reach (browsers use `wss://ws.frankenmanager.test`) |
 | `SOKETI_DEFAULT_APP_ID` | (auto-generated) | Soketi default app ID |
@@ -1352,6 +1353,8 @@ frankenmanager completion powershell >> $PROFILE
 | `EXTRA_APT_PACKAGES_<version>` | (empty) | Extra apt packages for one PHP version only (e.g. `EXTRA_APT_PACKAGES_84`), merged with `EXTRA_APT_PACKAGES` |
 | `EXTRA_COMPOSER_PACKAGES` | (empty) | Extra global Composer packages to install in the PHP image, space-separated, for every PHP version |
 | `EXTRA_COMPOSER_PACKAGES_<version>` | (empty) | Extra global Composer packages for one PHP version only (e.g. `EXTRA_COMPOSER_PACKAGES_84`), merged with `EXTRA_COMPOSER_PACKAGES` |
+
+`EXPOSE_SERVICES=true` exposes Redis only when `REDIS_PASSWORD` is set: Redis is shared by every project (sessions, cache, queues) and has no authentication without it, so it otherwise stays on `127.0.0.1`. To reach it from the network, run `frankenmanager configuration set REDIS_PASSWORD <password>` then `stop`/`start`: Redis then requires that password (also on `127.0.0.1`), so set it in your apps too (e.g. `REDIS_PASSWORD` in a Laravel `.env`). The dashboard uses it on its own.
 
 ### Base Image (Alpine / Trixie)
 
@@ -1431,7 +1434,7 @@ Changing a password (`configuration set MARIADB_ROOT_PASSWORD ...`) is applied t
 On such a server, run `frankenmanager configuration set APP_ENV prod` (then `stop`/`start`) to enable:
 
 - Production Docker Compose configuration (host networking, containers run as `UID`:`GID`)
-- MariaDB, MySQL, PostgreSQL, Redis and the S3 gateway listen on their configured port (`DB_PORT`, `MYSQL_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`) and, like in development, on `127.0.0.1` only unless `EXPOSE_SERVICES=true` (then on every interface: protect them with a firewall)
+- MariaDB, MySQL, PostgreSQL, Redis and the S3 gateway listen on their configured port (`DB_PORT`, `MYSQL_PORT`, `POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT`) and, like in development, on `127.0.0.1` only unless `EXPOSE_SERVICES=true` (then on every interface: protect them with a firewall; Redis only once `REDIS_PASSWORD` is set)
 - No phpMyAdmin/pgAdmin, nothing served at `https://localhost`
 - PHP OPCache enabled
 - `expose_php` disabled
