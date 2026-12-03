@@ -10,13 +10,15 @@
 // LaunchAgent) run through it so that macOS attributes them to the app and
 // shows "FrankenManager" in Login Items, instead of the name on the code
 // signing certificate. It only replaces itself with the CLI, with the same
-// arguments.
+// arguments; opened without any (a double click, `open -a FrankenManager`),
+// with `dashboard`: the dashboard opens in the browser, signed in.
 package main
 
 import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // cliName is the CLI next to the app.
@@ -38,6 +40,16 @@ func cliPath(exe string) (string, error) {
 		dir = filepath.Dir(dir)
 	}
 	return filepath.Join(dir, cliName), nil
+}
+
+// cliArgs are the arguments of the CLI for the arguments of the app (args[0]
+// its path): the same, or `dashboard` when the app is opened as an app,
+// without any (older macOS add a -psn_ process serial number).
+func cliArgs(args []string) []string {
+	if len(args) < 2 || len(args) == 2 && strings.HasPrefix(args[1], "-psn_") {
+		return []string{"dashboard"}
+	}
+	return args[1:]
 }
 
 func main() {

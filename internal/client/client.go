@@ -119,6 +119,18 @@ func (c *Client) Version(ctx context.Context) (string, error) {
 	return h.Version, c.Do(ctx, http.MethodGet, "/api/health", nil, &h)
 }
 
+// LaunchCode returns a one-time code that signs the dashboard of this
+// machine in, valid once for a minute: the page reads it in the fragment
+// of its URL (#launch=<code>). Only the socket and the daemon token get
+// one.
+func (c *Client) LaunchCode(ctx context.Context) (string, error) {
+	var l daemon.Launch
+	if err := c.Do(ctx, http.MethodPost, "/api/v1/auth/launch", nil, &l); err != nil {
+		return "", err
+	}
+	return l.Code, nil
+}
+
 // Running reports whether the daemon answers.
 func (c *Client) Running(ctx context.Context) bool {
 	_, err := c.Version(ctx)

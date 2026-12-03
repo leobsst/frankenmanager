@@ -42,8 +42,12 @@ func (c AccessConfig) PasswordSet() bool { return c.PasswordHash != "" }
 
 // Timings of the sessions and of the protection against guessing.
 var (
-	// sessionIdle is how long an unused session stays valid.
+	// sessionIdle is how long an unused session of the remote access stays
+	// valid, localIdle one of this machine: its token never leaves it, and
+	// signing in again needs this machine (a click, the password, the CLI).
+	// Every use starts the delay again.
 	sessionIdle = 30 * 24 * time.Hour
+	localIdle   = 365 * 24 * time.Hour
 	// touchEvery bounds the writes of the last use of a session.
 	touchEvery = time.Minute
 	// maxFailures wrong passwords from an address lock it for lockFor.
@@ -211,14 +215,38 @@ func (s *Server) session(token, ip string) *store.Session {
 		return nil
 	}
 	now := time.Now()
-	if now.Sub(sess.LastSeen) > sessionIdle {
+	if now.Sub(sess.LastSeen) > idleOf(sess) {
 		_, _ = st.RemoveSession(sess.ID)
+		s.streams.end(sess.ID)
 		return nil
 	}
 	if now.Sub(sess.LastSeen) > touchEvery || sess.IP != ip {
 		_ = st.TouchSession(sess.ID, ip, now)
 	}
 	return &sess
+}
+
+// sessionValid reports whether the session of token is still valid,
+// without counting a use (an open stream re-checks it on each heartbeat).
+func (s *Server) sessionValid(token string) bool {
+	if token == "" || s.OpenStore == nil {
+		return false
+	}
+	st, err := s.OpenStore()
+	if err != nil {
+		return false
+	}
+	defer func() { _ = st.Close() }()
+	sess, ok, err := st.SessionByToken(hashToken(token))
+	return err == nil && ok && time.Since(sess.LastSeen) <= idleOf(sess)
+}
+
+// idleOf is how long sess stays valid unused.
+func idleOf(sess store.Session) time.Duration {
+	if sess.Remote {
+		return sessionIdle
+	}
+	return localIdle
 }
 
 // logAccess records a connection event.
@@ -243,7 +271,10 @@ var publicPaths = map[string]bool{
 	"/api/v1/auth":       true,
 	"/api/v1/auth/login": true,
 	"/api/v1/auth/local": true,
-	"/api/v1/auth/pair":  true,
+	// Refused outside the dashboard listener (approvalGuard)
+	"/api/v1/auth/approval":       true,
+	"/api/v1/auth/approval/claim": true,
+	"/api/v1/auth/pair":           true,
 }
 
 // streamPaths are the routes a browser opens without custom headers (event

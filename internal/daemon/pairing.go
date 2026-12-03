@@ -57,11 +57,17 @@ type pairingCodes struct {
 // add records a new code valid until now+pairingTTL and returns its text
 // and id.
 func (p *pairingCodes) add(now time.Time) (code, id string, expires time.Time) {
+	return p.addFor(now, pairingTTL)
+}
+
+// addFor records a new code valid until now+ttl and returns its text and
+// id: the launch codes of the dashboard (see launch.go) live shorter.
+func (p *pairingCodes) addFor(now time.Time, ttl time.Duration) (code, id string, expires time.Time) {
 	b := make([]byte, pairingCodeBytes)
 	_, _ = rand.Read(b)
 	code = base64.RawURLEncoding.EncodeToString(b)
 	id = randomHex(8)
-	expires = now.Add(pairingTTL)
+	expires = now.Add(ttl)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.prune(now)

@@ -14,7 +14,7 @@ func run(args []string, stderr io.Writer) int {
 	if err == nil {
 		var cli string
 		if cli, err = cliPath(exe); err == nil {
-			err = syscall.Exec(cli, append([]string{cli}, args[1:]...), os.Environ())
+			err = syscall.Exec(cli, append([]string{cli}, cliArgs(args)...), os.Environ())
 		}
 	}
 	fmt.Fprintf(stderr, "frankenmanager-agent: %v\n", err)

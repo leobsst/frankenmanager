@@ -26,8 +26,11 @@ func newDashboardCmd(a *app) *cobra.Command {
 The dashboard answers at https://frankenmanager.test, and at
 https://<CLI_ALIAS>.test (https://fkm.test by default), on this machine
 only: these names are not given to the LAN DNS server, and the page signs in
-by calling the daemon on 127.0.0.1, which no other device reaches. Typed in
-the browser, they open the dashboard without any password.
+by calling the daemon on 127.0.0.1, which no other device reaches. This
+command opens it signed in, with a one-time launch code valid for a minute.
+Opened otherwise (a bookmark, a typed address), the page signs in once you
+allow it in a window of this machine, or with the password. The session then
+lasts up to a year without use.
 
 Before the stack runs, the dashboard answers at
 https://127.0.0.1:DASHBOARD_HTTPS_PORT. From another device, use the remote
@@ -35,7 +38,7 @@ access (DASHBOARD_ACCESS), with the password.
 
 Examples:
     frankenmanager dashboard           # Open it
-    frankenmanager dashboard --print   # Print its address only`),
+    frankenmanager dashboard --print   # Print its address, with a launch code`),
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return a.openDashboard(cmd.Context(), printOnly) },
 	}
@@ -53,18 +56,31 @@ func (a *app) openDashboard(ctx context.Context, printOnly bool) error {
 		return err
 	}
 	// The daemon serves the dashboard: started if it does not run
-	if _, _, err := a.ensureDaemon(ctx, dir); err != nil {
+	c, _, err := a.ensureDaemon(ctx, dir)
+	if err != nil {
 		return err
 	}
 	url := a.dashboardURL(e, dir)
-	a.log.Success(i18n.Tf("Dashboard: %s", url))
+	// The page signs in with a one-time code, made over the socket and
+	// passed in the fragment of its URL, which no server receives
+	launch := url
+	if code, err := c.LaunchCode(ctx); err != nil {
+		a.log.Warning(i18n.Tf("No launch code (%v): the dashboard will not sign in by itself.", err))
+	} else {
+		launch = url + "#launch=" + code
+	}
 	if printOnly {
+		a.log.Success(i18n.Tf("Dashboard: %s", launch))
+		if launch != url {
+			a.log.Info(i18n.T("This address signs in once, within a minute."))
+		}
 		return nil
 	}
-	cmd := platform.OpenURLCommand(url)
+	a.log.Success(i18n.Tf("Dashboard: %s", url))
+	cmd := platform.OpenURLCommand(launch)
 	platform.AsRealUser(cmd)
 	if err := cmd.Start(); err != nil {
-		a.log.Warning(i18n.Tf("Could not open the browser (%v): open the address above.", err))
+		a.log.Warning(i18n.Tf("Could not open the browser (%v): open this address within a minute: %s", err, launch))
 		return nil
 	}
 	go func() { _ = cmd.Wait() }()

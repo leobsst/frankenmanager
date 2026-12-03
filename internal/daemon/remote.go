@@ -15,8 +15,11 @@ import (
 
 // remoteListener is the HTTPS server of the remote access, while it runs.
 type remoteListener struct {
-	mu   sync.Mutex
-	srv  *http.Server
+	mu  sync.Mutex
+	srv *http.Server
+	// end cancels the context of its requests: the open streams end with
+	// the remote access, which Shutdown alone waits for
+	end  context.CancelFunc
 	addr string // what it listens on, to restart it on a change
 	cert string // the certificate files it serves, idem
 }
@@ -25,10 +28,13 @@ func (l *remoteListener) stop() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.srv != nil {
+		l.end()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = l.srv.Shutdown(ctx)
-		l.srv, l.addr, l.cert = nil, "", ""
+		if err := l.srv.Shutdown(ctx); err != nil {
+			_ = l.srv.Close()
+		}
+		l.srv, l.end, l.addr, l.cert = nil, nil, "", ""
 	}
 }
 
@@ -94,14 +100,15 @@ func (s *Server) ReloadAccess() {
 		s.logf("remote access is off: %v", err)
 		return
 	}
+	reqCtx, end := context.WithCancel(ctx)
 	srv := &http.Server{
 		Handler:           s.remoteGuard(s.routes()),
 		ReadHeaderTimeout: 10 * time.Second,
 		TLSConfig:         &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}},
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+		BaseContext:       func(net.Listener) context.Context { return reqCtx },
 	}
 	s.remote.mu.Lock()
-	s.remote.srv, s.remote.addr, s.remote.cert = srv, addr, certFile+"\n"+keyFile
+	s.remote.srv, s.remote.end, s.remote.addr, s.remote.cert = srv, end, addr, certFile+"\n"+keyFile
 	s.remote.mu.Unlock()
 	s.logf("remote access (%s) listening on https://%s", cfg.Mode, ln.Addr())
 	go func() {

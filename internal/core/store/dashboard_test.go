@@ -73,6 +73,17 @@ func TestSessions(t *testing.T) {
 		t.Errorf("sessions = %+v", list)
 	}
 
+	// A remote session expires sooner than one of this machine
+	day := 24 * time.Hour
+	check(t, s.AddSession(Session{ID: "remote", Remote: true, Created: now, LastSeen: now.Add(-40 * day)}, "hash-r"))
+	check(t, s.AddSession(Session{ID: "local", Created: now, LastSeen: now.Add(-40 * day)}, "hash-l"))
+	check(t, s.AddSession(Session{ID: "old", Created: now, LastSeen: now.Add(-400 * day)}, "hash-o"))
+	check(t, s.RemoveIdleSessions(now.Add(-30*day), now.Add(-365*day)))
+	if list, _ := s.Sessions(); len(list) != 1 || list[0].ID != "local" {
+		t.Errorf("sessions = %+v", list)
+	}
+	check(t, s.RemoveSessions(time.Time{}))
+
 	for i := range accessLogSize + 5 {
 		check(t, s.LogAccess(AccessEntry{At: now, IP: "10.0.0.1", Event: "login", Device: string(rune('a' + i%26))}))
 	}

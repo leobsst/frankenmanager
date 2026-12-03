@@ -72,6 +72,9 @@ func (s *Server) routeTable() []route {
 		{"GET /api/v1/auth", s.authState},
 		{"POST /api/v1/auth/login", s.login},
 		{"POST /api/v1/auth/local", s.localLogin},
+		{"POST /api/v1/auth/launch", s.createLaunch},
+		{"POST /api/v1/auth/approval", s.createApproval},
+		{"POST /api/v1/auth/approval/claim", s.claimApproval},
 		{"POST /api/v1/auth/pairing", s.createPairing},
 		{"POST /api/v1/auth/pair", s.pair},
 		{"POST /api/v1/auth/logout", s.logout},
@@ -723,7 +726,9 @@ func (s *Server) setSetting(w http.ResponseWriter, r *http.Request) {
 				if err := ws.Store.RemoveSessions(time.Time{}); err != nil {
 					return nil, err
 				}
+				s.streams.endAll()
 				s.pairings.clear()
+				s.approvals.clear()
 			}
 			s.ReloadAccess()
 			res.Hint = ""

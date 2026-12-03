@@ -1353,6 +1353,16 @@
       "short": "Le daemon ne répond pas",
       "retrying": "{error} Nouvelle tentative automatique en cours…"
     },
+    "launch": {
+      "title": "Connexion sur cette machine",
+      "approval": {
+        "help": "Cliquez ci-dessous, puis autorisez ce navigateur dans la fenêtre que FrankenManager ouvre sur cette machine.",
+        "ask": "Autoriser depuis cette machine",
+        "waiting": "Vérifiez que la fenêtre FrankenManager de cette machine affiche ce code, puis cliquez sur Autoriser."
+      },
+      "or": "ou",
+      "cli": "Ou lancez {cmd} dans un terminal : il ouvre le dashboard connecté."
+    },
     "errors": {
       "config": "config.json : {status}",
       "localRefused": "Connexion locale refusée ({status})."

@@ -112,10 +112,12 @@ func (s *Server) logs(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
 
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	lines := make(chan LogLine, subscriberBuffer)
+	// The followers end (done) before they are waited for
 	var wg sync.WaitGroup
+	defer wg.Wait()
+	ctx, alive, done := s.stream(r)
+	defer done()
+	lines := make(chan LogLine, subscriberBuffer)
 	for _, n := range names {
 		wg.Add(1)
 		go func() {
@@ -125,7 +127,6 @@ func (s *Server) logs(w http.ResponseWriter, r *http.Request) {
 			lw.flush()
 		}()
 	}
-	defer wg.Wait()
 
 	tick := time.NewTicker(heartbeat)
 	defer tick.Stop()
@@ -134,8 +135,14 @@ func (s *Server) logs(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+			if !alive() {
+				return
+			}
 			fmt.Fprint(w, ": ping\n\n")
 		case l := <-lines:
+			if ctx.Err() != nil {
+				return
+			}
 			data, err := json.Marshal(l)
 			if err != nil {
 				continue

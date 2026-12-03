@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/leobsst/frankenmanager/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/desktop"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/core/updater"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -47,6 +48,12 @@ type Server struct {
 	// RootCAPath returns the PEM file of the mkcert root CA, whose
 	// fingerprint the pairing QR code carries; nil when unknown
 	RootCAPath func(ctx context.Context) (string, error)
+	// Ask shows a yes/no question in the desktop session of this machine,
+	// and CanAsk tells whether it can (desktop.Ask, desktop.Available):
+	// the dashboard of this machine signs in once its user allows it there
+	// (approval.go). Nil: no such sign-in.
+	Ask    func(ctx context.Context, q desktop.Question) (bool, error)
+	CanAsk func() bool
 	// UI holds the pages of the dashboard (web/embedded/dist), nil when the
 	// build has none; HTTPSPort is the port of the HTTPS listener on
 	// 127.0.0.1 that serves them with the API (see dashboardGuard)
@@ -65,6 +72,9 @@ type Server struct {
 	accessCfg atomic.Pointer[AccessConfig]
 	limiter   limiter
 	pairings  pairingCodes
+	launches  pairingCodes // the launch codes of the dashboard (launch.go)
+	approvals approvals    // the sign-in requests waiting for an answer (approval.go)
+	streams   streamSet
 	remote    remoteListener
 	updates   updateCache
 }
@@ -217,14 +227,91 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 // clients notice a lost daemon.
 const heartbeat = 25 * time.Second
 
+// streamSet holds the open streams (events, logs) signed in by a session,
+// by session ID, to end them when the session ends.
+type streamSet struct {
+	mu   sync.Mutex
+	next uint64
+	open map[string]map[uint64]context.CancelFunc
+}
+
+// add records the cancel function of a stream of session; remove forgets it.
+func (st *streamSet) add(session string, cancel context.CancelFunc) (remove func()) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.open == nil {
+		st.open = map[string]map[uint64]context.CancelFunc{}
+	}
+	if st.open[session] == nil {
+		st.open[session] = map[uint64]context.CancelFunc{}
+	}
+	st.next++
+	id := st.next
+	st.open[session][id] = cancel
+	return func() {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		delete(st.open[session], id)
+		if len(st.open[session]) == 0 {
+			delete(st.open, session)
+		}
+	}
+}
+
+// end ends the streams of session: revoked, or signed out.
+func (st *streamSet) end(session string) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	for _, cancel := range st.open[session] {
+		cancel()
+	}
+	delete(st.open, session)
+}
+
+// endAll ends the streams of every session: a new password signs every
+// device out.
+func (st *streamSet) endAll() {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	for _, streams := range st.open {
+		for _, cancel := range streams {
+			cancel()
+		}
+	}
+	st.open = nil
+}
+
+// stream returns the context of a stream opened by r, done when the client
+// leaves and, for a client signed in with a session, when that session is
+// revoked, signed out or removed by a new password. alive checks the
+// session again (on each heartbeat: it may have expired, or been removed
+// by another process); done releases the stream. The clients without
+// session (the socket, the daemon token) keep their stream.
+func (s *Server) stream(r *http.Request) (ctx context.Context, alive func() bool, done func()) {
+	ctx, cancel := context.WithCancel(r.Context())
+	rq := requesterOf(r)
+	if rq.session == nil {
+		return ctx, func() bool { return true }, cancel
+	}
+	remove := s.streams.add(rq.session.ID, cancel)
+	alive = func() bool { return s.sessionValid(rq.token) }
+	// Revoked between the guard and add: end already
+	if !alive() {
+		cancel()
+	}
+	return ctx, alive, func() { remove(); cancel() }
+}
+
 // events streams the bus to the client as Server-Sent Events until it
-// leaves.
+// leaves, or its session ends.
 func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		writeError(w, http.StatusInternalServerError, i18n.T("Streaming is not supported."))
 		return
 	}
+	ctx, alive, done := s.stream(r)
+	defer done()
 	ch, cancel := s.Bus.Subscribe()
 	defer cancel()
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -237,12 +324,17 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	defer tick.Stop()
 	for {
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case <-tick.C:
+			if !alive() {
+				return
+			}
 			fmt.Fprint(w, ": ping\n\n")
 		case m, ok := <-ch:
-			if !ok {
+			// A message and the end may be ready together: nothing after
+			// the end
+			if !ok || ctx.Err() != nil {
 				return
 			}
 			data, err := json.Marshal(m.Data)

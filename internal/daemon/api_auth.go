@@ -27,13 +27,17 @@ type AuthState struct {
 	// SessionRequired tells that this client must sign in
 	SessionRequired bool `json:"session_required"`
 	Authenticated   bool `json:"authenticated"`
+	// LocalApproval tells the dashboard of this machine that it can sign in
+	// once allowed in a dialog of this machine (POST /api/v1/auth/approval)
+	LocalApproval bool `json:"local_approval"`
 }
 
 func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 	cfg, rq := s.access(), requesterOf(r)
 	st := AuthState{Mode: cfg.Mode, PasswordSet: cfg.PasswordSet(), LocalAuth: cfg.LocalAuth,
 		RemotePort: cfg.RemotePort, RemoteActive: s.remote.running() != "", Remote: rq.remote,
-		SessionRequired: rq.remote || rq.dashboard || (cfg.LocalAuth && cfg.PasswordSet())}
+		SessionRequired: rq.remote || rq.dashboard || (cfg.LocalAuth && cfg.PasswordSet()),
+		LocalApproval:   rq.dashboard && (!cfg.LocalAuth || !cfg.PasswordSet()) && s.canAsk()}
 	if st.SessionRequired {
 		st.Authenticated = s.session(sessionToken(r, rq.remote || rq.dashboard), rq.ip) != nil
 	}
@@ -44,7 +48,10 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 // Secure on the remote access); an empty token removes it.
 func setSessionCookie(w http.ResponseWriter, token string, secure bool) {
 	c := &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: secure,
-		SameSite: http.SameSiteStrictMode, MaxAge: int(sessionIdle.Seconds())}
+		SameSite: http.SameSiteStrictMode, MaxAge: int(localIdle.Seconds())}
+	if secure {
+		c.MaxAge = int(sessionIdle.Seconds())
+	}
 	if token == "" {
 		c.MaxAge = -1
 	}
@@ -101,7 +108,7 @@ func (s *Server) openSession(w http.ResponseWriter, rq requester, device, event 
 		return nil
 	}
 	defer func() { _ = st.Close() }()
-	_ = st.RemoveSessions(now.Add(-sessionIdle))
+	_ = st.RemoveIdleSessions(now.Add(-sessionIdle), now.Add(-localIdle))
 	token := randomHex(32)
 	sess := store.Session{ID: randomHex(8), Device: device, IP: rq.ip, Remote: rq.remote, Created: now.UTC(), LastSeen: now.UTC()}
 	if err := st.AddSession(sess, hashToken(token)); err != nil {
@@ -118,7 +125,9 @@ func (s *Server) openSession(w http.ResponseWriter, rq requester, device, event 
 
 // localLogin signs in the dashboard of this machine without the password:
 // only through the HTTPS listener on 127.0.0.1, from a dashboard origin
-// (dashboardGuard), which only a browser of this machine reaches. With
+// (dashboardGuard, against CSRF and DNS rebinding), and with a launch code
+// made over the socket by `frankenmanager dashboard` (see launch.go): the
+// headers alone are no proof, any local process sends them. With
 // DASHBOARD_LOCAL_AUTH, the password is required: POST /api/v1/auth/login.
 func (s *Server) localLogin(w http.ResponseWriter, r *http.Request) {
 	rq := requesterOf(r)
@@ -128,6 +137,17 @@ func (s *Server) localLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if cfg := s.access(); cfg.LocalAuth && cfg.PasswordSet() {
 		writeError(w, http.StatusForbidden, i18n.T("The dashboard password is required on this machine too (DASHBOARD_LOCAL_AUTH)."))
+		return
+	}
+	var req struct {
+		Code string `json:"code"`
+	}
+	// No body is no code
+	if r.ContentLength != 0 && !readJSON(w, r, &req) {
+		return
+	}
+	if _, ok := s.launches.take(req.Code, time.Now()); !ok {
+		writeError(w, http.StatusUnauthorized, i18n.T("Missing or expired launch code: open the dashboard with 'frankenmanager dashboard'."))
 		return
 	}
 	device := r.UserAgent()
@@ -149,6 +169,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 			_, _ = st.RemoveSession(sess.ID)
 			_ = st.Close()
 		}
+		s.streams.end(sess.ID)
 		s.logAccess(rq, "logout", sess.Device)
 	}
 	setSessionCookie(w, "", rq.remote)
@@ -196,6 +217,7 @@ func (s *Server) revokeSession(w http.ResponseWriter, r *http.Request) {
 	case !ok:
 		writeError(w, http.StatusNotFound, i18n.T("Session not found."))
 	default:
+		s.streams.end(r.PathValue("id"))
 		s.logAccess(requesterOf(r), "revoked", r.PathValue("id"))
 		writeJSON(w, http.StatusOK, struct{}{})
 	}
@@ -275,7 +297,9 @@ func (s *Server) setPassword(w http.ResponseWriter, r *http.Request) {
 		if err := ws.Store.RemoveSessions(time.Time{}); err != nil {
 			return nil, err
 		}
+		s.streams.endAll()
 		s.pairings.clear()
+		s.approvals.clear()
 		s.logAccess(rq, "password_changed", r.UserAgent())
 		ws.Stack.Log.Success(i18n.T("Dashboard password changed: every device is signed out."))
 		s.ReloadAccess()

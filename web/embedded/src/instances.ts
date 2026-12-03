@@ -32,7 +32,7 @@ function save(list: Instance[]): Promise<void> {
   return Promise.resolve()
 }
 
-const HOME_STATE = { loading: 'loading', ready: 'ready', login: 'signIn', error: 'offline' } as const
+const HOME_STATE = { loading: 'loading', ready: 'ready', login: 'signIn', launch: 'signIn', error: 'offline' } as const
 
 export const webPlatform: InstancePlatform = {
   kind: 'web',

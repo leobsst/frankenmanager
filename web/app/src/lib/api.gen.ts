@@ -215,6 +215,9 @@ export interface paths {
          *     the stream open every 25 s.
          *     A slow client may miss messages: read the operation again.
          *
+         *     A stream opened with a session ends when that session does (revoked, signed out,
+         *     expired, or every session removed by a new password), and with the remote access.
+         *
          *     EventSource sends no header: pass the token as `access_token` instead,
          *     accepted on the streams and downloads only.
          */
@@ -551,7 +554,7 @@ export interface paths {
          * @description Sends `event: log` with a `LogLine` for each line of the containers, starting
          *     with their last `tail` lines, until the client leaves. The lines of several
          *     containers interleave as they come. Like `/api/v1/events`, the token may be
-         *     passed as `access_token`.
+         *     passed as `access_token`, and a stream opened with a session ends with it.
          */
         get: {
             parameters: {
@@ -2455,6 +2458,155 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a one-time launch code for the dashboard of this machine
+         * @description On the socket and on 127.0.0.1:DASHBOARD_PORT with the daemon token only (elsewhere: 404). `frankenmanager dashboard` opens the page with the code in the URL fragment (`#launch=<code>`), which the page exchanges at POST /api/v1/auth/local. The code holds 128 random bits (URL-safe base64), is valid 60 seconds and once, and is kept hashed in the memory of the daemon only; at most 5 codes are valid at once, a new one replaces the oldest.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The code. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Launch"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the user of this machine to let the dashboard sign in
+         * @description On https://127.0.0.1:DASHBOARD_HTTPS_PORT only, from the page of https://frankenmanager.test or https://<CLI_ALIAS>.test (Origin checked; elsewhere, or without Origin: 404). The daemon shows a dialog in the desktop session of this machine (macOS dialog, zenity or a notification on Linux, a message box on Windows) with a 4-digit code that the page shows too, Deny by default. The answer holds that code and a secret token that claims the session at POST /api/v1/auth/approval/claim. The dialog waits 60 seconds. One request waits at a time (409 while another does); a denial makes the next one wait 10 seconds (429). 503 when this machine cannot show a dialog (`local_approval` of GET /api/v1/auth is false). Refused (403) with DASHBOARD_LOCAL_AUTH and a password.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The request, waiting for its answer. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Approval"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/approval/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait for the answer to a sign-in request
+         * @description Same listener and Origin as POST /api/v1/auth/approval. Waits for the answer at most 25 seconds: 202 while the dialog waits (ask again), the session once allowed (once: its token, sent then as Authorization: Bearer; no cookie), 403 denied, 503 the dialog could not be shown, 410 over (no answer in time, already claimed, unknown token).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The token of POST /api/v1/auth/approval. */
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Allowed, signed in. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            token: string;
+                            session: components["schemas"]["Session"];
+                        };
+                    };
+                };
+                /** @description No answer yet. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            state: "pending";
+                        };
+                    };
+                };
+                403: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                410: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/local": {
         parameters: {
             query?: never;
@@ -2466,7 +2618,7 @@ export interface paths {
         put?: never;
         /**
          * Sign in the dashboard of this machine
-         * @description On https://127.0.0.1:DASHBOARD_HTTPS_PORT only, from the page of https://frankenmanager.test or https://<CLI_ALIAS>.test (Origin checked): opens a session without the password and answers its token, sent then as Authorization: Bearer. No cookie. Refused (403) with DASHBOARD_LOCAL_AUTH and a password, which then signs in with POST /api/v1/auth/login. Elsewhere, or without Origin: 404.
+         * @description On https://127.0.0.1:DASHBOARD_HTTPS_PORT only, from the page of https://frankenmanager.test or https://<CLI_ALIAS>.test (Origin checked), with a launch code of POST /api/v1/auth/launch: opens a session without the password and answers its token, sent then as Authorization: Bearer. No cookie. 401 without a valid code (missing, expired or used). Refused (403) with DASHBOARD_LOCAL_AUTH and a password, which then signs in with POST /api/v1/auth/login. Elsewhere, or without Origin: 404.
          */
         post: {
             parameters: {
@@ -2475,7 +2627,14 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @description The launch code. */
+                        code?: string;
+                    };
+                };
+            };
             responses: {
                 /** @description Signed in. */
                 200: {
@@ -2489,6 +2648,7 @@ export interface paths {
                         };
                     };
                 };
+                401: components["responses"]["Error"];
                 403: components["responses"]["Error"];
                 404: components["responses"]["Error"];
             };
@@ -3333,6 +3493,8 @@ export interface components {
             remote: boolean;
             session_required: boolean;
             authenticated: boolean;
+            /** @description The dashboard of this machine can sign in once allowed in a dialog of this machine (POST /api/v1/auth/approval). Always false elsewhere. */
+            local_approval: boolean;
         };
         Session: {
             id: string;
@@ -3448,6 +3610,19 @@ export interface components {
                     addresses: string[];
                 }[];
             };
+        };
+        Approval: {
+            /** @description 4 digits, shown by the page and in the dialog: not a secret. */
+            code: string;
+            /** @description Claims the session (POST /api/v1/auth/approval/claim). Secret. */
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        Launch: {
+            code: string;
+            /** Format: date-time */
+            expires_at: string;
         };
         Pairing: {
             /** @description Tells which code a `paired` event is about; not secret. */

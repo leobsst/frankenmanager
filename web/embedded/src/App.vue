@@ -8,6 +8,7 @@ import { uiLocale } from '@app/i18n'
 import { bindNotifier } from '@app/composables/useFm'
 import { useApplyPrefs } from '@app/composables/usePrefs'
 import { currentInstance, INSTANCES_PATH } from '@app/lib/instances'
+import LocalSignIn from './LocalSignIn.vue'
 import SignIn from './SignIn.vue'
 import { installed, setupServiceWorker } from './pwa'
 import { boot, session } from './session'
@@ -53,6 +54,8 @@ watch(
   <UApp :locale="uiLocale" :toaster="{ position: 'bottom-right', max: 4 }">
     <RouterView v-if="!waitsForHome" />
     <SignIn v-else-if="session.phase === 'login'" />
+    <!-- This machine without a session: a click in a dialog of this machine, the password, or the CLI. -->
+    <LocalSignIn v-else-if="session.phase === 'launch'" />
     <div v-else class="grid min-h-dvh place-items-center bg-muted p-6">
       <div v-if="session.phase === 'error'" class="max-w-md space-y-4 text-center">
         <UIcon name="i-lucide-plug-zap" class="mx-auto size-10 text-error" />

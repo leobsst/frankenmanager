@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -34,5 +35,24 @@ func TestCLIPath(t *testing.T) {
 	}
 	if _, err := cliPath(filepath.Join(root, "missing")); err == nil {
 		t.Error("missing executable accepted")
+	}
+}
+
+// Opened as an app, it opens the dashboard; started with arguments (the
+// LaunchAgents), it passes them as they are.
+func TestCLIArgs(t *testing.T) {
+	app := "/usr/local/bin/frankenmanager/FrankenManager.app/Contents/MacOS/frankenmanager-agent"
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{app}, "dashboard"},
+		{[]string{app, "-psn_0_12345"}, "dashboard"},
+		{[]string{app, "dns", "watch"}, "dns watch"},
+		{[]string{app, "--version"}, "--version"},
+	} {
+		if got := strings.Join(cliArgs(c.args), " "); got != c.want {
+			t.Errorf("cliArgs(%q) = %q, want %q", c.args, got, c.want)
+		}
 	}
 }

@@ -1353,6 +1353,16 @@
       "short": "The daemon is not responding",
       "retrying": "{error} Retrying automatically…"
     },
+    "launch": {
+      "title": "Sign in on this machine",
+      "approval": {
+        "help": "Click below, then allow this browser in the window that FrankenManager opens on this machine.",
+        "ask": "Allow from this machine",
+        "waiting": "Check that the FrankenManager window on this machine shows this code, then click Allow."
+      },
+      "or": "or",
+      "cli": "Or run {cmd} in a terminal: it opens the dashboard signed in."
+    },
     "errors": {
       "config": "config.json: {status}",
       "localRefused": "Local sign-in refused ({status})."

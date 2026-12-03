@@ -748,6 +748,14 @@ func (s *Store) RemoveSessions(before time.Time) error {
 	return err
 }
 
+// RemoveIdleSessions removes the sessions of the remote access last used
+// before remote, and the others last used before local.
+func (s *Store) RemoveIdleSessions(remote, local time.Time) error {
+	_, err := s.db.Exec("DELETE FROM dashboard_sessions WHERE last_seen < ? OR (remote AND last_seen < ?)",
+		local.Unix(), remote.Unix())
+	return err
+}
+
 // AccessEntry is a connection event of the dashboard.
 type AccessEntry struct {
 	At     time.Time `json:"at"`
