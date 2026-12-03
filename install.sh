@@ -95,20 +95,25 @@ if ! fetch_asset "$ASSET" "${TMP_DIR}/${ASSET}"; then
   exit 1
 fi
 
-# Check the archive against the published checksums before installing it
-if fetch_asset SHA256SUMS.txt "${TMP_DIR}/SHA256SUMS.txt"; then
-  EXPECTED=$(awk -v name="$ASSET" '$2 == name { print $1 }' "${TMP_DIR}/SHA256SUMS.txt")
-  if command -v sha256sum >/dev/null 2>&1; then
-    ACTUAL=$(sha256sum "${TMP_DIR}/${ASSET}" | awk '{ print $1 }')
-  else
-    ACTUAL=$(shasum -a 256 "${TMP_DIR}/${ASSET}" | awk '{ print $1 }')
-  fi
-  if [ -z "$EXPECTED" ] || [ "$EXPECTED" != "$ACTUAL" ]; then
-    echo "Checksum mismatch for ${ASSET}: the download is corrupted or was tampered with."
-    exit 1
-  fi
+# Check the archive against the published checksums before installing it:
+# no checksum, no install
+if ! fetch_asset SHA256SUMS.txt "${TMP_DIR}/SHA256SUMS.txt"; then
+  echo "Could not download SHA256SUMS.txt for v${VERSION}: the archive cannot be verified, nothing was installed."
+  exit 1
+fi
+EXPECTED=$(awk -v name="$ASSET" '$2 == name || $2 == "*" name { print $1; exit }' "${TMP_DIR}/SHA256SUMS.txt")
+if [ -z "$EXPECTED" ]; then
+  echo "SHA256SUMS.txt has no checksum for ${ASSET}: the archive cannot be verified, nothing was installed."
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  ACTUAL=$(sha256sum "${TMP_DIR}/${ASSET}" | awk '{ print $1 }')
 else
-  echo "Warning: no SHA256SUMS.txt for v${VERSION}, the archive is not verified."
+  ACTUAL=$(shasum -a 256 "${TMP_DIR}/${ASSET}" | awk '{ print $1 }')
+fi
+if [ "$(printf '%s' "$EXPECTED" | tr 'A-F' 'a-f')" != "$ACTUAL" ]; then
+  echo "Checksum mismatch for ${ASSET}: the download is corrupted or was tampered with."
+  exit 1
 fi
 
 tar -xzf "${TMP_DIR}/${ASSET}" -C "$TMP_DIR"

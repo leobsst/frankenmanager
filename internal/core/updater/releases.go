@@ -126,7 +126,7 @@ func (u *Updater) Changelog(ctx context.Context) (Changelog, error) {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
 		} `json:"assets"`
-	}](ctx, u.Client, u.urls(u.ReleasesURL, releasesPath))
+	}](ctx, u.client(), u.urls(u.ReleasesURL, releasesPath))
 	if err != nil {
 		return Changelog{}, err
 	}

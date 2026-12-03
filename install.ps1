@@ -82,16 +82,19 @@
 
         $Archive = Get-Asset $Asset
 
-        # Check the archive against the published checksums before installing it
-        $Sums = $null
-        try { $Sums = Get-Asset 'SHA256SUMS.txt' } catch { Write-Warning "No SHA256SUMS.txt for v${Version}: the archive is not verified." }
-        if ($Sums) {
-            $Line = Get-Content $Sums | Where-Object { ($_ -split '\s+')[1] -eq $Asset } | Select-Object -First 1
-            $Expected = if ($Line) { ($Line -split '\s+')[0].ToLower() } else { '' }
-            $Actual = (Get-FileHash -Algorithm SHA256 -Path $Archive).Hash.ToLower()
-            if (-not $Expected -or $Expected -ne $Actual) {
-                throw "Checksum mismatch for ${Asset}: the download is corrupted or was tampered with."
-            }
+        # Check the archive against the published checksums before installing
+        # it: no checksum, no install
+        try { $Sums = Get-Asset 'SHA256SUMS.txt' } catch {
+            throw "Could not download SHA256SUMS.txt for v${Version}: the archive cannot be verified, nothing was installed."
+        }
+        $Line = Get-Content $Sums | Where-Object { ($_ -split '\s+')[1] -in @($Asset, "*$Asset") } | Select-Object -First 1
+        $Expected = if ($Line) { ($Line -split '\s+')[0].ToLower() } else { '' }
+        if (-not $Expected) {
+            throw "SHA256SUMS.txt has no checksum for ${Asset}: the archive cannot be verified, nothing was installed."
+        }
+        $Actual = (Get-FileHash -Algorithm SHA256 -Path $Archive).Hash.ToLower()
+        if ($Expected -ne $Actual) {
+            throw "Checksum mismatch for ${Asset}: the download is corrupted or was tampered with."
         }
 
         # tar.exe ships with Windows 10 1803 and later

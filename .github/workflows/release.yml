@@ -16,6 +16,21 @@ name: Release
 # admin check below is a step of this file, which a copy of it pushed to
 # another branch could drop; the environment rule is enforced by GitHub.
 #
+# Release signing (core): the RELEASE_SIGNING_KEY secret, in the "release"
+# environment, is a PKCS#8 PEM Ed25519 private key. With it, create-release
+# signs the version and SHA256SUMS.txt into SHA256SUMS.txt.sig (go run
+# ./cmd/release sign), which `frankenmanager update` verifies for the tag it
+# installs once releasePublicKey
+# (internal/core/updater/updater.go) holds the matching public key; the
+# archive is then checked against SHA256SUMS.txt before it is installed.
+# Generate the pair once, outside the repository:
+#   openssl genpkey -algorithm ed25519 -out release-signing.pem
+#   openssl pkey -in release-signing.pem -pubout -outform DER | tail -c 32 | base64
+# The first command's file goes, whole, into the secret; the second prints
+# the base64 public key for releasePublicKey. Add the secret before setting
+# releasePublicKey: without it nothing is signed (a warning), and once
+# releasePublicKey is set, a missing or different key fails the release.
+#
 # What is released (the "components" input):
 #   core         the daemon (API, CLI, embedded dashboard): a GitHub release vX.Y.Z
 #   core+mobile  both, each from its own version
@@ -467,6 +482,15 @@ jobs:
           sparse-checkout: install.ps1
           sparse-checkout-cone-mode: false
 
+      # install.ps1 refuses an archive without its checksum: the real
+      # SHA256SUMS.txt is only written by create-release
+      - name: Write the checksums install.ps1 checks
+        shell: pwsh
+        run: |
+          $Name = 'frankenmanager-windows-x86_64.tar.gz'
+          $Hash = (Get-FileHash -Algorithm SHA256 -Path $Name).Hash.ToLower()
+          Set-Content -Path SHA256SUMS.txt -Value "$Hash  $Name"
+
       - name: Install with install.ps1
         shell: pwsh
         env:
@@ -503,6 +527,27 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
           ls -la
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+
+      # SHA256SUMS.txt.sig, published with the other assets: `update` checks
+      # it when the updater holds a release public key (see the top of this
+      # file). Without the RELEASE_SIGNING_KEY secret nothing is signed, which
+      # the command refuses once the updater has a key
+      # The version is signed with the checksums: `update` refuses them under
+      # any other tag
+      - name: Sign the checksums
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          VERSION: ${{ needs.authorize.outputs.version }}
+        run: |
+          go run ./cmd/release sign -version "$VERSION" release-assets/SHA256SUMS.txt
+          if [ ! -f release-assets/SHA256SUMS.txt.sig ]; then
+            echo "::warning::SHA256SUMS.txt is NOT signed: add the RELEASE_SIGNING_KEY secret to the release environment (see the top of release.yml)."
+          fi
 
       - name: Extract CHANGELOG for version
         id: changelog

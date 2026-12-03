@@ -37,6 +37,8 @@ Examples:
 				return err
 			}
 			u := a.deps.Updater(dir, a.log)
+			// --verbose tells when the release signature is not checked
+			u.Verbose = a.verbose
 			if !check {
 				// A running dashboard daemon is restarted on the new version
 				u.DaemonRunning = client.New(dir).Running

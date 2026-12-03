@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -40,14 +42,46 @@ func respond(code int, body []byte) *http.Response {
 }
 
 const (
-	apiURL      = "https://api.test/releases/latest"
-	downloadURL = "https://dl.test/frankenmanager-macos-arm64.tar.gz"
+	apiURL       = "https://api.test/releases/latest"
+	downloadURL  = "https://dl.test/frankenmanager-macos-arm64.tar.gz"
+	checksumsURL = "https://dl.test/SHA256SUMS.txt"
+	signatureURL = "https://dl.test/SHA256SUMS.txt.sig"
+	archiveName  = "frankenmanager-macos-arm64.tar.gz"
 )
 
+// releaseJSON is a release with an archive for Linux and macOS arm64
+// (downloadURL), and its checksums (checksumsURL).
 func releaseJSON(tag string) []byte {
-	return []byte(`{"tag_name": "` + tag + `", "name": "FrankenManager ` + tag + `", "assets": [
-		{"name": "frankenmanager-linux-x86_64.tar.gz", "browser_download_url": "https://dl.test/linux"},
-		{"name": "frankenmanager-macos-arm64.tar.gz", "browser_download_url": "` + downloadURL + `"}]}`)
+	return releaseWith(tag, map[string]string{
+		"frankenmanager-linux-x86_64.tar.gz": "https://dl.test/linux",
+		archiveName:                          downloadURL,
+		"SHA256SUMS.txt":                     checksumsURL,
+	})
+}
+
+// releaseWith is a release with assets, name -> URL.
+func releaseWith(tag string, assets map[string]string) []byte {
+	var list []string
+	for name, url := range assets {
+		list = append(list, `{"name": "`+name+`", "browser_download_url": "`+url+`"}`)
+	}
+	slices.Sort(list)
+	return []byte(`{"tag_name": "` + tag + `", "name": "FrankenManager ` + tag + `", "assets": [` +
+		strings.Join(list, ",") + `]}`)
+}
+
+// checksums is the SHA256SUMS.txt of a release whose macOS arm64 archive is
+// body.
+func checksums(body []byte) []byte {
+	sum := sha256.Sum256(body)
+	return []byte(strings.Repeat("0", 64) + "  frankenmanager-linux-x86_64.tar.gz\n" +
+		hex.EncodeToString(sum[:]) + "  " + archiveName + "\n")
+}
+
+// publish serves body as the macOS arm64 archive, with its checksums.
+func publish(f *fakeHTTP, body []byte) {
+	f.responses[downloadURL] = respond(200, body)
+	f.responses[checksumsURL] = respond(200, checksums(body))
 }
 
 // entry is a file of a test archive; a link when link is set.
@@ -172,7 +206,7 @@ func TestFetch(t *testing.T) {
 	u, f, _ := newUpdater(t)
 	f.responses[apiURL] = respond(200, releaseJSON("v1.3.0"))
 	r, err := u.Fetch(context.Background())
-	want := Release{Version: "1.3.0", DownloadURL: downloadURL, Name: "FrankenManager v1.3.0"}
+	want := Release{Version: "1.3.0", DownloadURL: downloadURL, Name: "FrankenManager v1.3.0", ChecksumsURL: checksumsURL}
 	if err != nil || r != want {
 		t.Fatalf("got %+v, %v", r, err)
 	}
@@ -342,7 +376,7 @@ func TestUpdate(t *testing.T) {
 		"notes.txt": "kept",
 	})
 	f.responses[apiURL] = respond(200, releaseJSON("v1.3.0"))
-	f.responses[downloadURL] = respond(200, archive(t,
+	publish(f, archive(t,
 		entry{name: "frankenmanager/", dir: true},
 		entry{name: "frankenmanager/frankenmanager", body: "new exe", mode: 0o4777},
 		entry{name: "frankenmanager/FrankenManager.app/Contents/MacOS/agent", body: "new agent", mode: 0o755},
@@ -449,7 +483,7 @@ func TestUpdateRejectsBadArchives(t *testing.T) {
 			dir := filepath.Dir(u.Exe)
 			writeFiles(t, dir, map[string]string{BundleName: "old exe"})
 			f.responses[apiURL] = respond(200, releaseJSON("v1.3.0"))
-			f.responses[downloadURL] = respond(200, archive(t, tc.entries...))
+			publish(f, archive(t, tc.entries...))
 			if u.Update(context.Background(), false) {
 				t.Fatal("update succeeded")
 			}
@@ -469,6 +503,7 @@ func TestUpdateRejectsBadArchives(t *testing.T) {
 func TestUpdateDownloadAndPermissionErrors(t *testing.T) {
 	u, f, log := newUpdater(t)
 	f.responses[apiURL] = respond(200, releaseJSON("v1.3.0"))
+	f.responses[checksumsURL] = respond(200, checksums(nil))
 	f.responses[downloadURL] = respond(404, nil)
 	if u.Update(context.Background(), false) || log.Lines[len(log.Lines)-1] != "error: Download failed: HTTP Error 404: Not Found" {
 		t.Errorf("log = %v", log.Lines)
@@ -567,7 +602,7 @@ func newRelease(t *testing.T, u *Updater, f *fakeHTTP) {
 	t.Helper()
 	writeFiles(t, filepath.Dir(u.Exe), map[string]string{BundleName: "old exe"})
 	f.responses[apiURL] = respond(200, releaseJSON("v1.3.0"))
-	f.responses[downloadURL] = respond(200, archive(t,
+	publish(f, archive(t,
 		entry{name: "frankenmanager/", dir: true},
 		entry{name: "frankenmanager/frankenmanager", body: "new exe", mode: 0o755},
 	))

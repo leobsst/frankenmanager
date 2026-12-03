@@ -10,6 +10,15 @@
 //	pack       archive the staged bundles into <out>/assets, with the bare executables
 //	checksums  write <out>/assets/SHA256SUMS.txt
 //
+// sign writes FILE.sig, the base64 Ed25519 signature of the version and
+// FILE (updater.SignedRelease), with the PKCS#8 PEM private key in
+// RELEASE_SIGNING_KEY (CI: the release.yml secret):
+//
+//	go run ./cmd/release sign -version 1.2.3 release-assets/SHA256SUMS.txt
+//
+// Without the key, it signs nothing, which only fails once the updater
+// holds a release public key: its updates would refuse the release.
+//
 // The archive timestamps come from SOURCE_DATE_EPOCH when set (CI: the
 // commit time), otherwise now.
 package main
@@ -25,6 +34,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/leobsst/frankenmanager/internal/core/updater"
 	"github.com/leobsst/frankenmanager/internal/release"
 )
 
@@ -37,7 +47,10 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: release all|stage|pack|checksums [-version V] [-out DIR] [-targets LIST]")
+		return errors.New("usage: release all|stage|pack|checksums [-version V] [-out DIR] [-targets LIST], or release sign -version V FILE")
+	}
+	if args[0] == "sign" {
+		return sign(args[1:])
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	version := fs.String("version", "", "version to stamp, e.g. 1.2.3 (a leading v is ignored)")
@@ -105,6 +118,38 @@ func run(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("unknown command %q", args[0])
+}
+
+// sign signs the file FILE, the checksums of release -version, with
+// RELEASE_SIGNING_KEY.
+func sign(args []string) error {
+	fs := flag.NewFlagSet("sign", flag.ContinueOnError)
+	ver := fs.String("version", "", "the version released, without the v (X.Y.Z)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	args = fs.Args()
+	if len(args) != 1 || *ver == "" {
+		return errors.New("usage: release sign -version X.Y.Z FILE (key in RELEASE_SIGNING_KEY)")
+	}
+	key := os.Getenv("RELEASE_SIGNING_KEY")
+	if key == "" {
+		if updater.ReleasePublicKey() != "" {
+			return errors.New("RELEASE_SIGNING_KEY is not set, but the updater has a release public key: " +
+				"it would refuse an unsigned release")
+		}
+		fmt.Printf("RELEASE_SIGNING_KEY is not set: %s is not signed\n", args[0])
+		return nil
+	}
+	pub, err := release.Sign(args[0], *ver, []byte(key), updater.ReleasePublicKey())
+	if err != nil {
+		return err
+	}
+	fmt.Printf("signed %s.sig (public key %s)\n", args[0], pub)
+	if updater.ReleasePublicKey() == "" {
+		fmt.Println("the updater has no release public key yet: set releasePublicKey to it to have updates check the signature")
+	}
+	return nil
 }
 
 func sourceDate() (time.Time, error) {

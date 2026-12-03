@@ -12,14 +12,20 @@ package updater
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
@@ -55,6 +61,12 @@ const (
 	// BundleName is the directory inside release archives, and the name of
 	// the executable inside it.
 	BundleName = "frankenmanager"
+	// ChecksumsName is the release asset listing the SHA-256 of every other
+	// asset ("<hex>  <name>" lines, sha256sum's format); SignatureName is
+	// the base64 Ed25519 signature of SignedRelease: the version, then the
+	// exact bytes of ChecksumsName.
+	ChecksumsName = "SHA256SUMS.txt"
+	SignatureName = ChecksumsName + ".sig"
 
 	// CacheFile caches the last GitHub lookup in the data directory. A
 	// successful lookup is kept CacheTTL; while it is stale, a failed one
@@ -83,6 +95,13 @@ const (
 	apiTimeout      = 10 * time.Second
 	downloadTimeout = 10 * time.Minute
 	userAgent       = "FrankenManager"
+	// maxChecksumsSize and maxSignatureSize bound the small assets read in
+	// memory: a few lines, a base64 signature of 64 bytes.
+	maxChecksumsSize = 1 << 16
+	maxSignatureSize = 1 << 10
+	// maxRedirects is the limit of http.Client's default redirect policy,
+	// which httpsOnly replaces.
+	maxRedirects = 10
 	// stagingName is the directory, inside the install directory (same
 	// filesystem, so the swap is a rename), where the archive is extracted.
 	stagingName = ".frankenmanager-update"
@@ -97,11 +116,47 @@ type Logger interface {
 	Error(msg string)
 }
 
+// releasePublicKey is the base64 of the raw 32-byte Ed25519 public key
+// whose private half signs SHA256SUMS.txt in CI (release.yml, secret
+// RELEASE_SIGNING_KEY). Set: `update` refuses a release whose
+// SHA256SUMS.txt.sig is missing or does not verify. Empty: the checksums
+// are still required, but their signature is not checked.
+//
+// To set it, generate the key pair once, keep the private key out of the
+// repository (it only goes into the RELEASE_SIGNING_KEY secret of the
+// "release" environment), and paste the output of the second command here:
+//
+//	openssl genpkey -algorithm ed25519 -out release-signing.pem
+//	openssl pkey -in release-signing.pem -pubout -outform DER | tail -c 32 | base64
+//
+// Add the secret first: `go run ./cmd/release sign` fails a release whose
+// updater holds a key without the matching secret. The release holding the
+// key is installed by updaters without one; it checks the releases after.
+const releasePublicKey = "X+2pDitKuLtMLzhVZtjxFv/8KICKCgWXJcZmgsDZHYY="
+
+// SignedRelease is what SignatureName signs: a line naming the version
+// (without its "v"), then the exact bytes of the checksums. The version ties
+// the checksums, hence the archives, to the tag they were built for: the
+// signed assets of an older release cannot be offered again as a newer one.
+func SignedRelease(version string, sums []byte) []byte {
+	head := "FrankenManager release " + strings.TrimLeft(version, "v") + "\n"
+	return append([]byte(head), sums...)
+}
+
+// ReleasePublicKey is releasePublicKey, for the release tooling
+// (cmd/release sign checks the secret against it).
+func ReleasePublicKey() string { return releasePublicKey }
+
 // Release is a GitHub release, as cached in CacheFile.
 type Release struct {
 	Version     string `json:"version"`
 	DownloadURL string `json:"download_url"`
 	Name        string `json:"name"`
+	// ChecksumsURL and SignatureURL are the release's ChecksumsName and
+	// SignatureName assets, empty when it has none. Not cached: Update
+	// always looks the release up again.
+	ChecksumsURL string `json:"-"`
+	SignatureURL string `json:"-"`
 }
 
 // Updater checks for and installs releases. Every field is replaceable in
@@ -121,6 +176,12 @@ type Updater struct {
 	Repos []string
 	Log   Logger
 	Now   func() time.Time
+	// PublicKey verifies the signature of the release checksums
+	// (releasePublicKey); empty: not checked
+	PublicKey string
+	// Verbose logs that the signature is not checked, when PublicKey is
+	// empty (--verbose)
+	Verbose bool
 	// Spawn starts exe with args, detached (the cache refresh).
 	Spawn func(exe string, args ...string) error
 	// RunSync runs exe's SyncResourcesCommand and returns its exit code.
@@ -152,7 +213,8 @@ func New(dataDir string, log Logger) *Updater {
 		ARM64Hardware: platform.ARM64Hardware(),
 		DataDir:       dataDir,
 		Exe:           exe,
-		Client:        http.DefaultClient,
+		Client:        &http.Client{CheckRedirect: httpsOnly},
+		PublicKey:     releasePublicKey,
 		APIURL:        APIURL,
 		ReleasesURL:   ReleasesURL,
 		Repos:         []string{Repo},
@@ -288,7 +350,7 @@ func (u *Updater) Fetch(ctx context.Context) (Release, error) {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
 		} `json:"assets"`
-	}](ctx, u.Client, u.urls(u.APIURL, latestPath))
+	}](ctx, u.client(), u.urls(u.APIURL, latestPath))
 	if err != nil {
 		return Release{}, err
 	}
@@ -297,9 +359,13 @@ func (u *Updater) Fetch(ctx context.Context) (Release, error) {
 	}
 	r := Release{Version: strings.TrimLeft(*data.TagName, "v"), Name: data.Name}
 	for _, a := range data.Assets {
-		if a.Name == archive {
+		switch a.Name {
+		case archive:
 			r.DownloadURL = a.URL
-			break
+		case ChecksumsName:
+			r.ChecksumsURL = a.URL
+		case SignatureName:
+			r.SignatureURL = a.URL
 		}
 	}
 	if r.DownloadURL == "" {
@@ -444,7 +510,7 @@ func (u *Updater) Update(ctx context.Context, force bool) bool {
 			return false
 		}
 	}
-	if err := u.install(ctx, latest.DownloadURL, dir); err != nil {
+	if err := u.install(ctx, latest, dir); err != nil {
 		if !errors.Is(err, errDownload) {
 			if errors.Is(err, fs.ErrPermission) {
 				u.Log.Error(i18n.T("Permission denied. Try running with sudo/administrator privileges."))
@@ -526,9 +592,21 @@ func (u *Updater) exeName() string {
 // errDownload marks a download failure, already reported.
 var errDownload = errors.New("download failed")
 
-// install downloads and extracts the archive in a staging directory inside
-// dir, then swaps every entry of the bundle into dir.
-func (u *Updater) install(ctx context.Context, url, dir string) error {
+// install downloads the archive of r in a staging directory inside dir,
+// checks it against the release checksums, extracts it, then swaps every
+// entry of the bundle into dir. Nothing in dir changes before the archive
+// is verified.
+func (u *Updater) install(ctx context.Context, r Release, dir string) error {
+	name, err := ArchiveName(u.GOOS, u.GOARCH, u.ARM64Hardware)
+	if err != nil {
+		return err
+	}
+	// Before the archive: an unverifiable release is not even downloaded
+	want, err := u.expectedChecksum(ctx, r, name)
+	if err != nil {
+		return err
+	}
+
 	staging := filepath.Join(dir, stagingName)
 	if err := os.RemoveAll(staging); err != nil {
 		return err
@@ -539,14 +617,86 @@ func (u *Updater) install(ctx context.Context, url, dir string) error {
 	defer func() { _ = os.RemoveAll(staging) }()
 
 	archive := filepath.Join(staging, "release.tar.gz")
-	if !u.download(ctx, url, archive) {
+	got, ok := u.download(ctx, r.DownloadURL, archive)
+	if !ok {
 		return errDownload
+	}
+	if !bytes.Equal(got, want) {
+		return i18n.Errorf("Checksum mismatch for %s: the download is corrupted or was tampered with. Nothing was installed.", name)
 	}
 	bundle, err := ExtractBundle(archive, filepath.Join(staging, "extracted"), u.exeName())
 	if err != nil {
 		return err
 	}
 	return swap(bundle, dir)
+}
+
+// expectedChecksum returns the SHA-256 the release checksums give the
+// asset name. With a PublicKey, the checksums are only trusted once their
+// signature verifies for r.Version, the version the release lookup
+// announced. A missing file, signature or line is an error: the
+// archive is never installed unverified.
+func (u *Updater) expectedChecksum(ctx context.Context, r Release, name string) ([]byte, error) {
+	if r.ChecksumsURL == "" {
+		return nil, i18n.Errorf("The release %s publishes no %s: its archive cannot be verified, update cancelled.", r.Version, ChecksumsName)
+	}
+	sums, err := u.fetchSmall(ctx, r.ChecksumsURL, maxChecksumsSize)
+	if err != nil {
+		return nil, i18n.Errorf("Could not download %s: %v", ChecksumsName, err)
+	}
+	if u.PublicKey == "" {
+		if u.Verbose {
+			u.Log.Warning(i18n.Tf("This build has no release public key: the signature of %s is not checked.", ChecksumsName))
+		}
+	} else {
+		if r.SignatureURL == "" {
+			return nil, i18n.Errorf("The release %s is not signed (no %s): update cancelled.", r.Version, SignatureName)
+		}
+		sig, err := u.fetchSmall(ctx, r.SignatureURL, maxSignatureSize)
+		if err != nil {
+			return nil, i18n.Errorf("Could not download %s: %v", SignatureName, err)
+		}
+		if err := verifySignature(u.PublicKey, SignedRelease(r.Version, sums), sig); err != nil {
+			return nil, err
+		}
+	}
+	sum, ok := checksumOf(sums, name)
+	if !ok {
+		return nil, i18n.Errorf("%s has no checksum for %s: update cancelled.", ChecksumsName, name)
+	}
+	return sum, nil
+}
+
+// verifySignature checks sig, the base64 Ed25519 signature of signed
+// (SignedRelease), with publicKey, the base64 of a raw 32-byte Ed25519
+// public key.
+func verifySignature(publicKey string, signed, sig []byte) error {
+	pub, err := base64.StdEncoding.DecodeString(strings.TrimSpace(publicKey))
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		return i18n.NewError("The release public key of this build is invalid: update cancelled.")
+	}
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
+	if err != nil || len(raw) != ed25519.SignatureSize || !ed25519.Verify(pub, signed, raw) {
+		return i18n.Errorf("Invalid signature of %s: the release was not signed by FrankenManager, update cancelled.", ChecksumsName)
+	}
+	return nil
+}
+
+// checksumOf returns the SHA-256 of name in sums, sha256sum's output
+// ("<hex>  <name>", or "<hex> *<name>" in binary mode).
+func checksumOf(sums []byte, name string) ([]byte, bool) {
+	for line := range strings.Lines(string(sums)) {
+		fields := strings.Fields(line)
+		if len(fields) != 2 || strings.TrimPrefix(fields[1], "*") != name {
+			continue
+		}
+		sum, err := hex.DecodeString(fields[0])
+		if err != nil || len(sum) != sha256.Size {
+			return nil, false
+		}
+		return sum, true
+	}
+	return nil, false
 }
 
 // ExtractBundle unpacks a release archive into dest and returns its bundle
@@ -563,40 +713,113 @@ func ExtractBundle(archive, dest, exeName string) (string, error) {
 	return bundle, nil
 }
 
-// download saves url to dest, logging a failure as "Download failed: ...".
-func (u *Updater) download(ctx context.Context, url, dest string) bool {
-	u.Log.Info(i18n.Tf("Downloading from %s...", url))
+// download saves rawURL to dest and returns its SHA-256, logging a
+// failure as "Download failed: ...".
+func (u *Updater) download(ctx context.Context, rawURL, dest string) ([]byte, bool) {
+	u.Log.Info(i18n.Tf("Downloading from %s...", rawURL))
+	h := sha256.New()
 	err := func() error {
-		ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
-		defer cancel()
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-		if err != nil {
-			return err
-		}
-		req.Header.Set("User-Agent", userAgent)
-		res, err := u.Client.Do(req)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = res.Body.Close() }()
-		if res.StatusCode/100 != 2 {
-			return i18n.Errorf("HTTP Error %d: %s", res.StatusCode, httpError(res))
-		}
 		f, err := os.Create(dest)
 		if err != nil {
 			return err
 		}
-		if _, err := io.Copy(f, res.Body); err != nil {
-			_ = f.Close()
-			return err
+		err = u.get(ctx, rawURL, io.MultiWriter(f, h), -1)
+		if cerr := f.Close(); err == nil {
+			err = cerr
 		}
-		return f.Close()
+		return err
 	}()
 	if err != nil {
 		u.Log.Error(i18n.Tf("Download failed: %v", err))
-		return false
+		return nil, false
 	}
-	return true
+	return h.Sum(nil), true
+}
+
+// fetchSmall returns the body of rawURL, refused beyond limit bytes.
+func (u *Updater) fetchSmall(ctx context.Context, rawURL string, limit int64) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := u.get(ctx, rawURL, &buf, limit); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// get copies the body of rawURL, an https URL, into w, within
+// downloadTimeout; more than limit bytes is an error (no limit when
+// negative).
+func (u *Updater) get(ctx context.Context, rawURL string, w io.Writer, limit int64) error {
+	if err := requireHTTPS(rawURL); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	res, err := u.client().Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode/100 != 2 {
+		return i18n.Errorf("HTTP Error %d: %s", res.StatusCode, httpError(res))
+	}
+	if limit < 0 {
+		_, err = io.Copy(w, res.Body)
+		return err
+	}
+	n, err := io.Copy(w, io.LimitReader(res.Body, limit+1))
+	if err == nil && n > limit {
+		err = i18n.Errorf("%s is larger than %d bytes", rawURL, limit)
+	}
+	return err
+}
+
+// requireHTTPS refuses any URL but https: a release is never downloaded
+// in clear, where anyone on the path could replace it.
+func requireHTTPS(rawURL string) error {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || u.Host == "" {
+		return i18n.Errorf("refusing %s: release downloads must use https", rawURL)
+	}
+	return nil
+}
+
+// httpsOnly is the redirect policy of every request of the updater:
+// http.Client's default one (at most maxRedirects), and never to anything
+// but https.
+func httpsOnly(req *http.Request, via []*http.Request) error {
+	if len(via) >= maxRedirects {
+		return i18n.Errorf("stopped after %d redirects", maxRedirects)
+	}
+	if req.URL.Scheme != "https" {
+		return i18n.Errorf("refusing the redirect to %s: release downloads must use https", req.URL.Redacted())
+	}
+	return nil
+}
+
+// client is u.Client (http.DefaultClient when nil) with httpsOnly added
+// to its own redirect policy: an injected client cannot drop it.
+func (u *Updater) client() *http.Client {
+	base := u.Client
+	if base == nil {
+		base = http.DefaultClient
+	}
+	c := *base
+	own := base.CheckRedirect
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if err := httpsOnly(req, via); err != nil {
+			return err
+		}
+		if own != nil {
+			return own(req, via)
+		}
+		return nil
+	}
+	return &c
 }
 
 // extract unpacks a .tar.gz into dest. Everything stays inside dest
