@@ -15,6 +15,10 @@
 # - Android: the Android SDK (ANDROID_HOME, by default that of Android Studio) and a JDK (JAVA_HOME, by default that of
 #   Android Studio). The SDK Command-line Tools are installed when missing (android-tools.mjs), the emulators created
 #   when missing, on the newest system image installed (otherwise one is installed).
+# Simulators and emulators: one that exists is used, otherwise it is created. Its state is remembered, and put back
+# when the script ends (or fails, or is interrupted): left running if it was, stopped if it was not (including a
+# device created by the script), so that nothing keeps using the machine for nothing. An Android emulator that was
+# running is stopped for the run (its screen settings change) and started again at the end.
 # Leaves the native projects on the screenshot build: run `pnpm ios` / `pnpm android` before an archive.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -34,6 +38,30 @@ if android; then OUTS+=("$ANDROID_OUT"); fi
 for out in "${OUTS[@]}"; do
   for locale in "${LOCALES[@]}"; do mkdir -p "$out/$locale"; done
 done
+
+# --- State of the devices, put back when the script ends: the simulators (id) and whether each was booted before, the
+# emulators (name) that were running before. Filled below, before anything starts or stops them.
+IOS_IDS=(); IOS_WAS_BOOTED=()
+ANDROID_WAS_RUNNING=()
+restore_devices() {
+  local i
+  trap - EXIT INT TERM
+  if ios; then
+    for ((i = 0; i < ${#IOS_IDS[@]}; i++)); do
+      if [ "${IOS_WAS_BOOTED[$i]}" = 1 ]; then xcrun simctl boot "${IOS_IDS[$i]}" >/dev/null 2>&1 || true
+      else xcrun simctl shutdown "${IOS_IDS[$i]}" >/dev/null 2>&1 || true; fi
+    done
+  fi
+  if android; then
+    for ((i = 0; i < ${#ANDROID_WAS_RUNNING[@]}; i++)); do
+      echo "Starting ${ANDROID_WAS_RUNNING[$i]} again, as it was."
+      nohup "$ANDROID_HOME/emulator/emulator" -avd "${ANDROID_WAS_RUNNING[$i]}" >/dev/null 2>&1 &
+      disown || true
+    done
+  fi
+}
+trap restore_devices EXIT
+trap 'exit 130' INT TERM
 
 # --- iOS: key | simulator | screen to capture (duo: the iPhone Duo, both of its screens, see duo_capture)
 IOS_DEVICES=(
@@ -94,6 +122,9 @@ duo_lit() {
   return 1
 }
 
+# The simulator of this id is booted.
+simulator_booted() { xcrun simctl list devices | grep -F "$1" | grep -q '(Booted)'; }
+
 # Available simulator of this name (its id), created when there is none: Xcode updates drop the simulators of the runtimes
 # they remove. The model is the device type of the same name (`xcrun simctl list devicetypes`).
 simulator() {
@@ -136,6 +167,26 @@ emulator_avd() {
   ini "$config" hw.initialOrientation "$orientation"
   ini "$config" hw.keyboard yes
 }
+# The serial (emulator-5554) of the running emulator of this name, nothing when it is not running.
+emulator_serial() {
+  local adb="$ANDROID_HOME/platform-tools/adb" serial
+  [ -x "$adb" ] || return 0
+  for serial in $("$adb" devices | awk '/^emulator-/ && $2 == "device" { print $1 }'); do
+    if [ "$("$adb" -s "$serial" emu avd name 2>/dev/null | head -1 | tr -d '\r')" = "$1" ]; then echo "$serial"; return 0; fi
+  done
+}
+# An emulator running is remembered, then stopped: its settings are written below, and the run starts its own.
+stop_if_running() {
+  local avd=$1 serial i
+  serial=$(emulator_serial "$avd")
+  [ -n "$serial" ] || return 0
+  ANDROID_WAS_RUNNING+=("$avd")
+  echo "Emulator $avd is running ($serial): stopped for the run, started again at the end." >&2
+  "$ANDROID_HOME/platform-tools/adb" -s "$serial" emu kill >/dev/null 2>&1 || true
+  for i in $(seq 1 30); do [ -z "$(emulator_serial "$avd")" ] && return 0; sleep 1; done
+  echo "Emulator $avd did not stop." >&2; return 1
+}
+
 # Sets `key=value` in an emulator config.ini (replaced, or added).
 ini() {
   local file=$1 key=$2 value=$3
@@ -148,11 +199,12 @@ ini() {
 
 # --- Devices first: a missing model or tool stops the script before the builds (a few minutes).
 if ios; then
-  IOS_IDS=()
   for entry in "${IOS_DEVICES[@]}"; do
     IFS='|' read -r key name display <<< "$entry"
     id=$(simulator "$name") || exit 1
     IOS_IDS+=("$id")
+    # Before anything boots it: a simulator just created is shut down
+    if simulator_booted "$id"; then IOS_WAS_BOOTED+=(1); else IOS_WAS_BOOTED+=(0); fi
   done
 fi
 if android; then
@@ -174,6 +226,7 @@ if android; then
   fi
   for entry in "${ANDROID_DEVICES[@]}"; do
     IFS='|' read -r key avd size density orientation <<< "$entry"
+    stop_if_running "$avd" || exit 1
     emulator_avd "$avd" "$size" "$density" "$orientation" || exit 1
   done
 fi
