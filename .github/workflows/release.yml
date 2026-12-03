@@ -10,6 +10,12 @@ name: Release
 # The release (and its tag) is created with the token of whoever runs the
 # workflow, so GitHub shows them as its author.
 #
+# Every job that reads a secret runs in the "release" environment. Keep the
+# secrets there (Settings > Environments > release), NOT as repository
+# secrets, and restrict its "Deployment branches and tags" to main: the
+# admin check below is a step of this file, which a copy of it pushed to
+# another branch could drop; the environment rule is enforced by GitHub.
+#
 # What is released (the "components" input):
 #   core         the daemon (API, CLI, embedded dashboard): a GitHub release vX.Y.Z
 #   core+mobile  both, each from its own version
@@ -17,7 +23,8 @@ name: Release
 #                Connect (TestFlight), never submitted for review; then
 #                tagged mobile-vX.Y.Z. No GitHub release.
 #
-# Mobile setup (Settings > Secrets and variables > Actions):
+# Mobile setup (secrets in the "release" environment, variables in
+# Settings > Secrets and variables > Actions):
 #   secrets   ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8 (contents of the .p8
 #             file): an App Store Connect API key with the Admin role, which
 #             cloud signing needs to create the distribution certificate and
@@ -70,6 +77,7 @@ concurrency:
 jobs:
   authorize:
     name: Check release permission
+    environment: release
     runs-on: ubuntu-latest
     outputs:
       core: ${{ steps.version.outputs.core }}
@@ -304,6 +312,7 @@ jobs:
 
   macos:
     name: Sign, notarize and package macOS
+    environment: release
     needs: [authorize, build]
     runs-on: macos-latest
     env:
@@ -470,6 +479,7 @@ jobs:
 
   create-release:
     name: Create GitHub Release
+    environment: release
     needs: [authorize, build, macos, windows]
     runs-on: ubuntu-latest
     env:
@@ -622,6 +632,7 @@ jobs:
   # Apple has processed it, and is submitted for review by hand
   ios:
     name: Build and upload the iOS app
+    environment: release
     needs: authorize
     if: needs.authorize.outputs.mobile == 'true'
     # Image with Xcode 27 (macOS 27, arm64): the iOS 27 SDK
