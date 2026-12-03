@@ -36,12 +36,20 @@ func Dial(ctx context.Context, addr, password string) (*Client, error) {
 	}
 	c := &Client{conn: conn, r: bufio.NewReader(conn)}
 	if password != "" {
-		if _, err := c.Do("AUTH", password); err != nil {
+		if _, err := c.Do("AUTH", password); err != nil && !noPassword(err) {
 			_ = conn.Close()
 			return nil, err
 		}
 	}
 	return c, nil
+}
+
+// noPassword reports whether err is the answer of a Redis without password
+// to AUTH: REDIS_PASSWORD was just set, and Redis has not been recreated
+// with it yet (stack restart). It is still open: the client goes on.
+func noPassword(err error) bool {
+	var rerr Error
+	return errors.As(err, &rerr) && strings.Contains(string(rerr), "without any password configured")
 }
 
 // Close closes the connection.

@@ -32,7 +32,8 @@
     "gb": "{n} Go",
     "tb": "{n} To",
     "percent": "{n} %",
-    "hours": "{n} h"
+    "hours": "{n} h",
+    "days": "{n} j"
   },
   "nav": {
     "overview": "Vue d’ensemble",
@@ -895,7 +896,9 @@
       "version": "Version : {version} · uptime {uptime}",
       "clients": "Clients connectés : {clients} · Mémoire utilisée : {memory}",
       "hits": "Hits : {hits} · Misses : {misses}",
-      "listen": "Écoute sur {address} ({variable}) · conteneur {container}"
+      "listen": "Écoute sur {address} ({variable}) · conteneur {container}",
+      "authOn": "Authentification : mot de passe requis (REDIS_PASSWORD).",
+      "authOff": "Authentification : aucune. Redis reste sur 127.0.0.1, même avec EXPOSE_SERVICES."
     },
     "form": {
       "title": "Parcourir les clés",
@@ -917,6 +920,16 @@
     "drop": {
       "title": "Supprimer {key} ?",
       "description": "La clé et sa valeur seront supprimées du cache (DEL)."
+    },
+    "password": {
+      "title": "Mot de passe",
+      "description": "Une fois défini, Redis l’exige (requirepass). Sans mot de passe, Redis n’a pas d’authentification et reste sur 127.0.0.1, même avec EXPOSE_SERVICES.",
+      "label": "Mot de passe Redis (REDIS_PASSWORD)",
+      "placeholder": "Aucun mot de passe",
+      "generate": "Générer un mot de passe",
+      "remove": "Supprimer le mot de passe",
+      "hint": "Appliqué au redémarrage de la stack (Redis est recréé). Mettez le même mot de passe dans le REDIS_PASSWORD du .env de vos projets, sinon ils ne pourront plus se connecter.",
+      "pending": "Redémarrez la stack pour appliquer le nouveau mot de passe."
     }
   },
   "s3": {

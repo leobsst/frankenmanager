@@ -144,4 +144,19 @@ func TestDialAuth(t *testing.T) {
 		!strings.Contains(err.Error(), "WRONGPASS") {
 		t.Errorf("wrong password: err = %v", err)
 	}
+	// REDIS_PASSWORD set, Redis not recreated yet: still without password
+	addr, _ = fakeRedis(t, func(args []string) string {
+		if args[0] == "AUTH" {
+			return "-ERR AUTH <password> called without any password configured for the default user. Are you sure your configuration is correct?\r\n"
+		}
+		return ":1\r\n"
+	})
+	c, err = Dial(context.Background(), addr, "s3cret")
+	if err != nil {
+		t.Fatalf("Redis without password yet: %v", err)
+	}
+	defer func() { _ = c.Close() }()
+	if n, err := c.Delete([]string{"k"}); n != 1 || err != nil {
+		t.Errorf("Delete = %d, %v", n, err)
+	}
 }

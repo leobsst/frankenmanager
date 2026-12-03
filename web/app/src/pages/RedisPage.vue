@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
 import PageHeader from '../components/PageHeader.vue'
 import MiniStats from '../components/MiniStats.vue'
@@ -10,6 +10,7 @@ import NameCell from '../components/NameCell.vue'
 import SideForm from '../components/SideForm.vue'
 import InfoBanner from '../components/InfoBanner.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import PasswordInput from '../components/PasswordInput.vue'
 import { actions, redisMatch, state, toast, type RedisKey } from '../composables/useFm'
 import { formatMegabytes, formatNumber, formatPercent } from '../i18n'
 import { useI18n } from 'vue-i18n'
@@ -57,8 +58,37 @@ const columns = computed<TableColumn<RedisKey>[]>(() => [
   { id: 'ttl', header: 'TTL', meta: { class: { th: 'w-36 max-md:hidden', td: 'max-md:hidden' } } },
   { id: 'actions', header: '', meta: { class: { th: 'w-10', td: 'pr-0' } } },
 ])
-/** Uptime shown on the server card. */
-const uptime = computed(() => `${t('units.hours', { n: formatNumber(3) })} ${t('redis.ttl.minutes', { n: formatNumber(12) })}`)
+/** Uptime shown on the server card (INFO uptime_in_seconds). */
+const uptime = computed(() => {
+  const s = r.uptime
+  if (s < 3600) return t('redis.ttl.minutes', { n: formatNumber(Math.floor(s / 60)) })
+  if (s < 86400) return t('units.hours', { n: formatNumber(Math.round(s / 360) / 10) })
+  return t('units.days', { n: formatNumber(Math.round(s / 8640) / 10) })
+})
+
+// Password (REDIS_PASSWORD, as in Configuration): without it Redis has no authentication and stays on 127.0.0.1,
+// even with EXPOSE_SERVICES. It applies when Redis is recreated (stack restart).
+const saved = computed(() => state.config.REDIS_PASSWORD ?? '')
+const password = ref(saved.value)
+const passwordError = ref('')
+// Follows the saved value (another tab, a refresh) unless being edited.
+watch(saved, (v, old) => { if (password.value === old) password.value = v })
+const exposed = computed(() => state.config.EXPOSE_SERVICES === 'true' && !!saved.value)
+const pending = computed(() => state.configPending.includes('REDIS_PASSWORD'))
+/** 24 random bytes in URL-safe base64: nothing to quote in a .env file. */
+function generate() {
+  const b = crypto.getRandomValues(new Uint8Array(24))
+  password.value = btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_')
+  passwordError.value = ''
+}
+async function savePassword() {
+  passwordError.value = (await actions.setConfig('REDIS_PASSWORD', password.value)) ?? ''
+}
+async function removePassword() {
+  await actions.resetConfig('REDIS_PASSWORD')
+  password.value = saved.value
+  passwordError.value = ''
+}
 </script>
 
 <template>
@@ -87,17 +117,37 @@ const uptime = computed(() => `${t('units.hours', { n: formatNumber(3) })} ${t('
     </ResourceTable>
     <UCard v-else :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
       <h2 class="text-[15px] font-semibold text-highlighted">{{ t('redis.server.title') }}</h2>
-      <p>{{ t('redis.server.version', { version: 'Redis 7.4.1', uptime }) }}</p>
-      <p>{{ t('redis.server.clients', { clients: formatNumber(6), memory: formatMegabytes(r.memMB) }) }}</p>
+      <p>{{ t('redis.server.version', { version: r.version ? `Redis ${r.version}` : '—', uptime }) }}</p>
+      <p>{{ t('redis.server.clients', { clients: formatNumber(r.clients), memory: formatMegabytes(r.memMB) }) }}</p>
       <p>{{ t('redis.server.hits', { hits: formatNumber(hits), misses: formatNumber(misses) }) }}</p>
       <i18n-t keypath="redis.server.listen" tag="p" scope="global">
-        <template #address><span class="font-mono">127.0.0.1:{{ state.config.REDIS_PORT }}</span></template>
+        <template #address><span class="font-mono">{{ exposed ? '0.0.0.0' : '127.0.0.1' }}:{{ state.config.REDIS_PORT }}</span></template>
         <template #variable>REDIS_PORT</template>
         <template #container>franken_redis</template>
       </i18n-t>
+      <p class="flex items-center gap-1.5">
+        <UIcon :name="saved ? 'i-lucide-lock' : 'i-lucide-lock-open'" class="size-3.5 shrink-0" />
+        {{ saved ? t('redis.server.authOn') : t('redis.server.authOff') }}
+      </p>
     </UCard>
 
+    <SideForm v-if="tab === 'stats'" :title="t('redis.password.title')" :description="t('redis.password.description')" :hint="t('redis.password.hint')" @submit="savePassword">
+      <UFormField :label="t('redis.password.label')" :error="passwordError || undefined">
+        <PasswordInput
+          v-model="password" size="lg" class="w-full font-mono" autocomplete="new-password" :placeholder="t('redis.password.placeholder')"
+          @update:model-value="passwordError = ''"
+        />
+      </UFormField>
+      <UButton :label="t('redis.password.generate')" icon="i-lucide-dices" size="lg" color="neutral" variant="outline" block @click="generate" />
+      <UButton type="submit" :label="t('common.save')" icon="i-lucide-save" size="lg" block :disabled="!password || password === saved" />
+      <UButton v-if="saved" :label="t('redis.password.remove')" icon="i-lucide-lock-open" size="lg" color="neutral" variant="ghost" block @click="removePassword" />
+      <UAlert
+        v-if="pending" color="warning" variant="soft" icon="i-lucide-triangle-alert" :description="t('redis.password.pending')"
+        :actions="[{ label: t('configuration.restartStack'), icon: 'i-lucide-rotate-cw', size: 'xs', disabled: state.stack !== 'running' || !state.docker, onClick: () => actions.restartStack() }]"
+      />
+    </SideForm>
     <SideForm
+      v-else
       :title="t('redis.form.title')"
       :description="t('redis.form.description')"
       :hint="t('redis.form.hint', { any: '*', one: '?' })"

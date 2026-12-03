@@ -32,7 +32,8 @@
     "gb": "{n} GB",
     "tb": "{n} TB",
     "percent": "{n}%",
-    "hours": "{n} h"
+    "hours": "{n} h",
+    "days": "{n} d"
   },
   "nav": {
     "overview": "Overview",
@@ -895,7 +896,9 @@
       "version": "Version: {version} · uptime {uptime}",
       "clients": "Connected clients: {clients} · Memory used: {memory}",
       "hits": "Hits: {hits} · Misses: {misses}",
-      "listen": "Listening on {address} ({variable}) · container {container}"
+      "listen": "Listening on {address} ({variable}) · container {container}",
+      "authOn": "Authentication: password required (REDIS_PASSWORD).",
+      "authOff": "Authentication: none. Redis stays on 127.0.0.1, even with EXPOSE_SERVICES."
     },
     "form": {
       "title": "Browse keys",
@@ -917,6 +920,16 @@
     "drop": {
       "title": "Delete {key}?",
       "description": "The key and its value will be deleted from the cache (DEL)."
+    },
+    "password": {
+      "title": "Password",
+      "description": "Once set, Redis requires it (requirepass). Without it, Redis has no authentication and stays on 127.0.0.1, even with EXPOSE_SERVICES.",
+      "label": "Redis password (REDIS_PASSWORD)",
+      "placeholder": "No password",
+      "generate": "Generate a password",
+      "remove": "Remove the password",
+      "hint": "Applied when the stack restarts (Redis is recreated). Put the same password in REDIS_PASSWORD in the .env of your projects, or they can no longer connect.",
+      "pending": "Restart the stack to apply the new password."
     }
   },
   "s3": {

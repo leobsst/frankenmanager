@@ -1360,7 +1360,7 @@ frankenmanager completion powershell >> $PROFILE
 | `EXTRA_COMPOSER_PACKAGES` | (empty) | Extra global Composer packages to install in the PHP image, space-separated, for every PHP version |
 | `EXTRA_COMPOSER_PACKAGES_<version>` | (empty) | Extra global Composer packages for one PHP version only (e.g. `EXTRA_COMPOSER_PACKAGES_84`), merged with `EXTRA_COMPOSER_PACKAGES` |
 
-`EXPOSE_SERVICES=true` exposes Redis only when `REDIS_PASSWORD` is set: Redis is shared by every project (sessions, cache, queues) and has no authentication without it, so it otherwise stays on `127.0.0.1`. To reach it from the network, run `frankenmanager configuration set REDIS_PASSWORD <password>` then `stop`/`start`: Redis then requires that password (also on `127.0.0.1`), so set it in your apps too (e.g. `REDIS_PASSWORD` in a Laravel `.env`). The dashboard uses it on its own.
+`EXPOSE_SERVICES=true` exposes Redis only when `REDIS_PASSWORD` is set: Redis is shared by every project (sessions, cache, queues) and has no authentication without it, so it otherwise stays on `127.0.0.1`. To reach it from the network, run `frankenmanager configuration set REDIS_PASSWORD <password>` (or set it in the dashboard: Redis › Server, which can generate one, or Configuration › Redis) then `stop`/`start`: Redis then requires that password (also on `127.0.0.1`), so set it in your apps too (e.g. `REDIS_PASSWORD` in a Laravel `.env`). The dashboard uses it on its own.
 
 ### Base Image (Alpine / Trixie)
 

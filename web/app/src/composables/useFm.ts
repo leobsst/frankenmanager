@@ -122,7 +122,7 @@ const blank = () => ({
   config: {} as Record<string, string>,
   /** Modified keys waiting for a stack restart. */
   configPending: [] as string[],
-  redis: { keys: 0, memMB: 0, maxMB: 0, hit: 0, hits: 0, misses: 0, port: 6379, version: '', clients: 0, sample: [] as RedisKey[] },
+  redis: { keys: 0, memMB: 0, maxMB: 0, hit: 0, hits: 0, misses: 0, port: 6379, version: '', uptime: 0, clients: 0, sample: [] as RedisKey[] },
   databases: [] as Db[],
   dbUsers: [] as DbUser[],
   adminUrl: '',
@@ -861,7 +861,7 @@ async function loadRedis(pattern = '*', count = 200) {
   const i = st.info
   // In place: RedisPage keeps a reference to state.redis.
   Object.assign(state.redis, {
-    port: Number(state.config.REDIS_PORT) || 6379, version: i?.version ?? '', clients: i?.connected_clients ?? 0, keys: i?.keys ?? 0,
+    port: Number(state.config.REDIS_PORT) || 6379, version: i?.version ?? '', uptime: i?.uptime_seconds ?? 0, clients: i?.connected_clients ?? 0, keys: i?.keys ?? 0,
     memMB: i ? Math.round((bytes(`${i.used_memory}B`) / 1024 ** 2) * 10) / 10 : 0, hits: i?.hits ?? 0, misses: i?.misses ?? 0,
     hit: i && i.hits + i.misses ? Math.round((i.hits / (i.hits + i.misses)) * 100) : 0,
   })
