@@ -1,9 +1,0 @@
-{
-  // Cloudflare Workers (static assets): `npx wrangler deploy`, run from this directory (the root directory of the
-  // Workers Builds project). The name must be the one of the project in the Cloudflare dashboard.
-  "name": "frankenmanager",
-  "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "."
-  }
-}

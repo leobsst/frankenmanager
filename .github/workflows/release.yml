@@ -67,7 +67,8 @@ name: Release
 #   variables ANDROID_APPLICATION_ID (required: the id of the installed app,
 #             e.g. dev.frankenmanager.frankenmanager)
 #   The signing certificate of the APK must be the one declared in
-#   site/.well-known/assetlinks.json (verified App Links): the build checks it.
+#   https://frankenmanager.dev/.well-known/assetlinks.json (verified App
+#   Links): the build checks the file that is deployed.
 on:
   workflow_dispatch:
     inputs:
@@ -907,7 +908,8 @@ jobs:
         run: ./gradlew --no-daemon assembleRelease
 
       # The system only trusts the App Links of frankenmanager.dev for the
-      # package and certificate declared in site/.well-known/assetlinks.json
+      # package and certificate declared in the assetlinks.json deployed on
+      # frankenmanager.dev (the website lives in its own repository)
       - name: Check the signature and the App Links declaration
         run: |
           APK=web/mobile/android/app/build/outputs/apk/release/app-release.apk
@@ -916,11 +918,14 @@ jobs:
           # "Signer #1 certificate SHA-256 digest: …" or "V2 Signer: certificate SHA-256 digest: …", by apksigner version
           CERT=$(grep -m1 -oE 'certificate SHA-256 digest: [0-9a-fA-F]+' "$RUNNER_TEMP/certs.txt" | awk '{print tolower($NF)}' || true)
           [ -n "$CERT" ] || { echo "::error::The APK is not signed."; exit 1; }
+          curl -fsS --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/assetlinks.json" \
+            https://frankenmanager.dev/.well-known/assetlinks.json \
+            || { echo "::error::https://frankenmanager.dev/.well-known/assetlinks.json is not reachable."; exit 1; }
           DECLARED=$(jq -r --arg id "$ANDROID_APPLICATION_ID" \
             '.[] | select(.target.package_name == $id) | .target.sha256_cert_fingerprints[]' \
-            site/.well-known/assetlinks.json | tr -d ':' | tr 'A-F' 'a-f')
+            "$RUNNER_TEMP/assetlinks.json" | tr -d ':' | tr 'A-F' 'a-f')
           if ! grep -qx "$CERT" <<< "$DECLARED"; then
-            echo "::error::The APK (${ANDROID_APPLICATION_ID}) is signed with ${CERT}, which site/.well-known/assetlinks.json does not declare for that package: its App Links would not be verified."
+            echo "::error::The APK (${ANDROID_APPLICATION_ID}) is signed with ${CERT}, which https://frankenmanager.dev/.well-known/assetlinks.json does not declare for that package: its App Links would not be verified."
             exit 1
           fi
           mkdir -p android-assets
