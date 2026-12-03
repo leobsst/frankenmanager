@@ -5,8 +5,8 @@ The files the domain must serve for the mobile app to be the only one that opens
 
 | File | Served at | For |
 |------|-----------|-----|
-| `.well-known/assetlinks.json` | `/.well-known/assetlinks.json` | Android App Links: the package `dev.frankenmanager.mobile` and the SHA-256 of its signing certificate |
-| `.well-known/apple-app-site-association` | `/.well-known/apple-app-site-association` | iOS Universal Links: the app `68GU4R5D5E.dev.frankenmanager.mobile` |
+| `.well-known/assetlinks.json` | `/.well-known/assetlinks.json` | Android App Links: the packages `dev.frankenmanager.frankenmanager` (the release build) and `dev.frankenmanager.mobile` (the default of the sources), with the SHA-256 of the signing certificate |
+| `.well-known/apple-app-site-association` | `/.well-known/apple-app-site-association` | iOS Universal Links: the apps `68GU4R5D5E.dev.frankenmanager.frankenmanager` and `68GU4R5D5E.dev.frankenmanager.mobile` |
 | `_headers` | (not served) | Cloudflare Pages: `application/json` on the two files above, and the headers of the page |
 | `pair/index.html` | `/pair` | what a browser shows when the app is not installed: no script, no request, the fragment is never read |
 

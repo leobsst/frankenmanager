@@ -2,7 +2,10 @@
   "applinks": {
     "details": [
       {
-        "appIDs": ["68GU4R5D5E.dev.frankenmanager.mobile"],
+        "appIDs": [
+          "68GU4R5D5E.dev.frankenmanager.frankenmanager",
+          "68GU4R5D5E.dev.frankenmanager.mobile"
+        ],
         "components": [
           { "/": "/pair", "comment": "Pairing links of the dashboard (the parameters are in the fragment)" }
         ]
