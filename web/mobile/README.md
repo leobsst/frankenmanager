@@ -408,5 +408,9 @@ the local signing and version files, `android/app/google-services.json`, and sig
 
 - No biometric lock of the app yet.
 - No API versioning: the app expects a daemon with the routes of this repository.
-- Not built by the CI nor published to the stores yet.
+- Built and published by the Release workflow (`components`: `mobile` or `core+mobile`, `.github/workflows/release.yml`): the iOS app
+  goes to TestFlight (never submitted for review), the Android app is a signed APK in a GitHub pre-release of the
+  `mobile-vX.Y.Z` tag (a pre-release so that it is never the latest release, which the daemon's installer and updater
+  read). Neither is published to the stores. The workflow checks that the APK is signed with a certificate declared in
+  `site/.well-known/assetlinks.json` for its package.
 - The notifications are text only (no Notification Service Extension: no images, no confirmed delivery, no badge).

@@ -34,24 +34,41 @@ name: Release
 # What is released (the "components" input):
 #   core         the daemon (API, CLI, embedded dashboard): a GitHub release vX.Y.Z
 #   core+mobile  both, each from its own version
-#   mobile       the iOS app only: built, signed and uploaded to App Store
-#                Connect (TestFlight), never submitted for review; then
-#                tagged mobile-vX.Y.Z. No GitHub release.
+#   mobile       the mobile app, iOS and Android: the iOS app is built, signed
+#                and uploaded to App Store Connect (TestFlight), never
+#                submitted for review; the Android app is built, signed and
+#                published as an APK in a GitHub pre-release of its tag (a
+#                pre-release so that it is never the "latest" release, which
+#                install.sh and `frankenmanager update` read). Then the tag
+#                mobile-vX.Y.Z.
 #
 # Mobile setup (secrets in the "release" environment, variables in
 # Settings > Secrets and variables > Actions):
+#   iOS
 #   secrets   ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8 (contents of the .p8
 #             file): an App Store Connect API key with the Admin role, which
 #             cloud signing needs to create the distribution certificate and
 #             the provisioning profile
 #   variables IOS_TEAM_ID (required), IOS_BUNDLE_ID (default
-#             dev.frankenmanager.mobile), ONESIGNAL_APP_ID (already used by
-#             notify.yml: with it, the app signs with Push Notifications)
+#             dev.frankenmanager.mobile: set the one of your app),
+#             ONESIGNAL_APP_ID (already used by notify.yml: with it, the app
+#             signs with Push Notifications)
+#   Android
+#   secrets   ANDROID_KEYSTORE_BASE64 (the release keystore, base64: base64 -i
+#             frankenmanager.jks), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+#             ANDROID_KEY_PASSWORD (when it differs from the keystore's);
+#             ANDROID_GOOGLE_SERVICES_JSON (optional: the google-services.json
+#             of the Firebase project, base64, without it the push
+#             notifications are off)
+#   variables ANDROID_APPLICATION_ID (required: the id of the installed app,
+#             e.g. dev.frankenmanager.frankenmanager)
+#   The signing certificate of the APK must be the one declared in
+#   site/.well-known/assetlinks.json (verified App Links): the build checks it.
 on:
   workflow_dispatch:
     inputs:
       components:
-        description: "What to release: the core (API, CLI, dashboard), the core and the iOS app, or the iOS app only"
+        description: "What to release: the core (API, CLI, dashboard), the core and the mobile app (iOS, Android), or the mobile app only"
         required: true
         type: choice
         options: [core, core+mobile, mobile]
@@ -137,21 +154,26 @@ jobs:
           fi
 
       # Checked before anything is built: a core+mobile run does not release
-      # the core, then fail on a missing iOS setting
-      - name: Require the iOS upload settings
+      # the core, then fail on a missing mobile setting
+      - name: Require the mobile build settings
         if: inputs.components != 'core'
         env:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_APPLICATION_ID: ${{ vars.ANDROID_APPLICATION_ID }}
         run: |
           MISSING=""
-          for NAME in ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8 IOS_TEAM_ID; do
+          for NAME in ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8 IOS_TEAM_ID \
+                      ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_APPLICATION_ID; do
             [ -n "${!NAME}" ] || MISSING="${MISSING} ${NAME}"
           done
           if [ -n "$MISSING" ]; then
-            echo "::error::Missing for the iOS upload:${MISSING} (see the top of release.yml)."
+            echo "::error::Missing for the mobile build:${MISSING} (see the top of release.yml)."
             exit 1
           fi
 
@@ -689,6 +711,8 @@ jobs:
       IOS_TEAM_ID: ${{ vars.IOS_TEAM_ID }}
       IOS_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
       ONESIGNAL_APP_ID: ${{ vars.ONESIGNAL_APP_ID }}
+      # Universal Links of the pairing QR code (Associated Domains capability)
+      IOS_APP_LINKS: "true"
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
     steps:
@@ -785,6 +809,135 @@ jobs:
           GH_TOKEN=$(jq -er --arg actor "$ACTOR" '.[$actor]' <<< "$RELEASE_TOKENS")
           echo "::add-mask::$GH_TOKEN"
           export GH_TOKEN
-          gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
-            -f ref="refs/tags/mobile-v${APP_VERSION}" -f sha="$SHA" > /dev/null
-          echo "Tag mobile-v${APP_VERSION} created on ${SHA}"
+          # The Android job may have made it first, with its release
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/mobile-v${APP_VERSION}" > /dev/null 2>&1; then
+            echo "Tag mobile-v${APP_VERSION} already exists"
+          else
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/mobile-v${APP_VERSION}" -f sha="$SHA" > /dev/null
+            echo "Tag mobile-v${APP_VERSION} created on ${SHA}"
+          fi
+
+  # An APK signed with the release keystore, published in a pre-release of the
+  # mobile tag (not "latest": install.sh and `frankenmanager update` read the
+  # latest release of the repository, which must stay a core one)
+  android:
+    name: Build and publish the Android app
+    environment: release
+    needs: authorize
+    if: needs.authorize.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      # Read by scripts/app-version.mjs and android/app/build.gradle
+      APP_VERSION: ${{ needs.authorize.outputs.mobile_version }}
+      ANDROID_APPLICATION_ID: ${{ vars.ANDROID_APPLICATION_ID }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      # The whole history: the build number (versionCode) is the commit count
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.authorize.outputs.mobile_sha }}
+          fetch-depth: 0
+
+      # The Android Gradle plugin of the app needs a JDK 17 or later
+      - name: Select JDK 21
+        run: |
+          [ -n "$JAVA_HOME_21_X64" ] || { echo "::error::JDK 21 is not on this runner image."; exit 1; }
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+
+      # Gradle downloads a missing platform or build tools, once their licenses are accepted
+      - name: Accept the Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Install the mobile app dependencies
+        run: |
+          npm install --global pnpm@10.33.0
+          pnpm --dir web install --frozen-lockfile --filter "frankenmanager-mobile..."
+
+      - name: Write the Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            base64 --decode <<< "$GOOGLE_SERVICES_JSON" > web/mobile/android/app/google-services.json
+          else
+            echo "::warning::No ANDROID_GOOGLE_SERVICES_JSON secret: the Android app is built without push notifications."
+          fi
+
+      - name: Write the release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          KEYSTORE=$RUNNER_TEMP/release.jks
+          base64 --decode <<< "$KEYSTORE_BASE64" > "$KEYSTORE"
+          chmod 600 "$KEYSTORE"
+          echo "ANDROID_KEYSTORE=$KEYSTORE" >> "$GITHUB_ENV"
+
+      # Version, build number, web build, cap sync android
+      - name: Prepare the Android project
+        run: pnpm --dir web mobile:android
+
+      - name: Build the signed APK
+        working-directory: web/mobile/android
+        run: ./gradlew --no-daemon assembleRelease
+
+      # The system only trusts the App Links of frankenmanager.dev for the
+      # package and certificate declared in site/.well-known/assetlinks.json
+      - name: Check the signature and the App Links declaration
+        run: |
+          APK=web/mobile/android/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt"
+          CERT=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/certs.txt" | tr 'A-F' 'a-f')
+          [ -n "$CERT" ] || { echo "::error::The APK is not signed."; exit 1; }
+          DECLARED=$(jq -r --arg id "$ANDROID_APPLICATION_ID" \
+            '.[] | select(.target.package_name == $id) | .target.sha256_cert_fingerprints[]' \
+            site/.well-known/assetlinks.json | tr -d ':' | tr 'A-F' 'a-f')
+          if ! grep -qx "$CERT" <<< "$DECLARED"; then
+            echo "::error::The APK (${ANDROID_APPLICATION_ID}) is signed with ${CERT}, which site/.well-known/assetlinks.json does not declare for that package: its App Links would not be verified."
+            exit 1
+          fi
+          mkdir -p android-assets
+          cp "$APK" "android-assets/frankenmanager-android-${APP_VERSION}.apk"
+          (cd android-assets && sha256sum "frankenmanager-android-${APP_VERSION}.apk" > "frankenmanager-android-${APP_VERSION}.apk.sha256")
+          echo "CERT_SHA256=$CERT" >> "$GITHUB_ENV"
+
+      - name: Resolve the release token of the triggering admin
+        id: token
+        env:
+          RELEASE_TOKENS: ${{ secrets.RELEASE_TOKENS }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          TOKEN=$(jq -er --arg actor "$ACTOR" '.[$actor]' <<< "$RELEASE_TOKENS")
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare the release notes
+        run: |
+          cat > android_body.md << EOF
+          FrankenManager for Android ${APP_VERSION}, signed APK (\`${ANDROID_APPLICATION_ID}\`, Android 8.0 or later).
+
+          SHA-256 of the signing certificate: \`${CERT_SHA256}\`
+
+          Install it from the phone (allow the installation from this source), after checking the checksum:
+          \`sha256sum -c frankenmanager-android-${APP_VERSION}.apk.sha256\`.
+          This release is for the mobile app only: the daemon is released as vX.Y.Z.
+          EOF
+
+      # A pre-release, never "latest": install.sh and `frankenmanager update` take the latest release
+      - name: Create the release
+        uses: softprops/action-gh-release@v3
+        with:
+          token: ${{ steps.token.outputs.token }}
+          tag_name: mobile-v${{ needs.authorize.outputs.mobile_version }}
+          target_commitish: ${{ needs.authorize.outputs.mobile_sha }}
+          name: FrankenManager Android ${{ needs.authorize.outputs.mobile_version }}
+          prerelease: true
+          make_latest: false
+          generate_release_notes: false
+          files: |
+            android-assets/*
+          body_path: android_body.md
