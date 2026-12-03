@@ -99,6 +99,12 @@ services:
       - ${CADDY_DIR:-./caddy}/certs:/certs
       - ${CADDY_DIR:-./caddy}/log:/var/log
       - ./php/8.3/php.ini:/usr/local/etc/php/php.ini
+    healthcheck:
+      test: ["CMD-SHELL", "[ -z \"$$(ls -A /etc/caddy/sites)\" ] || { curl -s -o /dev/null -m 3 http://127.0.0.1:8380/; [ $$? -ne 7 ]; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       db-mariadb:
         condition: service_healthy

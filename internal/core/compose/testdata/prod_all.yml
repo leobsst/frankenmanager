@@ -166,6 +166,12 @@ services:
       - ${CADDY_DIR:-${PWD}/caddy}/log:/var/log
       - ${PWD}/php/8.2/php.ini:/usr/local/etc/php/php.ini
       - ${PWD}/php/8.2/php-prod.ini:/usr/local/etc/php/conf.d/99-production.ini
+    healthcheck:
+      test: ["CMD-SHELL", "[ -z \"$$(ls -A /etc/caddy/sites)\" ] || { curl -s -o /dev/null -m 3 http://127.0.0.1:8280/; [ $$? -ne 7 ]; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       db-postgresql:
         condition: service_healthy
@@ -206,6 +212,12 @@ services:
       - ${CADDY_DIR:-${PWD}/caddy}/log:/var/log
       - ${PWD}/php/8.4/php.ini:/usr/local/etc/php/php.ini
       - ${PWD}/php/8.4/php-prod.ini:/usr/local/etc/php/conf.d/99-production.ini
+    healthcheck:
+      test: ["CMD-SHELL", "[ -z \"$$(ls -A /etc/caddy/sites)\" ] || { curl -s -o /dev/null -m 3 http://127.0.0.1:8480/; [ $$? -ne 7 ]; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       db-postgresql:
         condition: service_healthy
@@ -246,6 +258,12 @@ services:
       - ${CADDY_DIR:-${PWD}/caddy}/log:/var/log
       - ${PWD}/php/8.5/php.ini:/usr/local/etc/php/php.ini
       - ${PWD}/php/8.5/php-prod.ini:/usr/local/etc/php/conf.d/99-production.ini
+    healthcheck:
+      test: ["CMD-SHELL", "[ -z \"$$(ls -A /etc/caddy/sites)\" ] || { curl -s -o /dev/null -m 3 http://127.0.0.1:8580/; [ $$? -ne 7 ]; }"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
       db-postgresql:
         condition: service_healthy

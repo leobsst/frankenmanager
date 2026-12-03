@@ -530,6 +530,13 @@ func phpService(version string, o Options) []string {
 		lines = append(lines, "      - "+iniDir+"/php-prod.ini:/usr/local/etc/php/conf.d/99-production.ini")
 	}
 
+	// The image's own check queries the Caddy admin API, which is off: the
+	// server is up when its HTTP port accepts a connection, whatever it
+	// answers (it listens on none while it has no site)
+	lines = append(lines, healthcheck(
+		`["CMD-SHELL", "[ -z \"$$(ls -A /etc/caddy/sites)\" ] || { curl -s -o /dev/null -m 3 http://127.0.0.1:`+
+			strconv.Itoa(httpPort)+`/; [ $$? -ne 7 ]; }"]`, "10s")...)
+
 	var deps []string
 	for _, engine := range o.DBEngines {
 		deps = append(deps, "      db-"+engine+":", "        condition: service_healthy")
