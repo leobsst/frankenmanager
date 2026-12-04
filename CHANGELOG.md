@@ -5,6 +5,17 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-04
+
+### Fixed
+
+- The mobile app asks for the authentication only once when its lock is on: the same one unlocks the app and reads the session tokens. When the tokens still cannot be read, the instance list shows a button to authenticate again, instead of forcing a new pairing
+- The CLI and servers logos show only at the top of the sidebar and of the instance list; the navigation, the instance block and the other pages keep their icons
+
+### Changed
+
+- The documentation moves to [docs.frankenmanager.dev](https://docs.frankenmanager.dev), in English and French; the `README` files keep the presentation, the installation and the development commands, and point to it
+
 ## [1.0.0] - 2026-02-10
 
 ### Added
@@ -285,4 +296,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.0.1]: https://git.frankenmanager.dev/releases/tag/v1.0.1
 [1.0.0]: https://github.com/leobsst/frankenmanager/releases/tag/v1.0.0
