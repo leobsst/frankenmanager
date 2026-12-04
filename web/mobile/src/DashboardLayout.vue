@@ -95,7 +95,7 @@ watch(() => inst.expired, (expired) => {
   -->
   <div class="fixed inset-0 flex flex-col overflow-hidden">
     <AppSidebar />
-    <div class="flex min-h-0 flex-1 flex-col" :class="sidebarCollapsed ? 'md:ml-[72px]' : 'md:ml-[228px]'">
+    <div class="flex min-h-0 flex-1 flex-col transition-[margin-left] duration-200 ease-in-out motion-reduce:transition-none" :class="sidebarCollapsed ? 'md:ml-[72px]' : 'md:ml-[228px]'">
       <!-- The area of the native page tabs, below the header: what the page lays over it is measured (overlays.ts). -->
       <div class="relative z-10 shrink-0">
         <AppHeader />

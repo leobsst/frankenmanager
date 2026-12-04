@@ -64,7 +64,7 @@ watch(() => inst.expired, (expired) => {
 <template>
   <div class="fixed inset-0 flex flex-col overflow-hidden">
     <AppSidebar />
-    <div class="flex min-h-0 flex-1 flex-col" :class="sidebarCollapsed ? 'md:ml-[72px]' : 'md:ml-[228px]'">
+    <div class="flex min-h-0 flex-1 flex-col transition-[margin-left] duration-200 ease-in-out motion-reduce:transition-none" :class="sidebarCollapsed ? 'md:ml-[72px]' : 'md:ml-[228px]'">
       <AppHeader />
       <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto">
         <main class="mx-auto w-full max-w-7xl px-5 pt-6 pb-28 md:px-6 md:pt-7 md:pb-10 xl:px-8 xl:pt-[30px]">

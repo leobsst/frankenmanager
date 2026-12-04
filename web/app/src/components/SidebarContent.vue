@@ -11,7 +11,9 @@ import UpdateModal from './UpdateModal.vue'
 
 // Side navigation content, shared by the sidebar (desktop / tablet)
 // and the mobile side menu. `collapsed`: icon-only bar (tablet).
-const props = defineProps<{ collapsed?: boolean }>()
+// `toggleable`: the bar can be collapsed and expanded: its last item does it ("toggle").
+const props = defineProps<{ collapsed?: boolean, toggleable?: boolean }>()
+const emit = defineEmits<{ toggle: [] }>()
 const { t } = useI18n()
 
 // Pages are child routes of "/" (dashboard layout): without `exact`, the overview link
@@ -21,6 +23,13 @@ const bottom = computed<NavigationMenuItem[]>(() => [
   { label: t(SETTINGS.labelKey), icon: SETTINGS.icon, to: SETTINGS.path, tooltip: props.collapsed },
   ...(shell.switchTo ? [{ label: t('sidebar.switchInstance'), icon: 'i-lucide-server-cog', to: shell.switchTo, tooltip: props.collapsed }] : []),
   { label: t('sidebar.docs'), icon: 'i-lucide-circle-help', to: 'https://git.frankenmanager.dev/#readme', target: '_blank', tooltip: props.collapsed },
+  // At the foot of the list like the other items, so that its icon stays where it is whichever the state of the bar.
+  ...(props.toggleable ? [{
+    label: props.collapsed ? t('sidebar.expand') : t('sidebar.collapse'),
+    icon: props.collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close',
+    tooltip: props.collapsed,
+    onSelect: () => emit('toggle'),
+  }] : []),
 ])
 
 const router = useRouter()
@@ -55,7 +64,7 @@ const navUi = {
 </script>
 
 <template>
-  <!-- Logo, then the trailing control (sidebar toggle, menu close button): beside it, or below it on the icon bar. -->
+  <!-- Logo, then the trailing control (menu close button): beside it, or below it on the icon bar. -->
   <div class="flex shrink-0 items-center" :class="collapsed ? 'flex-col gap-3' : 'h-8 px-2.5'">
     <RouterLink to="/" class="flex items-center gap-2.5 rounded-lg" :aria-label="t('sidebar.homeLabel')">
       <img v-if="shell.logo" :src="shell.logo" alt="" class="size-8 shrink-0 rounded-lg">
