@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Merge registered domains with newly provided domains
   - Support for `--force-ssl` flag to regenerate certificates
 - `stop` - Stop all running containers
-  - The containers are really removed: `docker compose down` gets the variables of the compose file, without which compose could not read it once a static host was mounted (it then stopped nothing while reporting success); a failure is now reported
+  - The containers are really removed: `docker compose down` gets the variables of the compose file, which compose needs to read it once a static host is mounted; a failure is reported
 - `restart` - Restart all or specific containers (caddy, database, cache, phpmyadmin, soketi, s3) and the LAN DNS server (dns)
   - Support for individual service restart with `--caddy`, `--db`, `--cache`, `--pma`, `--dns`, `--soketi`, `--s3` flags
   - `--force-ssl` option for certificate regeneration during restart
@@ -55,7 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `restore-host` - Restore archived domains and static hosts
   - `--php <version>` restores PHP domains with that version, `--static` restores static hosts with the root and fallback of their Caddyfile: one of them is required
   - `--list` option to view all archived hosts, with their type and the PHP version they were served with
-  - The Caddyfiles archived at the root of `archive/` by earlier releases are left alone, neither listed nor restored
   - Multiple domain support
   - Optional `--force-ssl` flag
 - `reset` - Reset configuration and/or Caddyfiles to default state
@@ -73,10 +72,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `--check` option to check for updates without installing
   - `--force` option to force reinstall latest version
   - Automatic update notifications on command execution
-  - A final release is newer than its pre-releases (`0.10.0` replaces `0.10.0-rc.1`); pre-releases are never offered to the stable installs
+  - A final release is newer than its pre-releases (`1.2.0` replaces `1.2.0-rc.1`); pre-releases are never offered to the stable installs
   - Refreshes the static files of the data directory right after installing the new version (as the real user under `sudo`)
   - Works on Windows too, from an Administrator terminal: the running `.exe` is moved aside and removed by the next update
-  - Stops a running server before installing and starts it again on the new version (as the real user under `sudo`); a stopped server stays stopped, a failed install restarts the previous version. The restart no longer fails with "The server is already running": the stop now really removes the containers
+  - Stops a running server before installing and starts it again on the new version (as the real user under `sudo`); a stopped server stays stopped, a failed install restarts the previous version
   - Linux: grants port 53 again to the new binary, or tells to rerun `sudo frankenmanager setup`
 - `trust-ca` - Share the local mkcert root CA over the LAN (off by default)
 - `dashboard [--print]` - Open the dashboard, served by the daemon from the binary, at https://frankenmanager.test and https://<CLI_ALIAS>.test: names of this machine only (certificate, hosts entry and reverse proxy route, no LAN DNS record, no API through the proxy), the page signing in without the password at the daemon's HTTPS listener on 127.0.0.1 (`DASHBOARD_HTTPS_PORT`, 9444), which no other device reaches; `DASHBOARD_LOCAL_AUTH=true` asks for the password there too
@@ -89,26 +88,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Redis cache: stats, keys (SCAN), delete keys, flush, straight on its port
   - Databases and users of MariaDB, MySQL and PostgreSQL: list, create, delete (the passwords and queries never on a command line)
   - The link to phpMyAdmin or pgAdmin (`admin_url` of `GET /api/v1/databases`) is one the caller can open: `https://localhost` on this machine; through the remote access, the admin port at the address the device reached this machine at, only with `EXPOSE_SERVICES=true` (the ports are otherwise bound to `127.0.0.1`, and the admin UIs have no name behind the reverse proxy), none otherwise, instead of a `https://localhost` pointing at the phone itself
-  - S3 objects: list one folder deep, upload, download, public or private, public URL or temporary presigned link
+  - S3 objects: list one folder deep, upload, download, public or private, public URL (path style or virtual-host style) or temporary presigned link
+  - Redis: an optional `REDIS_PASSWORD` (set or generated from the dashboard or `configuration set`), without which Redis stays on `127.0.0.1` even with `EXPOSE_SERVICES=true`
+  - Every answer of the API carries `Cache-Control: no-store`
   - Proxy hosts: allow or refuse the WebSocket connections
   - Tells whether Docker answers: `docker` in `GET /api/v1/status` (checked within a few seconds, the stack then reported stopped, no error) and a `docker` message on the event stream when Docker stops or comes back; the container states are read within a bounded time, so a stopped or stuck Docker no longer looks like a daemon gone
   - The dashboard warns when Docker is unreachable (overview and containers) and disables the container actions until it is back, without a reload; when the daemon stops or restarts (`daemon stop`/`start`, an update), it retries with backoff and reopens its streams, and on this machine signs in again by itself if the session was lost
   - The dashboard rebuilds the PHP images (`restart --caddy --build`: images of the active PHP versions rebuilt, their containers recreated, the other services left running)
   - Tells whether a newer release is out: `GET /api/v1/update`, with the notes of every newer release (GitHub release bodies, Markdown); cached one hour (a failure, ten minutes), `?refresh=true` looks up again; GitHub out of reach or rate limited answers `502` with the reason, or the previous answer with its `error`; a successful lookup also refreshes the cache of the CLI's update notice
-  - The dashboard shows it in the sidebar footer (`v0.13.0 · v0.13.1 disponible`) and in an update window: installed and latest versions, the notes in between, a check button, and the install command (`sudo frankenmanager update`) to run in a terminal of the host, the daemon having no administrator rights
+  - The dashboard shows it in the sidebar footer (installed version, then the newer one available) and in an update window: installed and latest versions, the notes in between, a check button, and the install command (`sudo frankenmanager update`) to run in a terminal of the host, the daemon having no administrator rights
   - The API is versioned under `/api/v1` (`/api/health` and `/api/daemon/stop` stay unversioned); `GET /api/health` also tells the API major (`api: "v1"`) and the `features` of the daemon (`dashboard`, `update`, `docker`, `pairing`), so that an installed app adapts to daemons of other versions
   - Remote access (`DASHBOARD_ACCESS=lan` or `internet`): HTTPS on `DASHBOARD_REMOTE_PORT`, with a mkcert certificate or `DASHBOARD_TLS_CERT`/`DASHBOARD_TLS_KEY`; requires `DASHBOARD_PASSWORD` (stored hashed, set with `daemon password`), optionally restricted to `DASHBOARD_ALLOWED_IPS` (IPv4, IPv6, CIDR); revocable sessions per device, a connection log, the destructive actions confirmed by the password again, an address locked after five wrong passwords; `DASHBOARD_LOCAL_AUTH=true` requires the password on the host too
   - A mobile app calls the remote access across origins: the origins of a Capacitor app (`capacitor://localhost`, `https://localhost`) and of its dev server (`http://localhost:<port>`) get the CORS headers, preflights and refusals included, and sign in with a Bearer token, the session cookie never crossing origins
-  - Pairs a device by QR code: the remote access page of the dashboard ("Appairer un appareil", while the remote access is open) shows a `frankenmanager://pair` QR code holding the address, the host name, a one-time code and the fingerprint of the mkcert root CA; the app exchanges the code at `POST /api/v1/auth/pair` for a revocable session, without typing the password. The codes (`POST /api/v1/auth/pairing`, password confirmed remotely) hold 128 random bits, last 5 minutes, work once and stay hashed in the daemon's memory; wrong codes count toward the lockout of the wrong passwords, and the connection log records `paired`
+  - Pairs a device by QR code: the remote access page of the dashboard ("Appairer un appareil", while the remote access is open, the password asked again) shows a QR code holding an `https://<DASHBOARD_PAIR_HOST>/pair#v=1&…` link (`frankenmanager.dev` by default): the address, the host name, a one-time code and the fingerprint of the mkcert root CA, all in the fragment that no server receives. The system opens it with the app of the project only (Android App Links, iOS Universal Links), where a custom URL scheme can be claimed by any app. The app exchanges the code at `POST /api/v1/auth/pair` for a revocable session, without typing the password. The codes (`POST /api/v1/auth/pairing`) hold 128 random bits, last 5 minutes, work once and stay hashed in the daemon's memory; wrong codes count toward the lockout of the wrong passwords, and the connection log records `paired`
   - The dashboard installs as an app (PWA) from the remote access, with no store ("Sur l'écran d'accueil" on iOS, "Installer l'application" on Android), one per instance: web app manifest and icons, and a service worker that keeps the pages (never the API nor `/config.json`) so that the app opens without the daemon and says it does not answer; a new version is offered with a "Recharger" button instead of being switched mid-session. The pages of this machine register no service worker; `sw.js`, the manifest, the assets and the icons answer `404` when missing instead of the page
   - Every icon of the dashboard and of the mobile app is bundled at build time, the shared pages (`web/app`) and the icons named in `.ts` files (navigation, toasts) included, and the Iconify runtime is cut off from its online API: no request leaves for `api.iconify.design`, and the icons show offline, in the installed app and on networks without Internet access
   - The mobile app (`web/mobile`, Capacitor 8, iOS and Android) is a member of the `web/` pnpm workspace and mounts the pages, components and store of the dashboard (`web/app`); it manages several instances, with a native Liquid Glass tab bar on iPhone; built apart from `make web` (`pnpm --dir web mobile:build`, `mobile:ios`, `mobile:android`), signing and version from environment variables, never committed
-  - Its session tokens are kept in the iOS Keychain (this device only) and the Android Keystore (AES-GCM, out of backups), the instance list alone staying in the app preferences; tokens stored in the preferences by the demo app are moved there at first launch
-  - Pairing by QR code: the app scans the `frankenmanager://pair` link of the dashboard (or the system camera opens it through the `frankenmanager` URL scheme), shows the host name, address and root CA fingerprint, then exchanges the one-time code for a session (`POST /api/v1/auth/pair`); links other than version 1 or with a non-HTTPS address are refused
+  - Its session tokens are kept in the iOS Keychain (this device only) and the Android Keystore (AES-GCM, out of backups), the instance list alone staying in the app preferences. With the app lock on (Face ID, Touch ID, the fingerprint or the device passcode, asked at launch and after 30 seconds in the background), the tokens are tied to it: they are readable only after the owner authenticates (a Keychain access control on iOS; on Android 11 and later an RSA key of the Keystore that needs a strong biometric or the screen lock, the lock staying visual below that, which Settings says). The instance list loads without tokens until the app is unlocked, and a request without a token never marks an instance as expired
+  - Pairing by QR code: the app scans the pairing link of the dashboard, or the system camera opens it (verified App Links on Android, Universal Links on iOS: the domain is `PAIR_HOST` at build time, `frankenmanager.dev` by default, and must be the daemon's `DASHBOARD_PAIR_HOST`). It shows the host name, address and root CA fingerprint, then exchanges the one-time code for a session (`POST /api/v1/auth/pair`); links other than version 1 or with a non-HTTPS address are refused
   - A demo mode lets anyone try the app without an instance, App Review included: "Try the demo" on the instance list adds a Demo instance (badge, removable, never a token) answered by an in-memory fake of the daemon API behind the `demo:` address scheme, so the store and every page run unchanged; fictional projects, containers, services, logs and devices, actions run as operations that progress then change the data, live stats and log stream, no password asked, nothing sent over the network. The App Store screenshots (iPhone 6.9", iPad 13", English and French) are taken from it in the iOS Simulator, through a screenshot-only build (`build:screenshots`)
   - The dashboard and the mobile app are in French and English: the browser's or phone's language by default, or the one chosen in Settings (system, Français, English), remembered per device; dates, numbers, sizes and the Nuxt UI texts follow it, and `<html lang>` too. The messages written by the daemon (operation steps, API errors) keep following `CLI_LANGUAGE`
   - The catalogs (`web/app/src/locales/fr.json`, `en.json`, vue-i18n) are checked by `pnpm --dir web i18n:check`, run by the CI: same keys on both sides, no empty or invalid message, every key used in the code defined
   - The iOS app's camera and local network permission texts are localized (English base, French)
+  - Several instances from one place: the mobile app and the installed dashboard (PWA) manage several machines, each with its own session; the instance list shows their state, with tags, an edit menu, swipe actions, a confirmation before removal and skeletons while one is unreachable; the daemon accepts other dashboards across origins and tells the client's network (`GET /api/v1/client/network`) so the app can suggest the phone's network and ask for local network access
+  - The **Machine** page (`GET /api/v1/host/system`): system, processor, memory, uptime, the disks of the data and projects directories, the daemon, the Docker engine and the network interfaces; the Settings page sets the text size of the whole interface (Auto, 90 % to 150 %), remembered on each device
+  - Native behavior in the mobile app: native tab bar and segmented page tabs on iPhone, edge-to-edge Android bars, links opened in the app, S3 downloads shared through the share sheet with a progress, a cancel button and a cache clearing; the database admin UIs are never offered on a phone
+  - A push notification (OneSignal) tells a phone that a daemon release is out for one of its instances, and that a new app version is available; one tap opens the instance list, the store page or, for the Android APK, its release (`Notify` workflow, only to the devices concerned)
   - Runs with the PATH of the command that installs it, plus the usual tool directories (Homebrew, `/usr/local/bin`): the service manager's own lacks `mkcert` and `docker`
   - Run at login by the OS service manager (LaunchAgent `dev.frankenmanager.daemon`, systemd user unit `frankenmanager-daemon.service`, the `HKCU\...\Run` key on Windows) unless `DAEMON_AUTOSTART=false`; `start` installs it, `daemon stop` removes it; a daemon of another version is replaced
   - `on`/`off`/`status` actions, optional `--port` (default `9080`)
@@ -158,9 +163,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Public buckets: every object readable without credentials at its S3 URL (website endpoint, through the gateway)
   - Reached by the PHP apps at `https://s3.frankenmanager.test` too (or `127.0.0.1:S3_PORT`, default `3900`, in production), restartable with `restart --s3`
   - `s3 aws` runs a preconfigured AWS CLI (current directory as working directory), `s3 garage` runs Garage's own CLI
-- **phpMyAdmin** (franken_phpmyadmin) - Web-based database management UI
+- **MySQL** (franken_mysql) and **PostgreSQL** (franken_postgresql) - Optional database servers beside MariaDB (`DB_ENGINES=mariadb,mysql,postgresql`), each on its own port, root passwords generated on the first start
+- **phpMyAdmin** (franken_phpmyadmin) - Web-based database management UI for MariaDB and MySQL, logged in as `root` on every enabled server (dev only)
+- **pgAdmin** (franken_pgadmin) - Database UI for PostgreSQL (dev only), in server mode: log in with `PGADMIN_EMAIL` and `POSTGRES_PASSWORD`, then register the server once
 - **CoreDNS** (built in) - Optional LAN DNS server (`service enable dns`), so other devices on the network reach the `.test` domains without editing their hosts file
-  - Embedded in FrankenManager and run by its background process rather than a container, so that it sees the real address of each device (behind Docker's VM on macOS and Windows, a container only sees the VM); the `franken_dns` container of earlier releases is removed on `start`, `restart --dns` and `service enable dns`
+  - Embedded in FrankenManager and run by its background process rather than a container, so that it sees the real address of each device (behind Docker's VM on macOS and Windows, a container only sees the VM)
   - Records every device querying it (see `dns-clients`)
   - Resolves every registered domain, alternate host, proxy host, the Soketi host and the S3 hosts to this machine's LAN IP (or `DNS_IP`); every other query is forwarded to `DNS_UPSTREAM`
   - Listens on every network interface by default (`0.0.0.0:53`), `DNS_LISTEN_IP` and `DNS_PORT` to pin it
@@ -251,41 +258,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - macOS executables and app signed with a Developer ID and notarized
 - `install.ps1` for Windows: installs `frankenmanager.exe` in `%LOCALAPPDATA%\Programs\FrankenManager` without Administrator rights, adds it to the user `PATH`, and checks the archive against `SHA256SUMS.txt`
 - `install.sh` for macOS and Linux: installs in `/usr/local/lib/frankenmanager` with a `/usr/local/bin/frankenmanager` link and the `/usr/local/bin/fkm` alias, picks the arm64 build on Apple Silicon even from a Rosetta shell, and checks the archive against `SHA256SUMS.txt`
+- The mobile app has its own releases (`mobile-vX.Y.Z`, same workflow): the iOS app goes to TestFlight, the Android app is a signed APK in a GitHub pre-release (never the latest release, which the installers and `update` read), after checking that its certificate is the one declared for the App Links
+- Releases are published by an administrator in their own name, from the `release` environment, as drafts completed with their assets before publication (compatible with immutable releases)
 - Version checking and display
 - Static resource templates (Dockerfile, Caddyfile templates, base php.ini) embedded in the executable and automatically resynced on update when the installed version changes, leaving generated/live files (Caddyfile, docker-compose-generated.yml, per-domain site configs) untouched
+
+#### Security
+- The PHP containers run unprivileged in development: as the user of `UID`/`GID`, every capability dropped except the one binding ports 80/443, `no-new-privileges`, and a healthcheck on their internal port; the mkcert root CA is trusted by PHP and curl without root
+- The Caddy admin API is closed, the database admin UIs stay on `127.0.0.1` unless `EXPOSE_SERVICES=true`, and pgAdmin asks for a login
+- The LAN DNS server answers local clients only
+- The dashboard signs in on this machine with a confirmation window showing a code, or a one-time code from the command line, never on the strength of request headers; the password is stored hashed (PBKDF2-SHA256), the files holding secrets are private to the user, and the destructive actions ask for the password again remotely
+- Site code can never make the daemon write through a link it planted; only web links are opened; S3 object keys, hosts and ACL writes are checked; the privileged hosts helper matches names literally
+- Release archives are signed: `SHA256SUMS.txt` is signed (Ed25519) with its version into `SHA256SUMS.txt.sig`, and `frankenmanager update` verifies it, then the archive against the checksums, before installing; macOS executables are signed with a Developer ID and notarized
 
 ### Technical Details
 - Written in Go, built without cgo: every target cross-compiles from one machine
 - `cobra` for the CLI, `lipgloss` for the terminal output
 - Docker driven through the `docker` CLI
 - SQLite for state management (pure Go driver)
-
-### Upgrading from 0.1.x
-- `sudo frankenmanager update` from 0.1.x installs 1.0.0 by itself, at the same place. The data directory (`~/.frankenmanager`), privilege setup, hosts entries, certificates and PHP images are picked up as they are: nothing to redo. The LAN DNS watcher service gives way to the daemon on the first `start`.
-- To go back, reinstall 0.1.63 (`VERSION=0.1.63 install.sh`): the data directory stays compatible both ways.
-- The `.env` file of the data directory is imported into `db.sqlite` by the first command (values left empty or equal to the default are skipped), then renamed `.env.migrated` as a backup; unknown keys and invalid values (e.g. `APP_ENV=staging`) are listed and left out, their default applies. Change the settings with `frankenmanager configuration set` from then on.
-- What changes:
-  - The configuration lives in `db.sqlite` instead of `.env`; `.env.example` is no longer shipped, and the first `start` no longer stops to have it reviewed
-  - The database services of the generated compose file no longer load the `.env` file (`env_file`)
-  - `list` and `status` show bare domain names (`app.test`) in their tables
-  - A failed `start`, `add-host`, `add-alias` or `restore-host` prints its error once, cleans up, and exits with code 1
-  - `restore-host --list` sorts the archived hosts by name
-  - Windows: `setup` requires an Administrator terminal and edits the hosts file directly; the PowerShell helper script is removed
-  - The Python package (wheel, sdist) is no longer published
-  - Updating an install older than the bundle layout (a single file in `/usr/local/bin`) in place, the fallback on `docker-compose.yml` / `docker-compose-prod.yml` when the generated compose file is missing, the migration of the legacy `.config` file, the move of site Caddyfiles from the legacy `caddy/sites/custom/` directory to `caddy/sites/php-<version>/` the conversion of TLS site Caddyfiles to HTTP on `start` and the addition of the `php_version` column to a `domains` table without it are removed: start once with 0.1.63 before updating if your install predates them
-  - The legacy `docker-compose.yml` / `docker-compose-prod.yml` templates (single container reading `caddy/sites/custom/`) are no longer shipped: only `docker-compose-generated.yml` is used, and the PHP containers mount `caddy/sites/php-<version>/` directly as their sites directory
-- Fixed since 0.1.x:
-  - The hosts helper script could not remove entries on Linux; `setup` replaces an outdated helper
-  - Windows: checking whether the CA server or the DNS watcher runs no longer kills it
-  - `restart` generated certificates in `CERTS_DIR` instead of `CADDY_DIR/certs`
-  - The site template ignored a custom `CADDY_DIR`; the built-in fallback site had doubled braces
-  - The default `DNS_UPSTREAM` is `1.1.1.1 8.8.8.8` everywhere
-  - An invalid `--php` printed a traceback instead of an error
-  - `switch-php` on an unknown domain exited with code 0
-  - mkcert is installed automatically on Linux armv7 too
-  - `start` wrote generated passwords and Soketi credentials even when the server was already running
-  - Linux: under `sudo`, mkcert could put its CA in root's home directory
-  - A failed `add-host` or `restore-host` left its domains registered; `restore-host` also moves the site file back to the archive
 
 ### Documentation
 - Comprehensive README with quick start guide
