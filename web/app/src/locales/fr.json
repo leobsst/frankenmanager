@@ -1438,6 +1438,8 @@
       "editTitle": "Modifier l’instance",
       "remove": "Retirer de l’app",
       "version": "FrankenManager mobile {version} ({build})",
+      "tokensLocked": "Vos sessions sont verrouillées. Authentifiez-vous pour utiliser vos instances.",
+      "unlockTokens": "Déverrouiller",
       "removeTitle": "Retirer {name} de l’app ?",
       "removeHelp": "Sa session est fermée sur la machine, où FrankenManager continue de tourner. Pour la retrouver, appairez-la de nouveau.",
       "removeDemoHelp": "La démo et ses données simulées sont retirées ; vous pourrez la relancer.",

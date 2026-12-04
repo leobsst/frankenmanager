@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { t } from '@app/i18n'
 import type { Instance, InstancePlatform } from '@app/lib/instances'
 import { isAuthRequired, secureGet, secureRemove, secureSet } from './secureStore'
-import { appLock } from './appLock'
+import { appLock, unlockTokens } from './appLock'
 import { deviceName } from './device'
 import { localNetwork } from './localNetwork'
 import { nativeActions } from './actionSheet'
@@ -67,7 +67,7 @@ async function load(): Promise<Instance[]> {
         }
         return { ...rest, token: legacy }
       }
-      if (appLock.bound && appLock.locked) {
+      if (appLock.bound && appLock.locked && !appLock.unlocking) {
         pending = true
         return { ...rest, token: '', expired: rest.expired }
       }
@@ -120,4 +120,6 @@ export const mobilePlatform: InstancePlatform = {
   pressFeedback: Capacitor.isNativePlatform() ? () => void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}) : undefined,
   // The floating button, except where the native tab bar shows Réglages in its own bubble (iOS 26 and later).
   settingsButton: () => !settingsTab.value,
+  tokensLocked: () => appLock.tokensPending,
+  unlockTokens: async () => { await unlockTokens() },
 }

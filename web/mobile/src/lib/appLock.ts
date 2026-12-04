@@ -47,6 +47,8 @@ export const appLock = reactive({
   canBind: false,
   /** The tokens were not read at launch (locked): requests have none yet, an instance is not "expired" for it. */
   tokensPending: false,
+  /** The owner has just authenticated and the tokens are being read: the lock no longer holds them back. */
+  unlocking: false,
 })
 
 /** Asks the system prompt once; false when cancelled or failed. */
@@ -88,21 +90,41 @@ async function readBinding() {
   }
 }
 
-/** Reads the instances again, with their tokens, now that the owner has authenticated (a second try if its window closed). */
+/**
+ * Reads the instances again, with their tokens, right after the owner has authenticated: `unlocking` lifts the hold the
+ * lock puts on them (instances.ts), the app itself staying locked until this is done.
+ */
 async function readTokens() {
-  await loadInstances()
-  if (appLock.tokensPending && (await authenticate())) await loadInstances()
+  appLock.unlocking = true
+  try {
+    await loadInstances()
+  } finally {
+    appLock.unlocking = false
+  }
 }
 
-/** Unlocks the app; true when it is unlocked. */
+/**
+ * Unlocks the app with a single authentication: the same one reads the tokens (the Keychain context on iOS, the Keystore
+ * window on Android). True when it is unlocked.
+ */
 export async function unlock() {
   if (!appLock.locked) return true
-  if (await authenticate()) {
-    // The app stays covered until its instances have their tokens
-    if (appLock.tokensPending) await readTokens()
-    appLock.locked = false
-  }
-  return !appLock.locked
+  if (!(await authenticate())) return false
+  // The app stays covered until its instances have their tokens
+  if (appLock.tokensPending) await readTokens()
+  appLock.locked = false
+  return true
+}
+
+/**
+ * Reads the tokens again from the instance list, when the app is unlocked but they are not read (the owner cancelled, or
+ * the system wanted another authentication): asks once, then reads them. True when they are there.
+ */
+export async function unlockTokens() {
+  if (!appLock.tokensPending) return true
+  if (!(await authenticate())) return false
+  await readTokens()
+  return !appLock.tokensPending
 }
 
 /**

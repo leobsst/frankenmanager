@@ -1438,6 +1438,8 @@
       "editTitle": "Edit the instance",
       "remove": "Remove from the app",
       "version": "FrankenManager mobile {version} ({build})",
+      "tokensLocked": "Your sessions are locked. Authenticate to use your instances.",
+      "unlockTokens": "Unlock",
       "removeTitle": "Remove {name} from the app?",
       "removeHelp": "Its session is closed on the machine, where FrankenManager keeps running. Pair it again to get it back.",
       "removeDemoHelp": "The demo and its simulated data are removed; you can start it again.",

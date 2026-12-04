@@ -81,6 +81,11 @@ async function refresh() {
   refreshing.value = false
 }
 onMounted(refresh)
+/** The sessions are tied to the lock of the app and were not read: authenticate again, then ask every instance again. */
+async function unlockTokens() {
+  await platform.unlockTokens?.()
+  await refresh()
+}
 // An instance added while the list is shown (pairing link, the demo of the screenshot builds): asked in turn, instead
 // of staying on its skeleton.
 watch(() => store.list.map((i) => i.id), (ids, previous) => {
@@ -345,6 +350,11 @@ const dot: Record<Probe['state'], string> = {
       </nav>
 
       <main class="px-safe space-y-3 py-3">
+        <UAlert
+          v-if="platform.tokensLocked?.()" color="warning" variant="subtle" icon="i-lucide-lock-keyhole"
+          :description="t('mobile.instances.tokensLocked')"
+          :actions="[{ label: t('mobile.instances.unlockTokens'), color: 'warning', variant: 'solid', onClick: unlockTokens }]"
+        />
         <UAlert v-if="scanError" color="error" variant="subtle" icon="i-lucide-circle-alert" :description="scanError" />
 
         <div v-if="!store.list.length" class="rounded-lg border border-dashed border-accented bg-default p-6 text-center space-y-3">

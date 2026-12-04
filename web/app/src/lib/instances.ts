@@ -74,6 +74,13 @@ export interface InstancePlatform {
    * its own way there (the native tab bar of iOS 26 and later). Reactive. Absent: no settings from the list.
    */
   settingsButton?(): boolean
+  /**
+   * The sessions of the instances are not read (the mobile app: tied to its lock, and the owner did not authenticate for
+   * them). Reactive. Absent: they always are.
+   */
+  tokensLocked?(): boolean
+  /** Asks the owner to authenticate, then reads the sessions; resolves when done, whatever the outcome. */
+  unlockTokens?(): Promise<void>
 }
 
 export interface LocalNetwork {
