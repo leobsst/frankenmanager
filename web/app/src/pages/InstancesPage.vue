@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useResizeObserver, useScroll } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -101,20 +101,26 @@ const nameOf = (inst: Instance) => (inst.home && probes[inst.id]?.hostname) || d
 /**
  * Opens the dashboard on this instance, or its sign-in again if the session expired. An instance that did not answer
  * (or is still being asked) is asked again first, its row back on its skeleton: it opens only if it answers now,
- * otherwise a toast says so and the list stays.
+ * otherwise a toast says so and the list stays. The check of a slow instance never holds the others back: another row
+ * can be tapped meanwhile, and the first instance to answer is the one that opens (the others stop waiting).
  */
-const opening = ref('')
+const opening = new Set<string>()
+/** Counts the instances opened: a check that ends after another instance opened (or the page was left) gives up. */
+let opened = 0
+onBeforeUnmount(() => { opened++ })
 async function open(inst: Instance) {
   if (inst.expired) return router.push(signInPath(inst.id))
-  if (opening.value) return
+  if (opening.has(inst.id)) return
   const known = probes[inst.id]?.state
   if (known === 'offline' || known === 'loading' || !known) {
-    opening.value = inst.id
+    const turn = opened
+    opening.add(inst.id)
     try {
       await probe(inst)
     } finally {
-      opening.value = ''
+      opening.delete(inst.id)
     }
+    if (turn !== opened) return
     const p = probes[inst.id]
     if (p?.state === 'expired') return router.push(signInPath(inst.id))
     if (p?.state === 'offline') {
@@ -122,6 +128,7 @@ async function open(inst: Instance) {
       return
     }
   }
+  opened++
   setCurrent(inst.id)
   await router.push('/')
 }
