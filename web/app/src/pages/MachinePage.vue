@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BrandIcon from '../components/BrandIcon.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../components/PageHeader.vue'
@@ -128,7 +129,7 @@ const accessMode = computed(() => t(`machine.access.${state.config.DASHBOARD_ACC
       <!-- FrankenManager daemon -->
       <UCard :ui="{ body: 'p-5 sm:p-5' }">
         <div class="flex items-center gap-2.5">
-          <UIcon name="i-lucide-square-terminal" class="size-5 text-primary" />
+          <BrandIcon name="cli" class="size-7" />
           <h2 class="text-[15px] font-semibold text-highlighted">{{ t('machine.daemon.title') }}</h2>
         </div>
         <dl class="mt-4 divide-y divide-default text-xs">

@@ -24,6 +24,9 @@ export const NAV = [
 ] as const
 
 
+/** Pages drawn with an illustration of the project instead of an icon (BrandIcon), by route name. */
+export const NAV_BRAND: Record<string, 'cli' | 'servers'> = { logs: 'cli' }
+
 /** Interface preferences page, kept apart in the navigation. */
 export const SETTINGS = { name: 'settings', labelKey: 'nav.settings', path: '/parametres', icon: 'i-lucide-sliders-horizontal' } as const
 
