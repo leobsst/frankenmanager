@@ -101,7 +101,7 @@ export function validateCaddyfile(text: string, opts: { static?: boolean } = {})
   return null
 }
 
-// WebSocket toggle, following the steps of the CLI README: compression without /app*, then the @websocket block.
+// WebSocket toggle, following the steps of the WebSocket guide of the documentation (guides/websocket): compression without /app*, then the @websocket block.
 const WS_SWAPS: [commented: string, active: string][] = [
   ['\tencode br gzip\n', '\t# encode br gzip\n'],
   ['\t# @notWebsocket {\n\t#\t not path /app*\n\t# }\n\t# encode @notWebsocket br gzip', '\t@notWebsocket {\n\t\tnot path /app*\n\t}\n\tencode @notWebsocket br gzip'],

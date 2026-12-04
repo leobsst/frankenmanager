@@ -33,7 +33,7 @@ const credentials = computed(() => [
   { key: 'SOKETI_DEFAULT_APP_SECRET', label: 'App secret', value: c.SOKETI_DEFAULT_APP_SECRET, secret: true },
 ])
 
-/** Laravel variables (`BROADCAST_CONNECTION=pusher`) documented in the CLI README. */
+/** Laravel variables (`BROADCAST_CONNECTION=pusher`) documented in the WebSocket guide of the documentation (guides/websocket). */
 const envFile = (secret: (v: string) => string) => [
   'BROADCAST_CONNECTION=pusher',
   `PUSHER_APP_ID=${c.SOKETI_DEFAULT_APP_ID}`,
