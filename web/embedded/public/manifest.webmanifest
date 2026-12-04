@@ -1,7 +1,7 @@
 {
   "id": "./",
   "name": "FrankenManager",
-  "short_name": "FrankenManager",
+  "short_name": "Franken",
   "description": "Tableau de bord de FrankenManager : sites, conteneurs et services de cette machine.",
   "lang": "fr",
   "dir": "ltr",

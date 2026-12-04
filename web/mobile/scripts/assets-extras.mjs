@@ -122,7 +122,7 @@ for (const icon of manifest.icons ?? []) {
 }
 const ordered = {
   name: 'FrankenManager',
-  short_name: 'FrankenManager',
+  short_name: 'Franken',
   description: 'Pilotez vos instances FrankenManager depuis votre téléphone.',
   lang: 'fr',
   start_url: './',

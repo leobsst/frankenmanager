@@ -26,7 +26,7 @@
 		</dict>
 	</array>
 	<key>CFBundleDisplayName</key>
-        <string>FrankenManager</string>
+        <string>Franken</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
