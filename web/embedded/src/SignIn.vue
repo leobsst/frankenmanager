@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { shell } from '@app/lib/shell'
-import BrandIcon from '@app/components/BrandIcon.vue'
 import PasswordInput from '@app/components/PasswordInput.vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -40,9 +39,7 @@ async function submit() {
         </UFormField>
         <UButton type="submit" :label="t('common.signIn')" size="lg" block :loading="busy" :disabled="!password" />
         <!-- The other instances (installed dashboard) do not need this machine's password. -->
-        <UButton v-if="installed" :label="t('sidebar.switchInstance')" color="neutral" variant="ghost" size="lg" block :to="INSTANCES_PATH">
-          <template #leading><BrandIcon name="servers" class="size-5" /></template>
-        </UButton>
+        <UButton v-if="installed" icon="i-lucide-server-cog" :label="t('sidebar.switchInstance')" color="neutral" variant="ghost" size="lg" block :to="INSTANCES_PATH" />
       </form>
     </UCard>
   </div>

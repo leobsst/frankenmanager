@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { shell } from '@app/lib/shell'
-import BrandIcon from '@app/components/BrandIcon.vue'
 import PasswordInput from '@app/components/PasswordInput.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -81,9 +80,7 @@ async function submit() {
           <template #cmd><code class="font-mono">frankenmanager dashboard</code></template>
         </i18n-t>
         <!-- The other instances (installed dashboard) do not need this machine's session. -->
-        <UButton v-if="installed" :label="t('sidebar.switchInstance')" color="neutral" variant="ghost" size="lg" block :to="INSTANCES_PATH">
-          <template #leading><BrandIcon name="servers" class="size-5" /></template>
-        </UButton>
+        <UButton v-if="installed" icon="i-lucide-server-cog" :label="t('sidebar.switchInstance')" color="neutral" variant="ghost" size="lg" block :to="INSTANCES_PATH" />
       </div>
     </UCard>
   </div>

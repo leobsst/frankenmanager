@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import BrandIcon from '@app/components/BrandIcon.vue'
 import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -68,9 +67,7 @@ watch(
         <div class="flex flex-wrap justify-center gap-2">
           <UButton icon="i-lucide-rotate-cw" :label="t('common.retry')" @click="boot()" />
           <!-- The other instances (installed dashboard) stay reachable while this machine's daemon is down. -->
-          <UButton v-if="installed" :label="t('sidebar.switchInstance')" color="neutral" variant="outline" :to="INSTANCES_PATH">
-          <template #leading><BrandIcon name="servers" class="size-5" /></template>
-        </UButton>
+          <UButton v-if="installed" icon="i-lucide-server-cog" :label="t('sidebar.switchInstance')" color="neutral" variant="outline" :to="INSTANCES_PATH" />
         </div>
       </div>
       <UIcon v-else name="i-lucide-loader-circle" class="size-8 animate-spin text-primary" :aria-label="t('common.loading')" />

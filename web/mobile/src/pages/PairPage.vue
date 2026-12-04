@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import BrandIcon from '@app/components/BrandIcon.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -88,7 +87,9 @@ async function confirm() {
       <template v-if="request">
         <div class="rounded-lg border border-default bg-default p-4 space-y-4">
           <div class="flex items-center gap-3">
-            <BrandIcon name="servers" class="size-10" />
+            <div class="size-10 shrink-0 rounded-md bg-primary/10 grid place-items-center text-primary">
+              <UIcon name="i-lucide-server-cog" class="size-5" />
+            </div>
             <div class="min-w-0">
               <p class="font-semibold text-highlighted truncate">{{ request.name || t('mobile.pair.unnamed') }}</p>
               <p class="text-sm text-muted truncate">{{ request.url.replace('https://', '') }}</p>

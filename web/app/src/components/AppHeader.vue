@@ -4,10 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { CommandPaletteGroup, CommandPaletteItem } from '@nuxt/ui'
 import { defineShortcuts } from '@nuxt/ui/composables'
-import { NAV_BRAND, SETTINGS, visibleNav } from '../nav'
+import { SETTINGS, visibleNav } from '../nav'
 import { domainIcon, envLabel, state } from '../composables/useFm'
 import { navBurger } from '../composables/useSidebar'
-import { shell } from '../lib/shell'
 import BrandIcon from './BrandIcon.vue'
 import SidebarContent from './SidebarContent.vue'
 
@@ -28,7 +27,7 @@ const local = computed(() => state.connection.mode === 'local')
 const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
   const go = (path: string) => () => { router.push(path); searchOpen.value = false }
   return [
-    { id: 'pages', label: t('header.pages'), items: [...visibleNav.value, SETTINGS].map((p) => ({ label: t(p.labelKey), icon: p.icon, onSelect: go(p.path), ...(NAV_BRAND[p.name] && { slot: `brand-${NAV_BRAND[p.name]}` }) })) },
+    { id: 'pages', label: t('header.pages'), items: [...visibleNav.value, SETTINGS].map((p) => ({ label: t(p.labelKey), icon: p.icon, onSelect: go(p.path) })) },
     {
       id: 'domains', label: t('header.domains'), items: state.domains.map((d) => ({
         label: d.name, suffix: d.archived ? t('header.archived') : envLabel(d),
@@ -45,8 +44,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
     <!-- Burger (phone, tablet icon bar) + logo (phone only: the sidebar shows it elsewhere) -->
     <div v-if="navBurger" class="flex items-center gap-2.5">
       <UButton color="neutral" variant="ghost" icon="i-lucide-menu" class="-ml-1.5" :aria-label="t('header.openMenu')" :aria-expanded="menuOpen" @click="menuOpen = true" />
-      <img v-if="shell.logo" :src="shell.logo" alt="" class="size-8 rounded-lg md:hidden">
-      <span v-else class="grid size-8 place-items-center rounded-lg bg-primary text-inverted md:hidden"><UIcon name="i-lucide-square-terminal" class="size-5" /></span>
+      <BrandIcon name="cli" class="size-9 md:hidden" />
       <span class="text-[15px] font-semibold text-highlighted md:hidden">frankenmanager</span>
     </div>
 
@@ -84,9 +82,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
 
     <UModal v-model:open="searchOpen" :ui="{ content: 'sm:max-w-xl' }" :title="t('header.searchTitle')" :description="t('header.searchDescription')">
       <template #content>
-        <UCommandPalette :groups="groups" :placeholder="t('header.searchPlaceholder')" class="h-[420px]" close @update:open="searchOpen = $event">
-          <template #brand-cli-leading><BrandIcon name="cli" class="size-5" /></template>
-        </UCommandPalette>
+        <UCommandPalette :groups="groups" :placeholder="t('header.searchPlaceholder')" class="h-[420px]" close @update:open="searchOpen = $event" />
       </template>
     </UModal>
   </header>

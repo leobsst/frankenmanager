@@ -11,7 +11,7 @@ import {
   addDemoInstance, ADD_INSTANCE_PATH, allTags, current, displayAddress, displayName, homeInstance, instancePlatform, instancesFull, isDemo,
   MAX_INSTANCES, noteVersion, removeInstance, setCurrent, signInPath, store, tagFilter, type Instance, APP_SETTINGS_PATH
 } from '../lib/instances'
-import { shell } from '../lib/shell'
+import BrandIcon from '../components/BrandIcon.vue'
 
 // Instance list, shared by the mobile app and the dashboard (PWA): each one opens, is edited or is removed.
 const { t } = useI18n()
@@ -316,10 +316,7 @@ const dot: Record<Probe['state'], string> = {
     <div class="mx-auto w-full max-w-2xl">
       <header class="px-safe flex items-center justify-between gap-3 pt-4 pb-2">
         <div class="flex items-center gap-2">
-          <img v-if="shell.logo" :src="shell.logo" alt="" class="size-9 rounded-lg">
-          <div v-else class="size-9 rounded-md bg-primary grid place-items-center text-white">
-            <UIcon name="i-lucide-server-cog" class="size-5" />
-          </div>
+          <BrandIcon name="servers" class="size-10" />
           <div>
             <h1 class="text-lg font-semibold text-highlighted leading-tight">FrankenManager</h1>
             <p class="text-xs text-muted">{{ t('mobile.instances.title') }}</p>

@@ -4,7 +4,7 @@ import { useResizeObserver, useScroll } from '@vueuse/core'
 import type { NavigationMenuItem } from '@nuxt/ui'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { NAV_BRAND, SETTINGS, visibleNav } from '../nav'
+import { SETTINGS, visibleNav } from '../nav'
 import { state, updateAvailable, updates } from '../composables/useFm'
 import { shell } from '../lib/shell'
 import BrandIcon from './BrandIcon.vue'
@@ -19,10 +19,10 @@ const { t } = useI18n()
 
 // Pages are child routes of "/" (dashboard layout): without `exact`, the overview link
 // would stay active on every page.
-const main = computed<NavigationMenuItem[]>(() => visibleNav.value.map((n) => ({ label: t(n.labelKey), icon: n.icon, to: n.path, exact: n.path === '/', tooltip: props.collapsed, ...(NAV_BRAND[n.name] && { slot: `brand-${NAV_BRAND[n.name]}` }) })))
+const main = computed<NavigationMenuItem[]>(() => visibleNav.value.map((n) => ({ label: t(n.labelKey), icon: n.icon, to: n.path, exact: n.path === '/', tooltip: props.collapsed })))
 const bottom = computed<NavigationMenuItem[]>(() => [
   { label: t(SETTINGS.labelKey), icon: SETTINGS.icon, to: SETTINGS.path, tooltip: props.collapsed },
-  ...(shell.switchTo ? [{ label: t('sidebar.switchInstance'), slot: 'brand-servers', to: shell.switchTo, tooltip: props.collapsed }] : []),
+  ...(shell.switchTo ? [{ label: t('sidebar.switchInstance'), icon: 'i-lucide-server-cog', to: shell.switchTo, tooltip: props.collapsed }] : []),
   { label: t('sidebar.docs'), icon: 'i-lucide-circle-help', to: 'https://git.frankenmanager.dev/#readme', target: '_blank', tooltip: props.collapsed },
   // At the foot of the list like the other items, so that its icon stays where it is whichever the state of the bar.
   ...(props.toggleable ? [{
@@ -68,10 +68,7 @@ const navUi = {
   <!-- Logo, then the trailing control (menu close button): beside it, or below it on the icon bar. -->
   <div class="flex shrink-0 items-center" :class="collapsed ? 'flex-col gap-3' : 'h-8 px-2.5'">
     <RouterLink to="/" class="flex items-center gap-2.5 rounded-lg" :aria-label="t('sidebar.homeLabel')">
-      <img v-if="shell.logo" :src="shell.logo" alt="" class="size-8 shrink-0 rounded-lg">
-      <span v-else class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-inverted">
-        <UIcon name="i-lucide-square-terminal" class="size-5" />
-      </span>
+      <BrandIcon name="cli" class="size-9" />
       <span v-if="!collapsed" class="text-base font-semibold text-highlighted">frankenmanager</span>
     </RouterLink>
     <slot name="header-trailing" />
@@ -88,7 +85,7 @@ const navUi = {
         class="mx-1 flex h-14 w-[calc(100%-0.5rem)] items-center gap-2.5 rounded-lg border border-default bg-muted px-3 text-left text-muted hover:border-accented"
         @click="router.push(shell.switchTo)"
       >
-        <BrandIcon name="servers" class="size-7" />
+        <UIcon name="i-lucide-server" class="size-5 shrink-0" />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[13px] font-medium text-highlighted">{{ instName }}</span>
           <span class="block truncate font-mono text-[11px]">{{ instAddress }}</span>
@@ -99,13 +96,9 @@ const navUi = {
 
   <!-- Only the main pages scroll when height runs short; the header and footer stay visible. -->
   <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto scrollbar-thin" :class="collapsed || !shell.switchTo ? 'mt-7' : 'mt-5'" :style="fadeMask">
-    <UNavigationMenu :items="main" orientation="vertical" :collapsed="collapsed" :highlight="false" :ui="navUi">
-      <template #brand-cli-leading><BrandIcon name="cli" class="size-[22px]" /></template>
-    </UNavigationMenu>
+    <UNavigationMenu :items="main" orientation="vertical" :collapsed="collapsed" :highlight="false" :ui="navUi" />
   </div>
-  <UNavigationMenu :items="bottom" orientation="vertical" :collapsed="collapsed" :highlight="false" :ui="navUi" class="shrink-0 pt-4 pb-4">
-    <template #brand-servers-leading><BrandIcon name="servers" class="size-[22px]" /></template>
-  </UNavigationMenu>
+  <UNavigationMenu :items="bottom" orientation="vertical" :collapsed="collapsed" :highlight="false" :ui="navUi" class="shrink-0 pt-4 pb-4" />
 
   <!-- Instance daemon version (opens the update modal), and event stream state. -->
   <UTooltip :text="updateTooltip" :content="{ side: 'right' }">
