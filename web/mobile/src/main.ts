@@ -1,5 +1,6 @@
 import '@app/assets/main.css'
 import '@app/lib/icons'
+import '@app/lib/toastFocus'
 
 import { createApp } from 'vue'
 import ui from '@nuxt/ui/vue-plugin'
