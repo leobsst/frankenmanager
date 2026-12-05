@@ -1,0 +1,41 @@
+/*
+ * Christmas and winter: the CSS of the theme. Everything hangs on the attribute that themes/engine.ts puts on <html>
+ * while the theme is on (and `.dark` for the dark mode), so nothing here applies once it is off. The snowflakes
+ * themselves are the decorations component (Flakes.vue).
+ */
+
+/* A candy-cane line under the header of the pages */
+html[data-app-theme='christmas'] header.border-b {
+  border-bottom-width: 4px;
+  border-image: repeating-linear-gradient(-45deg, #c8102e 0 10px, #ffffff 10px 20px) 1;
+}
+
+/*
+ * Snow on the main buttons (the solid ones in the primary colour): a thick cap that rounds over the corners and lets a few
+ * drips hang, in three pieces (the two ends, and a middle that repeats) so that it follows the width of the button.
+ */
+html[data-app-theme='christmas'] :is(button, a).bg-primary:not([role]) {
+  position: relative;
+}
+html[data-app-theme='christmas'] :is(button, a).bg-primary:not([role])::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: -3px;
+  right: -3px;
+  height: 26px;
+  box-sizing: border-box;
+  /* The middle starts and stops inside the ends (content box), so that their rounded corners are the edge of the snow */
+  padding: 0 14px;
+  pointer-events: none;
+  background-image: url('./snow/left.svg'), url('./snow/right.svg'), url('./snow/mid.svg');
+  background-repeat: no-repeat, no-repeat, repeat-x;
+  background-position: left top, right top, left top;
+  background-size: 28px 26px, 28px 26px, 120px 26px;
+  background-origin: border-box, border-box, content-box;
+  background-clip: border-box, border-box, content-box;
+}
+/* On a light page the snow needs a soft shadow to stand out from the white */
+html:not(.dark)[data-app-theme='christmas'] :is(button, a).bg-primary:not([role])::before {
+  filter: drop-shadow(0 1px 1.2px rgb(60 90 140 / 0.45));
+}
