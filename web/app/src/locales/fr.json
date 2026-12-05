@@ -1118,8 +1118,7 @@
     "allOn": "Tous sur {database}",
     "noDatabase": "Aucune base",
     "conn": {
-      "containers": "Depuis les conteneurs des projets",
-      "host": "Depuis la machine hôte",
+      "host": "Depuis vos projets et cette machine",
       "admin": "Administration : {apps} sur {url}"
     },
     "form": {

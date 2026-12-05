@@ -36,8 +36,6 @@ const dropUser = ref<DbUser | null>(null)
 // Container and port of each engine (the daemon's defaults when unset).
 const CONTAINERS: Record<Db['engine'], string> = { MariaDB: 'franken_mariadb', MySQL: 'franken_mysql', PostgreSQL: 'franken_postgresql' }
 const port = (e: Db['engine']) => ({ MariaDB: state.config.DB_PORT || '3306', MySQL: state.config.MYSQL_PORT || '3307', PostgreSQL: state.config.POSTGRES_PORT || '5432' })[e]
-/** Port of each engine inside its container, which the projects reach on the Docker network. */
-const INNER_PORT: Record<Db['engine'], string> = { MariaDB: '3306', MySQL: '3306', PostgreSQL: '5432' }
 /** Administration apps of the engines of the machine: phpMyAdmin (MariaDB, MySQL), pgAdmin (PostgreSQL). */
 const adminApps = computed(() => [...new Set(dbEngines.value.map((e) => (e === 'PostgreSQL' ? 'pgAdmin' : 'phpMyAdmin')))].join(' · '))
 const up = (e?: Db['engine']) => !!e && state.containers.find((c) => c.id === CONTAINERS[e])?.status === 'running'
@@ -134,7 +132,6 @@ const userColumns = computed<TableColumn<DbUser>[]>(() => [
       <!-- The engines of the machine only (DB_ENGINES), as in the forms. -->
       <div v-for="e in dbEngines" :key="e" class="flex flex-col gap-0.5">
         <p class="font-medium text-highlighted">{{ e }}</p>
-        <p>{{ t('databases.conn.containers') }} · <span class="font-mono">DB_HOST={{ CONTAINERS[e] }} DB_PORT={{ INNER_PORT[e] }}</span></p>
         <p>{{ t('databases.conn.host') }} · <span class="font-mono">127.0.0.1:{{ port(e) }}</span></p>
       </div>
       <p v-if="adminUrl && adminApps">{{ t('databases.conn.admin', { apps: adminApps, url: adminUrl }) }}</p>
