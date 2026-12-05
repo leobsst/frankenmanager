@@ -87,10 +87,16 @@ function onConfirm() {
   else actions.emptyBucket(confirm.bucket)
 }
 
+/** The objects of a bucket, in the explorer: from a click on the bucket, or Browse in its menu. */
+function browse(b: S3Bucket) {
+  browsing.value = b.name
+  tab.value = 'objects'
+}
+
 function bucketMenu(b: S3Bucket): DropdownMenuItem[][] {
   return [
     [
-      { label: t('s3.menu.browse'), icon: 'i-lucide-folder-open', onSelect: () => { browsing.value = b.name; tab.value = 'objects' } },
+      { label: t('s3.menu.browse'), icon: 'i-lucide-folder-open', onSelect: () => browse(b) },
       { label: t('s3.menu.copyUrl'), icon: 'i-lucide-copy', onSelect: () => copy(t('s3.copied.url'), bucketUrl(b.name)) },
       b.public
         ? { label: t('s3.menu.makePrivate'), icon: 'i-lucide-lock', onSelect: () => actions.setBucketPublic(b.name, false) }
@@ -304,7 +310,7 @@ function copyIntegration() {
   <TwoColumns>
     <!-- Buckets -->
     <template v-if="tab === 'buckets'">
-      <ResourceTable :title="t('s3.tabs.buckets')" :loading="!state.pageData.s3" storage-key="s3-buckets" :data="s3.buckets" :columns="bucketColumns" search-key="name" :empty="t('s3.empty.buckets')">
+      <ResourceTable :title="t('s3.tabs.buckets')" :loading="!state.pageData.s3" storage-key="s3-buckets" :data="s3.buckets" :columns="bucketColumns" search-key="name" :empty="t('s3.empty.buckets')" :row-action="browse">
         <template #name-cell="{ row }">
           <NameCell
             icon="i-lucide-folder" :name="row.original.name"

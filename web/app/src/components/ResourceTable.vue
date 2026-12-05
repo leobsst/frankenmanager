@@ -11,11 +11,13 @@ import { usePagination } from '../composables/usePagination'
  * The page size is remembered under `storageKey` (the title by default: pass a key when the title is dynamic);
  * the page goes back to 1 when the search or the title (i.e. the displayed data set) changes.
  * `paginate: false` shows every row (e.g. a folder explorer, where pages would split a directory).
+ * `rowAction`: a click (or Enter) on a row runs it with the row's data; what is interactive inside the row (the menu
+ * button of the actions) keeps its own click.
  * `loading`: the data has not been read yet: skeleton rows under the column headers instead of the "nothing here" message.
  */
 const props = withDefaults(defineProps<{
   title: string; data: T[]; columns: TableColumn<T>[]; searchKey?: keyof T; empty?: string; storageKey?: string; paginate?: boolean
-  loading?: boolean
+  loading?: boolean; rowAction?: (row: T) => void
 }>(), { paginate: true })
 const { t } = useI18n()
 
@@ -51,6 +53,7 @@ const rows = computed(() => (props.paginate ? pager.rows.value : filtered.value)
       :columns="columns"
       :empty="empty ?? t('resourceTable.empty')"
       :aria-busy="loading || undefined"
+      :on-select="rowAction ? (_e: Event, row: { original: T }) => rowAction?.(row.original) : undefined"
       :ui="{
         th: 'px-0 pr-4 py-2 text-[10px] font-semibold uppercase text-muted',
         td: 'px-0 pr-4 py-3 text-xs text-muted',
