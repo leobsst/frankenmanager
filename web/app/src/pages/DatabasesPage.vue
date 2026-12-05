@@ -13,6 +13,7 @@ import StateBadge from '../components/StateBadge.vue'
 import SideForm from '../components/SideForm.vue'
 import InfoBanner from '../components/InfoBanner.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import IntegrationExamples, { type IntegrationExample } from '../components/IntegrationExamples.vue'
 import { focusField } from '../composables/focus'
 import { actions, dbEngines, state, toast, type Db, type DbUser, type FieldErrors } from '../composables/useFm'
 import { formatMegabytes } from '../i18n'
@@ -59,6 +60,110 @@ async function submit() {
   if (!err && tab.value === 'users') Object.assign(userForm, { name: '', password: '' })
   else if (!err) Object.assign(form, { name: '', user: '', password: '' })
 }
+
+// Examples of connection to an engine: the projects share the host's network, so a database is at 127.0.0.1 on its published
+// port. The account is the engine's administrator (root, or POSTGRES_USER), as in the passwords of the configuration.
+const exampleEngine = ref<Db['engine']>()
+const engine = computed(() => (exampleEngine.value && dbEngines.value.includes(exampleEngine.value) ? exampleEngine.value : dbEngines.value[0]))
+const EXAMPLES = computed<IntegrationExample[]>(() => {
+  const e = engine.value
+  if (!e) return []
+  const c = state.config
+  const pg = e === 'PostgreSQL'
+  const user = pg ? c.POSTGRES_USER || 'postgres' : 'root'
+  const password = (pg ? c.POSTGRES_PASSWORD : e === 'MariaDB' ? c.MARIADB_ROOT_PASSWORD : c.MYSQL_ROOT_PASSWORD) ?? ''
+  const host = '127.0.0.1'
+  const p = port(e)
+  const db = 'app'
+  const frameworks = t('integration.groups.frameworks')
+  const php = t('integration.groups.php')
+  const other = t('integration.groups.other')
+  const url = (secret: (v: string) => string) => {
+    const credentials = `${encodeURIComponent(user)}:${secret(encodeURIComponent(password))}`
+    if (pg) return `postgresql://${credentials}@${host}:${p}/${db}?serverVersion=${c.POSTGRES_VERSION || '16'}&charset=utf8`
+    const version = e === 'MariaDB' ? `mariadb-${c.MARIADB_VERSION || '10.11.9'}` : c.MYSQL_VERSION || '8.0'
+    return `mysql://${credentials}@${host}:${p}/${db}?serverVersion=${version}&charset=utf8mb4`
+  }
+  return [
+    {
+      id: 'laravel', label: 'Laravel', group: frameworks, file: '.env',
+      code: (secret) => [
+        `DB_CONNECTION=${pg ? 'pgsql' : e === 'MariaDB' ? 'mariadb' : 'mysql'}`,
+        `DB_HOST=${host}`,
+        `DB_PORT=${p}`,
+        `DB_DATABASE=${db}`,
+        `DB_USERNAME=${user}`,
+        `DB_PASSWORD=${secret(password)}`,
+      ].join('\n'),
+    },
+    {
+      id: 'symfony', label: 'Symfony', group: frameworks, file: '.env',
+      code: (secret) => [`# ${pg ? 'composer require symfony/orm-pack (doctrine/dbal, pdo_pgsql)' : 'composer require symfony/orm-pack (doctrine/dbal, pdo_mysql)'}`, `DATABASE_URL="${url(secret)}"`].join('\n'),
+    },
+    {
+      id: 'pdo', label: 'PDO', group: php, file: 'db.php',
+      code: (secret) => [
+        '<?php',
+        `$pdo = new PDO('${pg ? 'pgsql' : 'mysql'}:host=${host};port=${p};dbname=${db}${pg ? '' : ';charset=utf8mb4'}', '${user}', '${secret(password)}', [`,
+        '    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,',
+        ']);',
+        '',
+        "echo $pdo->query('SELECT VERSION()')->fetchColumn();",
+      ].join('\n'),
+    },
+    {
+      id: 'node', label: 'Node.js', group: other, file: 'db.mjs',
+      code: (secret) => pg
+        ? [
+            '// npm install pg',
+            "import pg from 'pg'",
+            '',
+            `const client = new pg.Client({ host: '${host}', port: ${p}, user: '${user}', password: '${secret(password)}', database: '${db}' })`,
+            'await client.connect()',
+            "console.log((await client.query('SELECT version()')).rows[0])",
+            'await client.end()',
+          ].join('\n')
+        : [
+            '// npm install mysql2',
+            "import mysql from 'mysql2/promise'",
+            '',
+            `const db = await mysql.createConnection({ host: '${host}', port: ${p}, user: '${user}', password: '${secret(password)}', database: '${db}' })`,
+            "console.log((await db.query('SELECT VERSION()'))[0])",
+            'await db.end()',
+          ].join('\n'),
+    },
+    {
+      id: 'python', label: 'Python', group: other, file: 'db.py',
+      code: (secret) => pg
+        ? [
+            '# pip install "psycopg[binary]"',
+            'import psycopg',
+            '',
+            `with psycopg.connect(host='${host}', port=${p}, user='${user}', password='${secret(password)}', dbname='${db}') as conn:`,
+            "    print(conn.execute('SELECT version()').fetchone())",
+          ].join('\n')
+        : [
+            '# pip install pymysql',
+            'import pymysql',
+            '',
+            `conn = pymysql.connect(host='${host}', port=${p}, user='${user}', password='${secret(password)}', database='${db}')`,
+            'with conn.cursor() as cur:',
+            "    cur.execute('SELECT VERSION()')",
+            '    print(cur.fetchone())',
+          ].join('\n'),
+    },
+    {
+      id: 'url', label: t('databases.integration.url'), group: t('integration.groups.tools'), file: 'DATABASE_URL',
+      code: (secret) => `DATABASE_URL="${url(secret)}"`,
+    },
+    {
+      id: 'cli', label: pg ? 'psql' : 'mysql', group: t('integration.groups.tools'), file: pg ? 'psql' : 'mysql',
+      code: () => pg
+        ? [`psql -h ${host} -p ${p} -U ${user} ${db}`, '', `# ${t('databases.integration.container')}`, `docker exec -it franken_postgresql psql -U ${user}`].join('\n')
+        : [`mysql -h ${host} -P ${p} -u ${user} -p ${db}`, '', `# ${t('databases.integration.container')}`, `docker exec -it ${CONTAINERS[e]} mysql -u ${user} -p`].join('\n'),
+    },
+  ]
+})
 
 // phpMyAdmin or pgAdmin URL provided by the daemon (dev only); empty: no admin interface to open. Never in the mobile
 // app (shell.dbAdmin), even when the daemon publishes its port (EXPOSE_SERVICES).
@@ -127,15 +232,29 @@ const userColumns = computed<TableColumn<DbUser>[]>(() => [
         </UDropdownMenu>
       </template>
     </ResourceTable>
-    <UCard v-else :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
-      <h2 class="text-[15px] font-semibold text-highlighted">{{ t('databases.tabs.connections') }}</h2>
-      <!-- The engines of the machine only (DB_ENGINES), as in the forms. -->
-      <div v-for="e in dbEngines" :key="e" class="flex flex-col gap-0.5">
-        <p class="font-medium text-highlighted">{{ e }}</p>
-        <p>{{ t('databases.conn.host') }} · <span class="font-mono">127.0.0.1:{{ port(e) }}</span></p>
-      </div>
-      <p v-if="adminUrl && adminApps">{{ t('databases.conn.admin', { apps: adminApps, url: adminUrl }) }}</p>
-    </UCard>
+    <div v-else class="flex flex-col gap-6">
+      <UCard :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
+        <h2 class="text-[15px] font-semibold text-highlighted">{{ t('databases.tabs.connections') }}</h2>
+        <!-- The engines of the machine only (DB_ENGINES), as in the forms. -->
+        <div v-for="e in dbEngines" :key="e" class="flex flex-col gap-0.5">
+          <p class="font-medium text-highlighted">{{ e }}</p>
+          <p>{{ t('databases.conn.host') }} · <span class="font-mono">127.0.0.1:{{ port(e) }}</span></p>
+        </div>
+        <p v-if="adminUrl && adminApps">{{ t('databases.conn.admin', { apps: adminApps, url: adminUrl }) }}</p>
+      </UCard>
+      <IntegrationExamples
+        v-if="EXAMPLES.length" :title="t('databases.integration.title')" :subtitle="t('databases.integration.subtitle')"
+        storage-key="fm-databases-integration" :examples="EXAMPLES" :use-label="t('integration.use')" :copied-title="t('integration.copied')"
+        :copied-help="(file) => t('integration.copiedHelp', { file })"
+      >
+        <template #toolbar>
+          <USelect :model-value="engine" :items="dbEngines" size="sm" class="w-36" :aria-label="t('databases.form.engine')" @update:model-value="exampleEngine = $event as Db['engine']" />
+        </template>
+        <template #notes>
+          <p class="mt-3 text-[11px] leading-4 text-muted">{{ t('databases.integration.note') }}</p>
+        </template>
+      </IntegrationExamples>
+    </div>
 
     <SideForm
       v-if="tab === 'users'"

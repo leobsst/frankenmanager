@@ -868,7 +868,14 @@
     "destructive": "Action destructive",
     "tabs": {
       "keys": "Clés du cache",
-      "server": "Serveur"
+      "server": "Serveur",
+      "integration": "Intégration"
+    },
+    "integration": {
+      "title": "Intégration",
+      "subtitle": "Connecter une application à Redis, selon l’usage choisi.",
+      "note": "Les projets de la pile partagent le réseau de la machine : Redis est à 127.0.0.1, port {port}.",
+      "container": "Ou depuis le conteneur :"
     },
     "keysMatching": "Clés {pattern}",
     "empty": "Aucune clé ne correspond.",
@@ -930,6 +937,17 @@
       "remove": "Supprimer le mot de passe",
       "hint": "Appliqué au redémarrage de la stack (Redis est recréé). Mettez le même mot de passe dans le REDIS_PASSWORD du .env de vos projets, sinon ils ne pourront plus se connecter.",
       "pending": "Redémarrez la stack pour appliquer le nouveau mot de passe."
+    }
+  },
+  "integration": {
+    "use": "Utiliser avec",
+    "copied": "Configuration copiée",
+    "copiedHelp": "Collez-la dans {file}.",
+    "groups": {
+      "frameworks": "Frameworks PHP",
+      "php": "PHP",
+      "other": "Autres langages",
+      "tools": "Ligne de commande"
     }
   },
   "s3": {
@@ -1072,11 +1090,11 @@
       "serverSide": "Côté serveur : PHP -> Soketi",
       "browserSide": "Côté navigateur : Laravel Echo -> reverse proxy"
     },
-    "laravel": {
-      "title": "Variables pour Laravel",
-      "subtitle": "Toutes les applications partagent l’app par défaut.",
-      "copied": "Variables copiées",
-      "copiedHelp": "Collez-les dans le .env de votre projet Laravel."
+    "integration": {
+      "title": "Intégration",
+      "subtitle": "Publier et écouter avec l’application par défaut, selon l’usage choisi.",
+      "php": "PHP seul",
+      "browser": "Navigateur (pusher-js)"
     },
     "defaultApp": {
       "title": "App par défaut",
@@ -1117,6 +1135,13 @@
     },
     "allOn": "Tous sur {database}",
     "noDatabase": "Aucune base",
+    "integration": {
+      "title": "Intégration",
+      "subtitle": "Connecter une application au moteur choisi, avec son compte administrateur.",
+      "note": "Les projets de la pile partagent le réseau de la machine : la base est à 127.0.0.1, sur son port. Créez un utilisateur et une base pour chaque projet plutôt que d’utiliser le compte administrateur.",
+      "container": "Ou depuis le conteneur :",
+      "url": "URL de connexion"
+    },
     "conn": {
       "host": "Depuis vos projets et cette machine",
       "admin": "Administration : {apps} sur {url}"

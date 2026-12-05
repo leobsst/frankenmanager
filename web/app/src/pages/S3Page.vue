@@ -2,10 +2,10 @@
 import { computed, reactive, ref, watch } from 'vue'
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { useI18n } from 'vue-i18n'
-import { useLocalStorage } from '@vueuse/core'
 import PageHeader from '../components/PageHeader.vue'
 import MiniStats from '../components/MiniStats.vue'
 import PageTabs from '../components/PageTabs.vue'
+import IntegrationExamples, { type IntegrationExample } from '../components/IntegrationExamples.vue'
 import TwoColumns from '../components/TwoColumns.vue'
 import ResourceTable from '../components/ResourceTable.vue'
 import NameCell from '../components/NameCell.vue'
@@ -154,7 +154,7 @@ watch(() => s3.buckets.map((b) => b.name), (names) => { if (!names.includes(envB
  * masks its secret until revealed). `php`: run by the projects of the stack, which resolve the S3 domain and trust the
  * mkcert CA; the others may run outside it (see the note).
  */
-interface Integration { id: string; label: string; group: string; file: string; php: boolean; code: (secret: (v: string) => string) => string }
+interface Integration extends IntegrationExample { php: boolean }
 const endpoint = `https://${S3_DOMAIN}`
 const INTEGRATIONS = computed<Integration[]>(() => {
   const bucket = envBucket.value
@@ -282,23 +282,6 @@ const INTEGRATIONS = computed<Integration[]>(() => {
     },
   ]
 })
-/** The use shown, remembered on this device. */
-const integrationId = useLocalStorage('fm-s3-integration', 'laravel')
-const integration = computed(() => INTEGRATIONS.value.find((i) => i.id === integrationId.value) ?? INTEGRATIONS.value[0]!)
-/** The uses, grouped in the selector: frameworks, plain PHP, other languages. */
-const integrationItems = computed(() => {
-  const groups: { type?: 'label'; label: string; value?: string }[][] = []
-  for (const i of INTEGRATIONS.value) {
-    let group = groups.find((g) => g[0]?.label === i.group)
-    if (!group) groups.push((group = [{ type: 'label', label: i.group }]))
-    group.push({ label: i.label, value: i.id })
-  }
-  return groups
-})
-function copyIntegration() {
-  navigator.clipboard?.writeText(integration.value.code((v) => v))
-  toast('info', t('s3.integration.copied'), t('s3.integration.copiedHelp', { file: integration.value.file }))
-}
 </script>
 
 <template>
@@ -387,31 +370,27 @@ function copyIntegration() {
 
     <!-- Integration -->
     <template v-else>
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="min-w-0">
-            <h2 class="text-[15px] font-semibold text-highlighted">{{ t('s3.integration.title') }}</h2>
-            <p class="mt-1 text-[11px] text-muted">{{ t('s3.integration.subtitle') }}</p>
-          </div>
-          <div class="ml-auto flex flex-wrap items-center gap-2">
-            <USelect v-model="integrationId" :items="integrationItems" size="sm" class="w-40" :aria-label="t('s3.integration.use')" />
-            <USelect v-model="envBucket" :items="s3.buckets.map((b) => b.name)" size="sm" class="w-32" :aria-label="t('s3.keyForm.bucket')" />
-            <UButton color="neutral" variant="outline" icon="i-lucide-copy" :label="t('common.copy')" size="sm" @click="copyIntegration" />
-          </div>
-        </div>
-        <p class="mt-3.5 truncate font-mono text-[10px] text-dimmed">{{ integration.file }}</p>
-        <pre class="mt-1.5 max-h-[420px] overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-[19px] text-sage-200">{{ integration.code(mask) }}</pre>
-        <i18n-t v-if="integration.php" keypath="s3.integration.notePhp" tag="p" scope="global" class="mt-3 text-[11px] leading-4 text-muted">
-          <template #domain>{{ S3_DOMAIN }}</template>
-          <template #method><code class="font-mono">temporaryUrl()</code></template>
-        </i18n-t>
-        <i18n-t v-else keypath="s3.integration.noteOther" tag="p" scope="global" class="mt-3 text-[11px] leading-4 text-muted">
-          <template #domain>{{ S3_DOMAIN }}</template>
-          <template #node><code class="font-mono">NODE_EXTRA_CA_CERTS</code></template>
-          <template #python><code class="font-mono">AWS_CA_BUNDLE</code></template>
-          <template #plain><code class="font-mono">http://127.0.0.1:{{ c.S3_PORT }}</code></template>
-        </i18n-t>
-      </UCard>
+      <IntegrationExamples
+        :title="t('s3.integration.title')" :subtitle="t('s3.integration.subtitle')" storage-key="fm-s3-integration" :examples="INTEGRATIONS"
+        :mask="mask" :use-label="t('s3.integration.use')" :copied-title="t('s3.integration.copied')"
+        :copied-help="(file) => t('s3.integration.copiedHelp', { file })"
+      >
+        <template #toolbar>
+          <USelect v-model="envBucket" :items="s3.buckets.map((b) => b.name)" size="sm" class="w-32" :aria-label="t('s3.keyForm.bucket')" />
+        </template>
+        <template #notes="{ example }">
+          <i18n-t v-if="example.php" keypath="s3.integration.notePhp" tag="p" scope="global" class="mt-3 text-[11px] leading-4 text-muted">
+            <template #domain>{{ S3_DOMAIN }}</template>
+            <template #method><code class="font-mono">temporaryUrl()</code></template>
+          </i18n-t>
+          <i18n-t v-else keypath="s3.integration.noteOther" tag="p" scope="global" class="mt-3 text-[11px] leading-4 text-muted">
+            <template #domain>{{ S3_DOMAIN }}</template>
+            <template #node><code class="font-mono">NODE_EXTRA_CA_CERTS</code></template>
+            <template #python><code class="font-mono">AWS_CA_BUNDLE</code></template>
+            <template #plain><code class="font-mono">http://127.0.0.1:{{ c.S3_PORT }}</code></template>
+          </i18n-t>
+        </template>
+      </IntegrationExamples>
 
       <UCard :ui="{ body: 'p-5 sm:p-5' }">
         <div class="flex items-center gap-3">

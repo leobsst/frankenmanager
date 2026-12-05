@@ -868,7 +868,14 @@
     "destructive": "Destructive action",
     "tabs": {
       "keys": "Cache keys",
-      "server": "Server"
+      "server": "Server",
+      "integration": "Integration"
+    },
+    "integration": {
+      "title": "Integration",
+      "subtitle": "Connect an application to Redis, for the chosen use.",
+      "note": "The projects of the stack share the host's network: Redis is at 127.0.0.1, port {port}.",
+      "container": "Or through the container:"
     },
     "keysMatching": "Keys {pattern}",
     "empty": "No matching keys.",
@@ -930,6 +937,17 @@
       "remove": "Remove the password",
       "hint": "Applied when the stack restarts (Redis is recreated). Put the same password in REDIS_PASSWORD in the .env of your projects, or they can no longer connect.",
       "pending": "Restart the stack to apply the new password."
+    }
+  },
+  "integration": {
+    "use": "Use",
+    "copied": "Configuration copied",
+    "copiedHelp": "Paste it into {file}.",
+    "groups": {
+      "frameworks": "PHP frameworks",
+      "php": "PHP",
+      "other": "Other languages",
+      "tools": "Command line"
     }
   },
   "s3": {
@@ -1072,11 +1090,11 @@
       "serverSide": "Server side: PHP -> Soketi",
       "browserSide": "Browser side: Laravel Echo -> reverse proxy"
     },
-    "laravel": {
-      "title": "Laravel variables",
-      "subtitle": "All apps share the default app.",
-      "copied": "Variables copied",
-      "copiedHelp": "Paste them into your Laravel project’s .env."
+    "integration": {
+      "title": "Integration",
+      "subtitle": "Publish and listen with the default app, for the chosen use.",
+      "php": "Plain PHP",
+      "browser": "Browser (pusher-js)"
     },
     "defaultApp": {
       "title": "Default app",
@@ -1117,6 +1135,13 @@
     },
     "allOn": "All on {database}",
     "noDatabase": "No database",
+    "integration": {
+      "title": "Integration",
+      "subtitle": "Connect an application to the chosen engine, with its administrator account.",
+      "note": "The projects of the stack share the host's network, so the database is at 127.0.0.1 on its port. Create a user and a database for each project rather than using the administrator account.",
+      "container": "Or through the container:",
+      "url": "Connection URL"
+    },
     "conn": {
       "host": "From your projects and this machine",
       "admin": "Administration: {apps} at {url}"

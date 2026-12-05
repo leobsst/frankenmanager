@@ -11,6 +11,7 @@ import SideForm from '../components/SideForm.vue'
 import InfoBanner from '../components/InfoBanner.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import PasswordInput from '../components/PasswordInput.vue'
+import IntegrationExamples, { type IntegrationExample } from '../components/IntegrationExamples.vue'
 import { actions, redisMatch, state, toast, type RedisKey } from '../composables/useFm'
 import { formatMegabytes, formatNumber, formatPercent } from '../i18n'
 import { useI18n } from 'vue-i18n'
@@ -21,7 +22,7 @@ const { t } = useI18n()
 // `/redis/flush` (FLUSHALL). The daemon speaks the Redis protocol directly on REDIS_PORT, without redis-cli.
 const r = state.redis
 const tab = ref('keys')
-const tabs = computed(() => [{ label: t('redis.tabs.keys'), value: 'keys' }, { label: t('redis.tabs.server'), value: 'stats' }])
+const tabs = computed(() => [{ label: t('redis.tabs.keys'), value: 'keys' }, { label: t('redis.tabs.server'), value: 'stats' }, { label: t('redis.tabs.integration'), value: 'integration' }])
 const flushOpen = ref(false)
 const drop = ref<string | null>(null)
 const copy = (key: string) => { navigator.clipboard?.writeText(key); toast('info', t('redis.copied'), key) }
@@ -84,6 +85,111 @@ function generate() {
 async function savePassword() {
   passwordError.value = (await actions.setConfig('REDIS_PASSWORD', password.value)) ?? ''
 }
+/**
+ * How to connect an application: the projects share the host's network, so Redis is at 127.0.0.1 on REDIS_PORT, with the
+ * password when there is one.
+ */
+const EXAMPLES = computed<IntegrationExample[]>(() => {
+  const port = state.config.REDIS_PORT || '6379'
+  const pw = saved.value
+  const frameworks = t('integration.groups.frameworks')
+  const php = t('integration.groups.php')
+  const other = t('integration.groups.other')
+  return [
+    {
+      id: 'laravel', label: 'Laravel', group: frameworks, file: '.env',
+      code: (secret) => [
+        'REDIS_CLIENT=phpredis',
+        'REDIS_HOST=127.0.0.1',
+        `REDIS_PASSWORD=${pw ? secret(pw) : 'null'}`,
+        `REDIS_PORT=${port}`,
+        '',
+        'CACHE_STORE=redis',
+        'SESSION_DRIVER=redis',
+        'QUEUE_CONNECTION=redis',
+      ].join('\n'),
+    },
+    {
+      id: 'symfony', label: 'Symfony', group: frameworks, file: '.env · config/packages/cache.yaml',
+      code: (secret) => [
+        '# composer require symfony/cache predis/predis (or the redis extension)',
+        '',
+        '# .env',
+        `REDIS_URL=redis://${pw ? `:${secret(encodeURIComponent(pw))}@` : ''}127.0.0.1:${port}`,
+        '',
+        '# config/packages/cache.yaml',
+        'framework:',
+        '    cache:',
+        '        app: cache.adapter.redis',
+        "        default_redis_provider: '%env(REDIS_URL)%'",
+      ].join('\n'),
+    },
+    {
+      id: 'phpredis', label: 'phpredis', group: php, file: 'cache.php',
+      code: (secret) => [
+        '<?php',
+        '// the redis extension',
+        '$redis = new Redis();',
+        `$redis->connect('127.0.0.1', ${port});`,
+        ...(pw ? [`$redis->auth('${secret(pw)}');`] : []),
+        '',
+        "$redis->set('hello', 'world');",
+        "echo $redis->get('hello');",
+      ].join('\n'),
+    },
+    {
+      id: 'predis', label: 'Predis', group: php, file: 'cache.php',
+      code: (secret) => [
+        '<?php',
+        '// composer require predis/predis',
+        "require __DIR__ . '/vendor/autoload.php';",
+        '',
+        '$redis = new Predis\\Client([',
+        "    'scheme' => 'tcp',",
+        "    'host' => '127.0.0.1',",
+        `    'port' => ${port},`,
+        ...(pw ? [`    'password' => '${secret(pw)}',`] : []),
+        ']);',
+        '',
+        "$redis->set('hello', 'world');",
+        "echo $redis->get('hello');",
+      ].join('\n'),
+    },
+    {
+      id: 'node', label: 'Node.js', group: other, file: 'cache.mjs',
+      code: (secret) => [
+        '// npm install ioredis',
+        "import Redis from 'ioredis'",
+        '',
+        `const redis = new Redis({ host: '127.0.0.1', port: ${port}${pw ? `, password: '${secret(pw)}'` : ''} })`,
+        '',
+        "await redis.set('hello', 'world')",
+        "console.log(await redis.get('hello'))",
+      ].join('\n'),
+    },
+    {
+      id: 'python', label: 'Python', group: other, file: 'cache.py',
+      code: (secret) => [
+        '# pip install redis',
+        'import redis',
+        '',
+        `r = redis.Redis(host='127.0.0.1', port=${port}${pw ? `, password='${secret(pw)}'` : ''}, decode_responses=True)`,
+        '',
+        "r.set('hello', 'world')",
+        "print(r.get('hello'))",
+      ].join('\n'),
+    },
+    {
+      id: 'cli', label: 'redis-cli', group: t('integration.groups.tools'), file: 'redis-cli',
+      code: (secret) => [
+        `redis-cli -h 127.0.0.1 -p ${port}${pw ? ` -a '${secret(pw)}'` : ''}`,
+        '',
+        `# ${t('redis.integration.container')}`,
+        `docker exec -it franken_redis redis-cli${pw ? ` -a '${secret(pw)}'` : ''}`,
+      ].join('\n'),
+    },
+  ]
+})
 async function removePassword() {
   await actions.resetConfig('REDIS_PASSWORD')
   password.value = saved.value
@@ -115,6 +221,15 @@ async function removePassword() {
         </UDropdownMenu>
       </template>
     </ResourceTable>
+    <IntegrationExamples
+      v-else-if="tab === 'integration'" class="xl:col-span-2" :title="t('redis.integration.title')" :subtitle="t('redis.integration.subtitle')"
+      storage-key="fm-redis-integration" :examples="EXAMPLES" :use-label="t('integration.use')" :copied-title="t('integration.copied')"
+      :copied-help="(file) => t('integration.copiedHelp', { file })"
+    >
+      <template #notes>
+        <p class="mt-3 text-[11px] leading-4 text-muted">{{ t('redis.integration.note', { port: state.config.REDIS_PORT || '6379' }) }}</p>
+      </template>
+    </IntegrationExamples>
     <UCard v-else :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
       <h2 class="text-[15px] font-semibold text-highlighted">{{ t('redis.server.title') }}</h2>
       <p>{{ t('redis.server.version', { version: r.version ? `Redis ${r.version}` : '—', uptime }) }}</p>
@@ -147,7 +262,7 @@ async function removePassword() {
       />
     </SideForm>
     <SideForm
-      v-else
+      v-else-if="tab === 'keys'"
       :title="t('redis.form.title')"
       :description="t('redis.form.description')"
       :hint="t('redis.form.hint', { any: '*', one: '?' })"
