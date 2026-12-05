@@ -8,7 +8,7 @@ import { client, logout, type HostInfo, type Status } from '../lib/api'
 import { formatNumber } from '../i18n'
 import { toast } from '../composables/useFm'
 import {
-  addDemoInstance, ADD_INSTANCE_PATH, allTags, current, displayAddress, displayName, homeInstance, instancePlatform, instancesFull, isDemo,
+  addDemoInstance, ADD_INSTANCE_PATH, allTags, current, displayAddress, displayName, findInstance, homeInstance, instancePlatform, instancesFull, isDemo,
   MAX_INSTANCES, noteVersion, removeInstance, setCurrent, signInPath, store, tagFilter, type Instance, APP_SETTINGS_PATH
 } from '../lib/instances'
 import BrandIcon from '../components/BrandIcon.vue'
@@ -21,7 +21,7 @@ const web = platform.kind === 'web'
 
 /** State of each instance at the last contact, for the list. */
 interface Probe {
-  state: 'loading' | 'online' | 'offline' | 'expired' | 'signIn'
+  state: 'loading' | 'online' | 'offline' | 'expired' | 'signIn' | 'locked'
   hostname?: string
   running?: boolean
   hosts?: number
@@ -39,6 +39,12 @@ const MIN_LOADING = 500
 const runs: Record<string, number> = {}
 
 async function probe(inst: Instance) {
+  // The session is tied to the lock of the app and not read yet: asking now would fail for want of it, and look like an
+  // unreachable machine. The rows are asked once it is (below).
+  if (platform.tokensLocked?.() && !inst.home && !isDemo(inst)) {
+    probes[inst.id] = { state: 'locked' }
+    return
+  }
   if (inst.expired) {
     probes[inst.id] = { state: 'expired' }
     return
@@ -81,6 +87,9 @@ async function refresh() {
   refreshing.value = false
 }
 onMounted(refresh)
+// The sessions were read (the owner authenticated, behind the lock of the app): every instance is asked again, instead of
+// keeping the answer of the time they were not there.
+watch(() => platform.tokensLocked?.() ?? false, (locked, was) => { if (was && !locked) void refresh() })
 /** The sessions are tied to the lock of the app and were not read: authenticate again, then ask every instance again. */
 async function unlockTokens() {
   await platform.unlockTokens?.()
@@ -116,6 +125,13 @@ onBeforeUnmount(() => { opened++ })
 async function open(inst: Instance) {
   if (inst.expired) return router.push(signInPath(inst.id))
   if (opening.has(inst.id)) return
+  // The sessions are not read yet (the lock of the app): authenticate first, then open the instance as it now is, with its token
+  if (platform.tokensLocked?.()) {
+    await unlockTokens()
+    if (platform.tokensLocked?.()) return
+    inst = findInstance(inst.id) ?? inst
+    if (inst.expired) return router.push(signInPath(inst.id))
+  }
   const known = probes[inst.id]?.state
   if (known === 'offline' || known === 'loading' || !known) {
     const turn = opened
@@ -309,6 +325,7 @@ const dot: Record<Probe['state'], string> = {
   offline: 'bg-error',
   expired: 'bg-warning',
   signIn: 'bg-warning',
+  locked: 'bg-warning',
 }
 </script>
 
@@ -408,6 +425,7 @@ const dot: Record<Probe['state'], string> = {
                     <UBadge color="neutral" variant="outline" :label="t('mobile.instances.domains', { n: formatNumber(probes[inst.id]?.hosts ?? 0) }, probes[inst.id]?.hosts ?? 0)" />
                   </template>
                   <UBadge v-else-if="probes[inst.id]?.state === 'expired'" color="warning" variant="subtle" :label="t('mobile.instances.expired')" />
+                  <UBadge v-else-if="probes[inst.id]?.state === 'locked'" color="warning" variant="subtle" icon="i-lucide-lock-keyhole" :label="t('mobile.instances.locked')" />
                   <UBadge v-else-if="probes[inst.id]?.state === 'signIn'" color="warning" variant="subtle" :label="t('instances.signInRequired')" />
                   <UBadge v-else-if="probes[inst.id]?.state === 'offline'" color="error" variant="subtle" :label="t('mobile.instances.unreachable')" />
                   <UBadge v-for="tag in inst.tags" :key="tag" color="neutral" variant="soft" icon="i-lucide-tag" :label="tag" />
