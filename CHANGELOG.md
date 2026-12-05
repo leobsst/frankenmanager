@@ -5,6 +5,22 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-05
+
+### Added
+
+- Themes, picked in Settings › Themes: **Automatic** (the theme of the moment, by date; the default), **No theme**, or one theme. A theme dresses the dashboard and the mobile app with colours for the light and the dark mode, logos, CSS, decorations and an end of page. A theme picked by hand that is no longer offered (out of its dates) goes back to Automatic, in the saved preferences too
+- Import of a theme of colours (a JSON file, 12 at most, kept on the device) to dress the dashboard in the colours of a team. Only colours are read, each one checked (`#RRGGBB`): a file never carries CSS or code. A model can be downloaded from the settings
+- The Christmas and winter theme, every December (the device's date): tiny snowflakes drifting down behind the pages, snow with drips on the main buttons, a candy-cane line under the header, a festive green, a drift of snow at the end of the pages (not in the settings), Santa-hat logos for the CLI and the servers, and for the app a forest of pines with the toolbox in the snow, by day and by night
+- The icon of the home screen follows the theme in the mobile app (iOS alternate icon, Android launcher alias), for the saved choice only; iOS tells the owner each time the icon changes
+- Integration examples for several technologies (Laravel, Symfony, PHP, Node.js, Python, the command line) on the Redis, databases (per engine) and WebSocket pages, beside the ones of S3, with the secrets hidden until shown
+- A click on a bucket opens its objects in the explorer, as Browse in its menu does
+
+### Fixed
+
+- The instance list asks every instance again as soon as the sessions are unlocked, instead of keeping them as unreachable until a refresh; while they are not read, the rows show Locked, and a click on one authenticates first
+- The databases page gives the address the projects really use, `127.0.0.1` on the published port of the engine, instead of the name of its container, which their host network does not resolve
+
 ## [1.0.1] - 2026-12-04
 
 ### Fixed
@@ -296,5 +312,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.0.2]: https://git.frankenmanager.dev/releases/tag/v1.0.2
 [1.0.1]: https://git.frankenmanager.dev/releases/tag/v1.0.1
 [1.0.0]: https://github.com/leobsst/frankenmanager/releases/tag/v1.0.0
