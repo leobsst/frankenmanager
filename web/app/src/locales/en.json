@@ -939,6 +939,38 @@
       "pending": "Restart the stack to apply the new password."
     }
   },
+  "themes": {
+    "title": "Themes",
+    "help": "Dress the dashboard: a theme of the moment, or the colours of your team.",
+    "label": "Theme",
+    "auto": "Automatic",
+    "autoHelp": "The theme of the moment comes on its own when there is one. Now: {now}.",
+    "autoNone": "the default look",
+    "none": "No theme",
+    "noneHelp": "The standard look of the dashboard, whatever the time of year. Automatic is the default choice: the theme of the moment comes on and goes off on its own.",
+    "builtIn": "Themes",
+    "yours": "Your themes",
+    "customHelp": "A theme you imported: its colours replace the default ones, in light and dark mode.",
+    "mode": {
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "import": "Import a theme",
+    "template": "Download a model",
+    "imported": "Theme imported",
+    "importFailed": "The theme was not imported",
+    "remove": "Remove {name}",
+    "errors": {
+      "json": "The file is not valid JSON.",
+      "name": "The theme needs a name (\"name\").",
+      "palette": "The theme needs colours (\"palette\").",
+      "unknownColor": "Unknown colour: {detail}. Use primary, accent or tint.",
+      "invalidColor": "Not a colour (#RRGGBB): {detail}.",
+      "noColor": "A palette holds at least one colour.",
+      "tooBig": "The file is too big for a theme.",
+      "tooMany": "No more than {n} imported themes: remove one first."
+    }
+  },
   "integration": {
     "use": "Use",
     "copied": "Configuration copied",

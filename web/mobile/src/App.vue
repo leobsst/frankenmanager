@@ -10,6 +10,7 @@ import LockScreen from './components/LockScreen.vue'
 import { uiLocale } from '@app/i18n'
 import { bindNotifier, state } from '@app/composables/useFm'
 import { useApplyPrefs } from '@app/composables/usePrefs'
+import ThemeHost from '@app/themes/ThemeHost.vue'
 import { hideSplash } from './lib/splash'
 import { listenPairingLinks } from './lib/pairing'
 import { mountBackSwipe } from './lib/backSwipe'
@@ -74,6 +75,7 @@ onMounted(() => {
 <template>
   <!-- Notifications at the top, below the safe area (notch, status bar): the shared theme (web/app/src/theme.ts) offsets them. -->
   <UApp :locale="uiLocale" :toaster="{ position: 'top-center', max: 3 }">
+    <ThemeHost />
     <RouterView />
     <ConfirmPassword />
     <DownloadCancel />

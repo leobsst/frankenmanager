@@ -939,6 +939,38 @@
       "pending": "Redémarrez la stack pour appliquer le nouveau mot de passe."
     }
   },
+  "themes": {
+    "title": "Thèmes",
+    "help": "Habillez le dashboard : un thème du moment, ou les couleurs de votre équipe.",
+    "label": "Thème",
+    "auto": "Automatique",
+    "autoHelp": "Le thème du moment s’applique de lui-même quand il y en a un. En ce moment : {now}.",
+    "autoNone": "l’apparence par défaut",
+    "none": "Aucun thème",
+    "noneHelp": "L’apparence standard du dashboard, quelle que soit la période de l’année. Le choix par défaut est Automatique : le thème du moment se met et se retire tout seul.",
+    "builtIn": "Thèmes",
+    "yours": "Vos thèmes",
+    "customHelp": "Un thème que vous avez importé : ses couleurs remplacent celles par défaut, en mode clair et en mode sombre.",
+    "mode": {
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "import": "Importer un thème",
+    "template": "Télécharger un modèle",
+    "imported": "Thème importé",
+    "importFailed": "Le thème n’a pas été importé",
+    "remove": "Retirer {name}",
+    "errors": {
+      "json": "Le fichier n’est pas un JSON valide.",
+      "name": "Le thème a besoin d’un nom (\"name\").",
+      "palette": "Le thème a besoin de couleurs (\"palette\").",
+      "unknownColor": "Couleur inconnue : {detail}. Utilisez primary, accent ou tint.",
+      "invalidColor": "Pas une couleur (#RRGGBB) : {detail}.",
+      "noColor": "Une palette contient au moins une couleur.",
+      "tooBig": "Le fichier est trop gros pour un thème.",
+      "tooMany": "Pas plus de {n} thèmes importés : retirez-en un d’abord."
+    }
+  },
   "integration": {
     "use": "Utiliser avec",
     "copied": "Configuration copiée",

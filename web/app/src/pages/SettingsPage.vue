@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import PageHeader from '../components/PageHeader.vue'
 import ColorSwatches from '../components/ColorSwatches.vue'
+import ThemesCard from '../themes/ThemesCard.vue'
 import { DEFAULT_PREFS, TEXT_SCALES, actions, state, toast, type Prefs, type TextSize } from '../composables/useFm'
 import { draftPrefs as draft, textScale } from '../composables/usePrefs'
 import { shell } from '../lib/shell'
@@ -114,6 +115,8 @@ const languages = computed<{ label: string; value: LanguagePref }[]>(() => [
     </UCard>
 
     <div class="flex flex-col gap-6">
+      <!-- The theme of the dashboard (themes/): built-in, or imported. -->
+      <ThemesCard />
       <UCard :ui="{ body: 'p-5 sm:p-5' }">
         <h2 class="text-[17px] font-semibold text-highlighted">{{ t('settings.languageTitle') }}</h2>
         <UFormField :label="t('settings.language')" class="mt-4">

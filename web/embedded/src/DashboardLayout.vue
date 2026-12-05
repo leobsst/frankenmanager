@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { pageAvailable } from '@app/nav'
 import { useI18n } from 'vue-i18n'
 import AppSidebar from '@app/components/AppSidebar.vue'
+import ThemePageEnd from '@app/themes/ThemePageEnd.vue'
 import AppHeader from '@app/components/AppHeader.vue'
 import BottomNav from '@app/components/BottomNav.vue'
 import { sidebarCollapsed } from '@app/composables/useSidebar'
@@ -83,6 +84,8 @@ watch(() => inst.expired, (expired) => {
           </div>
           <RouterView v-else />
         </main>
+        <!-- The end of the page of the active theme (themes/), none for the settings -->
+        <ThemePageEnd />
       </div>
     </div>
     <BottomNav />

@@ -7,6 +7,7 @@ import ConfirmPassword from '@app/components/ConfirmPassword.vue'
 import { uiLocale } from '@app/i18n'
 import { bindNotifier } from '@app/composables/useFm'
 import { useApplyPrefs } from '@app/composables/usePrefs'
+import ThemeHost from '@app/themes/ThemeHost.vue'
 import { currentInstance, INSTANCES_PATH } from '@app/lib/instances'
 import LocalSignIn from './LocalSignIn.vue'
 import SignIn from './SignIn.vue'
@@ -52,6 +53,7 @@ watch(
 
 <template>
   <UApp :locale="uiLocale" :toaster="{ position: 'bottom-right', max: 4 }">
+    <ThemeHost />
     <RouterView v-if="!waitsForHome" />
     <SignIn v-else-if="session.phase === 'login'" />
     <!-- This machine without a session: a click in a dialog of this machine, the password, or the CLI. -->

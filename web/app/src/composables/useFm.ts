@@ -78,13 +78,15 @@ export interface Prefs {
   language: LanguagePref
   /** Interface size: `auto` follows the device (see TEXT_SCALES and shell.autoScale). */
   textSize: TextSize
+  /** Theme of the interface (themes/): `auto` (the theme of the moment, if any), `none` (the default look) or a theme id. */
+  appTheme: string
 }
 export type TextSize = 'auto' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl'
 /** Scale of the whole interface (text, spacing, icons) for each size but `auto`. */
 export const TEXT_SCALES: Record<Exclude<TextSize, 'auto'>, number> = { sm: 0.9, md: 1, lg: 1.15, xl: 1.3, xxl: 1.5 }
 export const DEFAULT_PREFS: Prefs = {
   theme: 'system', primary: '#2563EB', accent: '#8B5CF6',
-  autoRefresh: true, notifications: true, reduceMotion: false, language: 'system', textSize: 'auto',
+  autoRefresh: true, notifications: true, reduceMotion: false, language: 'system', textSize: 'auto', appTheme: 'auto',
 }
 
 export const PROJECTS_ROOT = '/projects'

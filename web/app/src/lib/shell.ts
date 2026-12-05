@@ -18,6 +18,11 @@ export const shell = reactive({
    * app running on a Mac (macOS draws it at 77 %).
    */
   autoScale: 1,
+  /**
+   * Puts the icon of the application on the home screen of the device (the mobile app: a native alternate icon); null: the
+   * usual one. Asked by the active theme (`appIcon`). Absent: there is no such icon (the dashboard in a browser).
+   */
+  setAppIcon: null as ((name: string | null) => Promise<void>) | null,
   /** Settings card of the application itself (the mobile app: the Face ID lock), shown in Settings. */
   settingsCard: null as Component | null,
   /** Native tabs of the pages on a phone (the iPhone app: a segmented control below the header); null: drawn in HTML. */

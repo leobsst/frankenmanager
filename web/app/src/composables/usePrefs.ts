@@ -1,9 +1,10 @@
 import { computed, ref, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useColorMode } from '@vueuse/core'
-import { state, TEXT_SCALES, type Prefs, type TextSize } from './useFm'
+import { DEFAULT_PREFS, state, TEXT_SCALES, type Prefs, type TextSize } from './useFm'
 import { setLanguage } from '../i18n'
 import { shell } from '../lib/shell'
+import { setThemeChoice, themedColors } from '../themes/engine'
 
 /** Preferences being edited (previewed live on the Settings page). */
 export const draftPrefs = ref<Prefs>({ ...state.prefs })
@@ -18,8 +19,14 @@ export function useApplyPrefs() {
     const p = effective.value
     mode.value = p.theme === 'system' ? 'auto' : p.theme
     const root = document.documentElement
-    root.style.setProperty('--fm-primary', p.primary)
-    root.style.setProperty('--fm-accent', p.accent)
+    // The theme (themes/): its colours for the colour mode in use, over the default ones (the owner's own only when the theme
+    // came on its own)
+    setThemeChoice(p.appTheme)
+    const colors = themedColors({ primary: p.primary, accent: p.accent }, { primary: DEFAULT_PREFS.primary, accent: DEFAULT_PREFS.accent })
+    root.style.setProperty('--fm-primary', colors.primary)
+    root.style.setProperty('--fm-accent', colors.accent)
+    if (colors.tint) root.style.setProperty('--fm-tint', colors.tint)
+    else root.style.removeProperty('--fm-tint')
     root.classList.toggle('reduce-motion', p.reduceMotion)
     setLanguage(p.language)
     // CSS zoom of the whole page (main.css).

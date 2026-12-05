@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { shell } from '@app/lib/shell'
+import { themedLogo } from '@app/themes/engine'
 import PasswordInput from '@app/components/PasswordInput.vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -27,7 +28,7 @@ async function submit() {
     <UCard class="w-full max-w-sm" :ui="{ body: 'p-6 sm:p-6' }">
       <form class="flex flex-col gap-5" @submit.prevent="submit">
         <div class="flex items-center gap-3">
-          <img v-if="shell.logo" :src="shell.logo" alt="" class="size-9 rounded-lg">
+          <img v-if="shell.logo" :src="themedLogo('app', shell.logo)" alt="" class="size-9 rounded-lg">
           <span v-else class="grid size-9 place-items-center rounded-lg bg-primary text-inverted"><UIcon name="i-lucide-square-terminal" class="size-5" /></span>
           <div>
             <h1 class="text-base font-semibold text-highlighted">frankenmanager</h1>
