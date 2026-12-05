@@ -17,10 +17,6 @@
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!--
               Pairing links (https://${pairHost}/pair#..., frankenmanager.dev by default, PAIR_HOST): the QR code shown by
               the dashboard opens the app when scanned with the system camera. autoVerify: the system checks
@@ -34,6 +30,38 @@
                 <data android:scheme="https" android:host="${pairHost}" android:path="/pair" />
             </intent-filter>
         </activity>
+
+        <!--
+          The icon of the home screen: one launcher alias per icon, only one enabled (AppIconPlugin.java, src/lib/appIcon.ts).
+          The usual icon is enabled here; a theme with an `appIcon` (web/app/src/themes/) enables its alias and disables the others.
+          The launcher entry lives on the aliases, not on MainActivity.
+        -->
+        <activity-alias
+            android:name=".IconDefault"
+            android:targetActivity=".MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/title_activity_main">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconChristmas"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_christmas"
+            android:roundIcon="@mipmap/ic_launcher_christmas_round"
+            android:label="@string/title_activity_main">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"

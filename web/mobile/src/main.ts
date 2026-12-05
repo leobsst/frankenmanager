@@ -21,6 +21,7 @@ import { setUpDisplay } from './lib/display'
 import { followSystemBars } from './lib/systemBars'
 import { setSettingsCard, shell } from '@app/lib/shell'
 import { shareText, shareUrl } from './lib/share'
+import { setAppIcon } from './lib/appIcon'
 import { openLinksInApp } from './lib/externalLinks'
 import AppSettings from './components/AppSettings.vue'
 import { allowPinchZoom } from '@app/lib/viewport'
@@ -85,6 +86,8 @@ if (Capacitor.isNativePlatform()) {
   setSettingsCard(AppSettings)
   shell.saveText = shareText
   shell.saveUrl = shareUrl
+  // The icon of a theme on the home screen (themes of web/app: `appIcon`)
+  shell.setAppIcon = setAppIcon
 }
 
 // Before mounting: the lock (nothing shows before LockScreen) and the interface size (the first screen has it).

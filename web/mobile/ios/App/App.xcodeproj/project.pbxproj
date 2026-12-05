@@ -22,11 +22,12 @@
 		F1A1B2CA2DB0000100EA8C5F /* AppLockPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2C92DB0000100EA8C5F /* AppLockPlugin.swift */; };
 		F1A1B2CC2DB0000100EA8C5F /* DisplayPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2CB2DB0000100EA8C5F /* DisplayPlugin.swift */; };
 		F1A1B2CE2DB0000100EA8C5F /* NativeSegmentsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2CD2DB0000100EA8C5F /* NativeSegmentsPlugin.swift */; };
+		F1A1B2D32DB0000100EA8C5F /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F1A1B2D02DB0000100EA8C5F /* InfoPlist.strings */; };
 		F1A1B2D52DB0000100EA8C5F /* LocalNetworkPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2D42DB0000100EA8C5F /* LocalNetworkPlugin.swift */; };
 		F1A1B2D72DB0000100EA8C5F /* FileSharePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2D62DB0000100EA8C5F /* FileSharePlugin.swift */; };
 		F1A1B2D92DB0000100EA8C5F /* InAppBrowserPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2D82DB0000100EA8C5F /* InAppBrowserPlugin.swift */; };
 		F1A1B2DB2DB0000100EA8C5F /* BackSwipePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2DA2DB0000100EA8C5F /* BackSwipePlugin.swift */; };
-		F1A1B2D32DB0000100EA8C5F /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F1A1B2D02DB0000100EA8C5F /* InfoPlist.strings */; };
+		F1A1B2DD2DB0000100EA8C5F /* AppIconPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1A1B2DC2DB0000100EA8C5F /* AppIconPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -48,12 +49,13 @@
 		F1A1B2C92DB0000100EA8C5F /* AppLockPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLockPlugin.swift; sourceTree = "<group>"; };
 		F1A1B2CB2DB0000100EA8C5F /* DisplayPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayPlugin.swift; sourceTree = "<group>"; };
 		F1A1B2CD2DB0000100EA8C5F /* NativeSegmentsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSegmentsPlugin.swift; sourceTree = "<group>"; };
+		F1A1B2D12DB0000100EA8C5F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F1A1B2D22DB0000100EA8C5F /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		F1A1B2D42DB0000100EA8C5F /* LocalNetworkPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalNetworkPlugin.swift; sourceTree = "<group>"; };
 		F1A1B2D62DB0000100EA8C5F /* FileSharePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSharePlugin.swift; sourceTree = "<group>"; };
 		F1A1B2D82DB0000100EA8C5F /* InAppBrowserPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppBrowserPlugin.swift; sourceTree = "<group>"; };
 		F1A1B2DA2DB0000100EA8C5F /* BackSwipePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackSwipePlugin.swift; sourceTree = "<group>"; };
-		F1A1B2D12DB0000100EA8C5F /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
-		F1A1B2D22DB0000100EA8C5F /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F1A1B2DC2DB0000100EA8C5F /* AppIconPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -100,6 +102,7 @@
 				F1A1B2D62DB0000100EA8C5F /* FileSharePlugin.swift */,
 				F1A1B2D82DB0000100EA8C5F /* InAppBrowserPlugin.swift */,
 				F1A1B2DA2DB0000100EA8C5F /* BackSwipePlugin.swift */,
+				F1A1B2DC2DB0000100EA8C5F /* AppIconPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -208,6 +211,7 @@
 				F1A1B2D72DB0000100EA8C5F /* FileSharePlugin.swift in Sources */,
 				F1A1B2D92DB0000100EA8C5F /* InAppBrowserPlugin.swift in Sources */,
 				F1A1B2DB2DB0000100EA8C5F /* BackSwipePlugin.swift in Sources */,
+				F1A1B2DD2DB0000100EA8C5F /* AppIconPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -356,6 +360,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconChristmas;
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Franken;
@@ -365,6 +370,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.0.2;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -378,6 +384,7 @@
 			baseConfigurationReference = F0F0F0F02DB07C7200EA8C5F /* app.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconChristmas;
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Franken;
@@ -387,6 +394,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				MARKETING_VERSION = 1.0.2;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;

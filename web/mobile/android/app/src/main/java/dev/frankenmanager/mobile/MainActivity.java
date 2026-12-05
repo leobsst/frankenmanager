@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AppLockPlugin.class);
         registerPlugin(LocalNetworkPlugin.class);
         registerPlugin(FileSharePlugin.class);
+        registerPlugin(AppIconPlugin.class);
         super.onCreate(savedInstanceState);
         // Under the status and navigation bars on every version, as Android 15 and later impose: below them, the system
         // already kept the page clear of the bars while Capacitor still gave their height to the page (the safe-area
