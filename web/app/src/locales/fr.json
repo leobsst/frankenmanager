@@ -213,6 +213,8 @@
     "dashboardSettings": "Paramètres du dashboard",
     "switchInstance": "Changer d’instance",
     "docs": "Documentation",
+    "website": "Site web",
+    "git_repo": "Dépôt Git",
     "updateAvailable": "FrankenManager {version} est disponible",
     "upToDate": "FrankenManager {version} est à jour",
     "checkUpdate": "Rechercher une mise à jour",

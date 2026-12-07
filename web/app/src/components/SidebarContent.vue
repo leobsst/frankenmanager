@@ -22,7 +22,9 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
-const DOCS_URL = 'https://git.frankenmanager.dev/#readme'
+const WEBSITE_URL = 'https://frankenmanager.dev'
+const DOCS_URL = 'https://docs.frankenmanager.dev'
+const GIT_URL = 'https://git.frankenmanager.dev'
 
 // Pages are child routes of "/" (dashboard layout): without `exact`, the overview link
 // would stay active on every page.
@@ -77,7 +79,7 @@ const fade = computed(() => ['transition-opacity duration-200 motion-reduce:tran
 const navUi = computed(() => ({
   list: 'gap-1.5',
   link: 'h-[38px] px-[14.5px] gap-3 text-[13px]',
-  linkLeadingIcon: 'size-[19px]',
+  linkLeadingIcon: 'size-4.75',
   linkLabel: ['block', ...fade.value].filter(Boolean).join(' '),
 }))
 /** The items at the foot of the bar, drawn like the links of the menu. */
@@ -103,7 +105,7 @@ const footItem = 'relative flex h-[38px] w-full items-center gap-3 overflow-hidd
     <UTooltip :text="instTooltip" :content="{ side: 'right' }" :disabled="!collapsed && !shell.switchTo">
       <component
         :is="shell.switchTo ? 'button' : 'div'"
-        class="flex h-14 w-full items-center gap-2.5 overflow-hidden rounded-lg border border-default bg-muted px-[13px] text-left text-muted transition-colors"
+        class="flex h-14 w-full items-center gap-2.5 overflow-hidden fm-inset px-3.25 text-left text-muted transition-colors"
         :class="shell.switchTo && 'cursor-pointer hover:border-accented focus-visible:outline-2 focus-visible:outline-primary'"
         @click="shell.switchTo && router.push(shell.switchTo)"
       >
@@ -131,41 +133,54 @@ const footItem = 'relative flex h-[38px] w-full items-center gap-3 overflow-hidd
         :aria-label="t('sidebar.settings')"
       >
         <span class="relative shrink-0">
-          <UIcon name="i-lucide-settings" class="block size-[19px]" />
+          <UIcon name="i-lucide-settings" class="block size-4.75" />
           <span v-if="updateAvailable" class="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-warning ring-2 ring-default" />
         </span>
         <span class="truncate" :class="fade">{{ t('sidebar.settings') }}</span>
       </button>
 
       <template #content>
-        <div class="flex w-64 flex-col p-1.5">
+        <div class="flex w-fit flex-col p-1.5">
           <UButton
-            :label="t('sidebar.dashboardSettings')" :icon="SETTINGS.icon" color="neutral" :variant="settingsActive ? 'soft' : 'ghost'"
-            class="justify-start text-[13px]" block @click="openSettings"
+            :label="t('sidebar.dashboardSettings')" :icon="SETTINGS.icon" color="neutral" :variant="settingsActive ? 'soft' : 'ghost'" class="justify-start text-[13px]" block @click="openSettings"
           />
           <UButton
             :label="t('sidebar.docs')" icon="i-lucide-book-open" trailing-icon="i-lucide-arrow-up-right" color="neutral" variant="ghost"
             :to="DOCS_URL" target="_blank" class="justify-start text-[13px]" :ui="{ trailingIcon: 'ms-auto size-4 text-dimmed' }" block
             @click="settingsOpen = false"
           />
+          <UButton
+            :label="t('sidebar.website')" icon="i-lucide-globe" trailing-icon="i-lucide-arrow-up-right" color="neutral" variant="ghost"
+            :to="WEBSITE_URL" target="_blank" class="justify-start text-[13px]" :ui="{ trailingIcon: 'ms-auto size-4 text-dimmed' }" block
+            @click="settingsOpen = false"
+          />
           <USeparator class="my-1.5" />
           <!-- Instance daemon version (opens the update modal). -->
-          <UTooltip :text="updateTooltip" :content="{ side: 'right' }">
-            <button class="flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[11px] text-muted hover:bg-elevated/50 hover:text-highlighted" @click="openUpdate">
-              <UIcon :name="updateAvailable ? 'i-lucide-download' : 'i-lucide-badge-check'" class="size-4 shrink-0" :class="updateAvailable && 'text-warning'" />
-              <span class="min-w-0 truncate">
-                <span class="font-mono">v{{ state.app.version || '…' }}</span>
-                <span v-if="updateAvailable" class="ml-1.5 font-medium text-warning">{{ t('sidebar.latestAvailable', { version: state.app.latest }) }}</span>
-              </span>
-            </button>
-          </UTooltip>
+          <div class="flex items-center">
+            <UTooltip :text="updateTooltip" :content="{ side: 'right' }">
+              <button class="flex items-center gap-2 rounded-md w-full px-2.5 py-2 text-left fm-hint hover:bg-elevated/50 hover:text-highlighted" @click="openUpdate">
+                <UIcon :name="updateAvailable ? 'i-lucide-download' : 'i-lucide-badge-check'" class="size-4 shrink-0" :class="updateAvailable && 'text-warning'" />
+                <span class="min-w-0 truncate">
+                  <span class="font-mono">v{{ state.app.version || '…' }}</span>
+                  <span v-if="updateAvailable" class="ml-1.5 font-medium text-warning">{{ t('sidebar.latestAvailable', { version: state.app.latest }) }}</span>
+                </span>
+              </button>
+            </UTooltip>
+            <UTooltip :text="t('sidebar.git_repo')" :content="{ side: 'right' }">
+              <UButton
+                icon="i-lucide-github" variant="ghost"
+                :to="GIT_URL" target="_blank" class="fm-hint! hover:text-highlighted! justify-start text-[13px] w-fit"  block
+                @click="settingsOpen = false"
+              />
+            </UTooltip>
+          </div>
         </div>
       </template>
     </UPopover>
 
     <UTooltip v-if="toggleable" :text="collapsed ? t('sidebar.expand') : t('sidebar.collapse')" :content="{ side: 'right' }" :disabled="!collapsed">
       <button :class="[footItem, 'text-muted hover:bg-elevated/50 hover:text-highlighted']" :aria-label="collapsed ? t('sidebar.expand') : t('sidebar.collapse')" @click="emit('toggle')">
-        <UIcon :name="collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="size-[19px] shrink-0" />
+        <UIcon :name="collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="size-4.75 shrink-0" />
         <span class="truncate" :class="fade">{{ collapsed ? t('sidebar.expand') : t('sidebar.collapse') }}</span>
       </button>
     </UTooltip>

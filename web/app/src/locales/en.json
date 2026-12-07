@@ -213,6 +213,8 @@
     "dashboardSettings": "Dashboard settings",
     "switchInstance": "Switch instance",
     "docs": "Documentation",
+    "website": "Website",
+    "git_repo": "Git Repository",
     "updateAvailable": "FrankenManager {version} is available",
     "upToDate": "FrankenManager {version} is up to date",
     "checkUpdate": "Check for updates",
