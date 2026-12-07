@@ -1,7 +1,7 @@
 # Themes
 
 Colours, logos, decorations and CSS that dress the dashboard and the mobile app, chosen in Settings › Themes: built-in
-themes (Christmas and winter today, Halloween or Easter tomorrow), and the themes the owner imports (the colours of a team).
+themes (Winter today, Halloween or Easter tomorrow), and the themes the owner imports (the colours of a team).
 Each built-in theme has its own folder; the engine and the settings know none of them by name.
 
 | File | Role |
@@ -12,14 +12,14 @@ Each built-in theme has its own folder; the engine and the settings know none of
 | `custom.ts` | Themes imported by the owner: the JSON file, its validation, its storage |
 | `ThemeHost.vue` | Draws the decorations component of the active theme (mounted in the `App.vue` of both applications) |
 | `ThemesCard.vue` | Settings: the theme selector, the import of a theme |
-| `christmas/` | The Christmas and winter theme (every December) |
+| `christmas/` | The Winter theme (every December) |
 
 ## The choice
 
 The preference `appTheme` is `auto` (default), `none` or a theme id:
 
 - **Automatic**: the theme of the moment comes on its own, that is a built-in theme with `availability` dates that include
-  today (Christmas in December), and nothing the rest of the year. The colours the owner chose in Settings win over its
+  today (Winter in December), and nothing the rest of the year. The colours the owner chose in Settings win over its
   palette.
 - **No theme** (`none`): the standard look, whatever the date.
 - **A theme**: the one picked; its palette replaces the owner's colours. A built-in theme with dates is only offered in
@@ -32,16 +32,16 @@ The preference `appTheme` is `auto` (default), `none` or a theme id:
 - `palette`: `primary`, `accent`, `tint` as `#RRGGBB`, for both colour modes or `{ light, dark }`. What is not given stays
   the default one.
 - `logos`: images replacing the logos `cli` (top of the sidebar), `servers` (instance list) and `app` (the application, in
-  the sign-in screens), for both colour modes or `{ light, dark }`. Christmas dresses `cli` and `servers` with a Santa hat, and
+  the sign-in screens), for both colour modes or `{ light, dark }`. Winter dresses `cli` and `servers` with a Santa hat, and
   gives `app` a forest of pines with the toolbox in the snow, a day and a night version. `node web/app/src/themes/christmas/logos/source/build.mjs`
   draws it again and writes every file made from it (the web logos, the iOS and Android icons).
-- `decorations`: a Vue component drawn over or behind the whole application (it must let every click through; Christmas's
+- `decorations`: a Vue component drawn over or behind the whole application (it must let every click through; Winter's
   `Flakes.vue` is a layer at `z-index: -1`: tiny snowflakes that fall behind the pages and stop with "reduce animations").
 - CSS: the `theme.css` of the folder, hung on `html[data-app-theme='<id>']` (and `html.dark[data-app-theme='<id>']`). It can
-  decorate anything: Christmas puts a line under the header and thick snow with drips on the main buttons (`snow/`, three
+  decorate anything: Winter puts a line under the header and thick snow with drips on the main buttons (`snow/`, three
   pieces so that it follows the width of the button).
 - `pageEnd`: a component drawn at the end of the content of the dashboard pages, in the page flow (`except`: the route names that
-  do without, the settings). Christmas piles the snow that fell there (`Drift.vue`); the instance list and the settings of the app
+  do without, the settings). Winter piles the snow that fell there (`Drift.vue`); the instance list and the settings of the app
   are outside the dashboard layout, so they never have it.
 - `appIcon`: the icon of the application on the home screen of the device (mobile app, see below).
 - `messages.fr` and `messages.en`: name and description, merged into the translations by the engine (no key to add to the

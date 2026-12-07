@@ -1,5 +1,5 @@
 /*
- * Christmas and winter: the CSS of the theme. Everything hangs on the attribute that themes/engine.ts puts on <html>
+ * Winter: the CSS of the theme. Everything hangs on the attribute that themes/engine.ts puts on <html>
  * while the theme is on (and `.dark` for the dark mode), so nothing here applies once it is off. The snowflakes
  * themselves are the decorations component (Flakes.vue).
  */
