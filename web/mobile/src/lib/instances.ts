@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { t } from '@app/i18n'
 import type { Instance, InstancePlatform } from '@app/lib/instances'
 import { isAuthRequired, secureGet, secureRemove, secureSet } from './secureStore'
-import { appLock, unlockTokens } from './appLock'
+import { appLock, noteTokensUnread, unlockTokens } from './appLock'
 import { deviceName } from './device'
 import { localNetwork } from './localNetwork'
 import { nativeActions } from './actionSheet'
@@ -84,7 +84,7 @@ async function load(): Promise<Instance[]> {
       return { ...rest, token: token ?? '', expired: rest.expired || !token }
     }),
   )
-  appLock.tokensPending = pending
+  noteTokensUnread(pending)
   if (migrated) await saveList(list)
   return list
 }

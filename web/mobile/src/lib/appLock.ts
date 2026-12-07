@@ -97,10 +97,29 @@ async function readBinding() {
 async function readTokens() {
   appLock.unlocking = true
   try {
-    await loadInstances()
+    await readInstances()
   } finally {
     appLock.unlocking = false
   }
+}
+
+/** Tokens the last read of the list left unread (instances.ts), applied once the list holds what was read. */
+let unread = false
+
+/** Notes the outcome of a read of the list: left unread, the requests are held back at once. */
+export function noteTokensUnread(pending: boolean) {
+  unread = pending
+  if (pending) appLock.tokensPending = true
+}
+
+/**
+ * Reads the instance list with the tokens it can. `tokensPending` turns false only once the list holds them: earlier,
+ * the instance list would ask its instances again (they are no longer held back) with the tokens of the previous
+ * read, empty, and take the refusal for a revoked session.
+ */
+export async function readInstances() {
+  await loadInstances()
+  appLock.tokensPending = unread
 }
 
 /**

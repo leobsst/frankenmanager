@@ -75,13 +75,24 @@ async function probe(inst: Instance) {
   probes[inst.id] = inst.expired ? { state: 'expired' } : result
 }
 
-/** Every instance asked again; the icon of the button turns meanwhile, whole turns (animate-spin: 1 s each). */
+/**
+ * Every instance asked again; the icon of the button turns meanwhile, whole turns (animate-spin: 1 s each). Asked while
+ * a refresh is under way, another one follows it: what changed meanwhile (the sessions unlocked during the refresh of
+ * the launch, which had marked the rows Locked) is not lost.
+ */
 const refreshing = ref(false)
+let again = false
 async function refresh() {
-  if (refreshing.value) return
+  if (refreshing.value) {
+    again = true
+    return
+  }
   refreshing.value = true
   const started = Date.now()
-  await Promise.allSettled(store.list.map(probe))
+  do {
+    again = false
+    await Promise.allSettled(store.list.map(probe))
+  } while (again)
   const elapsed = Date.now() - started
   await sleep(Math.max(1, Math.ceil(elapsed / 1000)) * 1000 - elapsed)
   refreshing.value = false
@@ -90,10 +101,9 @@ onMounted(refresh)
 // The sessions were read (the owner authenticated, behind the lock of the app): every instance is asked again, instead of
 // keeping the answer of the time they were not there.
 watch(() => platform.tokensLocked?.() ?? false, (locked, was) => { if (was && !locked) void refresh() })
-/** The sessions are tied to the lock of the app and were not read: authenticate again, then ask every instance again. */
+/** The sessions are tied to the lock of the app and were not read: authenticate again (the watch above asks every instance again). */
 async function unlockTokens() {
   await platform.unlockTokens?.()
-  await refresh()
 }
 // An instance added while the list is shown (pairing link, the demo of the screenshot builds): asked in turn, instead
 // of staying on its skeleton.

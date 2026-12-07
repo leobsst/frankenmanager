@@ -11,12 +11,12 @@ import { state } from '@app/composables/useFm'
 import { setBeforeRequest, setUnauthorizedHandler, setUnreachableHint } from '@app/lib/api'
 import App from './App.vue'
 import { router } from './router'
-import { loadInstances, patchInstance, setInstancePlatform } from '@app/lib/instances'
+import { patchInstance, setInstancePlatform } from '@app/lib/instances'
 import { mobilePlatform } from './lib/instances'
 import { allowLocalNetwork, localNetworkHint } from './lib/localNetwork'
 import { handOffNativeSplash } from './lib/splash'
 import { registerDemo } from './demo'
-import { appLock, loadAppLock } from './lib/appLock'
+import { appLock, loadAppLock, readInstances } from './lib/appLock'
 import { setUpDisplay } from './lib/display'
 import { followSystemBars } from './lib/systemBars'
 import { setSettingsCard, shell } from '@app/lib/shell'
@@ -92,5 +92,5 @@ if (Capacitor.isNativePlatform()) {
 
 // Before mounting: the lock (nothing shows before LockScreen) and the interface size (the first screen has it).
 // The lock first: it says whether the tokens can be read yet.
-void Promise.all([loadAppLock().catch(() => {}).then(() => loadInstances()), loadPhoneLanguage(), setUpDisplay()])
+void Promise.all([loadAppLock().catch(() => {}).then(() => readInstances()), loadPhoneLanguage(), setUpDisplay()])
   .then(() => createApp(App).use(i18n).use(router).use(ui).mount('#app'))
