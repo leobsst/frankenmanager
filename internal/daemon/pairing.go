@@ -258,15 +258,6 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// remoteURL is the base URL of the remote access, "" when it is off or
-// its address unknown: the first of remoteURLs.
-func (s *Server) remoteURL(cfg AccessConfig) string {
-	if urls := s.remoteURLs(cfg); len(urls) > 0 {
-		return urls[0]
-	}
-	return ""
-}
-
 // remoteURLs are the base URLs the remote access answers at, none when it
 // is off: the public name of a certificate of one's own
 // (DASHBOARD_TLS_CERT), then the address of this machine on the local
