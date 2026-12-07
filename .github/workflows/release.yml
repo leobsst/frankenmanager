@@ -728,7 +728,11 @@ jobs:
           ID=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
             --jq ".[] | select(.draft and .tag_name == \"${TAG}\") | .id")
           [ -n "$ID" ] && [ "$(wc -l <<< "$ID")" -eq 1 ] || { echo "::error::No single draft release for ${TAG}."; exit 1; }
-          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" -F draft=false -f make_latest=legacy > /dev/null
+          # GitHub's reason is in the body of its answer
+          if ! OUT=$(gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" -F draft=false -f make_latest=legacy 2>&1); then
+            echo "$OUT"
+            exit 1
+          fi
           echo "Release ${TAG} published"
 
   # Uploaded to App Store Connect only: the build shows in TestFlight once
@@ -886,7 +890,9 @@ jobs:
           fi
 
       # destination=upload: the export sends the build to App Store Connect,
-      # nothing is submitted for review
+      # nothing is submitted for review. The build number (the commit count)
+      # is raised by Xcode when App Store Connect already has it or a higher
+      # one: an earlier upload of the same commit, or one made by hand
       - name: Upload to App Store Connect
         run: |
           cat > "$RUNNER_TEMP/ExportOptions.plist" << EOF
@@ -898,7 +904,7 @@ jobs:
             <key>destination</key><string>upload</string>
             <key>teamID</key><string>${IOS_TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
-            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>manageAppVersionAndBuildNumber</key><true/>
             <key>uploadSymbols</key><true/>
           </dict>
           </plist>
@@ -911,7 +917,9 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          BUILD=$(sed -n 's/^CURRENT_PROJECT_VERSION = //p' web/mobile/ios/version.local.xcconfig)
+          # The build number given by Xcode at the upload, above the last one uploaded
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :App.ipa:0:buildNumber' "$RUNNER_TEMP/export/DistributionSummary.plist" 2> /dev/null \
+            || sed -n 's/^CURRENT_PROJECT_VERSION = //p' web/mobile/ios/version.local.xcconfig)
           {
             echo "### iOS ${APP_VERSION} (${BUILD}) uploaded to App Store Connect"
             echo ""
@@ -1086,6 +1094,12 @@ jobs:
           ID=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
             --jq ".[] | select(.draft and .tag_name == \"${TAG}\") | .id")
           [ -n "$ID" ] && [ "$(wc -l <<< "$ID")" -eq 1 ] || { echo "::error::No single draft release for ${TAG}."; exit 1; }
-          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" \
-            -F draft=false -F prerelease=true -f make_latest=false > /dev/null
+          # GitHub's reason is in the body of its answer. With immutable
+          # releases, the tag of a deleted published release cannot be used again
+          if ! OUT=$(gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${ID}" \
+            -F draft=false -F prerelease=true -f make_latest=false 2>&1); then
+            echo "$OUT"
+            echo "::error::${TAG} could not be published. If a release of that tag was published then deleted, use another mobile version."
+            exit 1
+          fi
           echo "Release ${TAG} published"
