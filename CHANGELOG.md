@@ -5,6 +5,32 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-07
+
+### Added
+
+- The remote access listens on every network interface of the machine, like the LAN DNS server, instead of answering well on its main address only. Its certificate covers the address of each interface and is made again, and served at once, when one changes
+- The addresses of the remote access are listed (`remote_urls` of `GET /api/v1/host`) on the Remote access page, and the pairing dialog picks the one of the network the phone is on (`url` of `POST /api/v1/auth/pairing`, `urls` in its answer)
+- A toast tells of a new release when an instance is opened (dashboard and mobile app), at most once every 4 hours per instance and per device, and no longer once the daemon is updated
+- The settings menu of the sidebar: the dashboard settings, the documentation, the GitHub repository and the daemon version, with a dot on its button when a release is out
+- Design system of the dashboard: the styles are split by concern (`assets/styles/`), the roles that the pages repeat are utilities (`fm-card-title`, `fm-caption`, `fm-hint`, `fm-inset`, opaque tinted surfaces…), and the defaults of the cards, the field help and the alerts live in the theme of Nuxt UI
+
+### Changed
+
+- The sidebar keeps the block of the instance when it is collapsed (its icon takes the colour of the state of the daemon, and still leads to the instance list); the state is a dot in the block, with no label, and the "Switch instance" button and the status line at the foot are gone
+- From the remote access (the mobile app, the dashboard installed on another instance), the daemon refuses with a `409` the changes that would cut the device off: back to `DASHBOARD_ACCESS=local`, `lan` from an address outside the local networks, an empty `DASHBOARD_PASSWORD`, another `DASHBOARD_REMOTE_PORT`, or a `DASHBOARD_ALLOWED_IPS` that leaves the device out. The page greys out the "This machine" option and the port
+- The Christmas and winter theme is now called Winter
+- The buttons follow the size of their content instead of a fixed width
+
+### Fixed
+
+- The instance list showed the instances as locked after the authentication of the mobile app until the next refresh: a refresh asked while another one runs now follows it, and the sessions are marked as read once the list holds their tokens
+- The tinted cards and banners no longer let what a theme draws behind the pages (the snowflakes) show through them
+
+### Security
+
+- `vue-i18n` 11.4.25 (with `@intlify/core-base` and `@intlify/shared`) fixes GHSA-9qc3-h48f-7h96 and GHSA-786j-gfwp-vhm5, and `minimatch` 11.0.10 fixes GHSA-3924-r96c-gp9w
+
 ## [1.0.2] - 2026-12-05
 
 ### Added
@@ -312,6 +338,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.1.0]: https://git.frankenmanager.dev/releases/tag/v1.1.0
 [1.0.2]: https://git.frankenmanager.dev/releases/tag/v1.0.2
 [1.0.1]: https://git.frankenmanager.dev/releases/tag/v1.0.1
 [1.0.0]: https://github.com/leobsst/frankenmanager/releases/tag/v1.0.0
