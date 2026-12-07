@@ -482,6 +482,11 @@ paths:
       description: |
         Operation `settings.set`, result `SettingResult`. An optional service is
         applied at once; the other changes tell how to apply them (`hint`).
+
+        `409` on the remote access for a change that would cut off the device making it:
+        `DASHBOARD_ACCESS` back to `local` (or reset), or to `lan` for a device outside the
+        local networks; `DASHBOARD_PASSWORD` emptied; another `DASHBOARD_REMOTE_PORT`; a
+        `DASHBOARD_ALLOWED_IPS` that leaves its address out. Only this machine may make them.
       parameters:
         - { name: key, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -493,6 +498,7 @@ paths:
         "428": { $ref: "#/components/responses/Confirm" }
         "202": { $ref: "#/components/responses/Queued" }
         "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
 
   /api/v1/dns:
     get:
@@ -1260,8 +1266,20 @@ paths:
         The QR text is `https://frankenmanager.dev/pair#v=1&url=<url>&code=<code>&name=<name>&ca=<ca_fingerprint>`
         (URL-encoded values in the fragment, `ca` left out without fingerprint).
 
+        `url` picks the address the device will call among `urls` (the remote access listens on
+        every network interface of this machine); the first one when left out, `400` when it is
+        not one of them.
+
         `409` when the remote access is closed (`DASHBOARD_ACCESS=local`), does not run (no
         password, no certificate) or has no known address: a phone could not reach it.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url: { type: string, description: "One of `urls` of a previous answer, e.g. https://10.0.0.5:9443." }
       responses:
         "200":
           description: The code, and the QR text to show.
@@ -2127,6 +2145,12 @@ components:
           description: >-
             Where the remote access answers, when on: the LAN address of this machine, or the first name of the
             certificate of DASHBOARD_TLS_CERT.
+        remote_urls:
+          type: array
+          items: { type: string }
+          description: >-
+            Every address of the remote access, when on, `remote_url` first: the remote access listens on every
+            network interface of this machine.
 
     ClientNetwork:
       type: object
@@ -2217,12 +2241,16 @@ components:
 
     Pairing:
       type: object
-      required: [id, code, expires_at, url, name, qr]
+      required: [id, code, expires_at, url, urls, name, qr]
       properties:
         id: { type: string, description: Tells which code a `paired` event is about; not secret. }
         code: { type: string, description: The one-time code, to type when the QR code cannot be scanned. }
         expires_at: { type: string, format: date-time }
-        url: { type: string, description: "Base URL of the remote access, e.g. https://192.168.1.10:9443." }
+        url: { type: string, description: "Base URL of the remote access the QR code carries, e.g. https://192.168.1.10:9443." }
+        urls:
+          type: array
+          items: { type: string }
+          description: Every address of the remote access, `url` among them (one per network interface of this machine).
         name: { type: string, description: The name of this machine. }
         ca_fingerprint:
           type: string

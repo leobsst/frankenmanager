@@ -45,6 +45,9 @@ type Server struct {
 	RemoteCert func(cfg AccessConfig) (certFile, keyFile string, err error)
 	// LANIP returns the address of the host on the local network
 	LANIP func() string
+	// InterfaceIPs returns the addresses of the host on each of its network
+	// interfaces that another device could reach; nil: LANIP alone
+	InterfaceIPs func() []string
 	// RootCAPath returns the PEM file of the mkcert root CA, whose
 	// fingerprint the pairing QR code carries; nil when unknown
 	RootCAPath func(ctx context.Context) (string, error)

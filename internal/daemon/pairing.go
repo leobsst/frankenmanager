@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -139,8 +140,11 @@ type Pairing struct {
 	Code    string    `json:"code"`
 	Expires time.Time `json:"expires_at"`
 	// URL is the base URL of the remote access, which the app calls
-	URL  string `json:"url"`
-	Name string `json:"name"`
+	URL string `json:"url"`
+	// URLs are every address of the remote access, URL among them: the
+	// one the device calls can be chosen (POST body "url")
+	URLs []string `json:"urls"`
+	Name string   `json:"name"`
 	// CAFingerprint is the lowercase hex SHA-256 of the mkcert root CA
 	// (DER), empty with a certificate of one's own
 	CAFingerprint string `json:"ca_fingerprint,omitempty"`
@@ -170,12 +174,31 @@ func pairingQR(host, base, code, name, ca string) string {
 // destructive), and only when the remote access is open, which the device
 // will call.
 func (s *Server) createPairing(w http.ResponseWriter, r *http.Request) {
+	// The address the device will call, among those of the remote access
+	// (the first one when none is given)
+	var req struct {
+		URL string `json:"url"`
+	}
+	if r.ContentLength != 0 && !readJSON(w, r, &req) {
+		return
+	}
 	cfg := s.access()
 	if !access.Remote(cfg.Mode) {
 		writeError(w, http.StatusConflict, i18n.T("The remote access is closed (DASHBOARD_ACCESS=local): open it to the local network or the Internet to pair a device."))
 		return
 	}
-	base := s.remoteURL(cfg)
+	urls := s.remoteURLs(cfg)
+	base := ""
+	if len(urls) > 0 {
+		base = urls[0]
+	}
+	if req.URL != "" {
+		if !slices.Contains(urls, req.URL) {
+			writeError(w, http.StatusBadRequest, i18n.Tf("%s is not an address of the remote access.", req.URL))
+			return
+		}
+		base = req.URL
+	}
 	if base == "" {
 		if s.remote.running() == "" {
 			writeError(w, http.StatusConflict, i18n.T("The remote access is not running: set the dashboard password first, then check the daemon log."))
@@ -190,7 +213,7 @@ func (s *Server) createPairing(w http.ResponseWriter, r *http.Request) {
 		ca = s.caFingerprint(r)
 	}
 	code, id, expires := s.pairings.add(time.Now())
-	writeJSON(w, http.StatusOK, Pairing{ID: id, Code: code, Expires: expires.UTC(), URL: base, Name: name,
+	writeJSON(w, http.StatusOK, Pairing{ID: id, Code: code, Expires: expires.UTC(), URL: base, URLs: urls, Name: name,
 		CAFingerprint: ca, QR: pairingQR(cfg.PairHost, base, code, name, ca)})
 }
 
@@ -236,25 +259,46 @@ func (s *Server) pair(w http.ResponseWriter, r *http.Request) {
 }
 
 // remoteURL is the base URL of the remote access, "" when it is off or
-// its address unknown: the public name of a certificate of one's own
-// (DASHBOARD_TLS_CERT), else the address of this machine on the local
-// network.
+// its address unknown: the first of remoteURLs.
 func (s *Server) remoteURL(cfg AccessConfig) string {
-	if s.remote.running() == "" {
-		return ""
-	}
-	port := strconv.Itoa(cfg.RemotePort)
-	if cfg.TLSCert != "" {
-		if name := certName(cfg.TLSCert); name != "" {
-			return "https://" + net.JoinHostPort(name, port)
-		}
-	}
-	if s.LANIP != nil {
-		if ip := s.LANIP(); ip != "" {
-			return "https://" + net.JoinHostPort(ip, port)
-		}
+	if urls := s.remoteURLs(cfg); len(urls) > 0 {
+		return urls[0]
 	}
 	return ""
+}
+
+// remoteURLs are the base URLs the remote access answers at, none when it
+// is off: the public name of a certificate of one's own
+// (DASHBOARD_TLS_CERT), then the address of this machine on the local
+// network, then its addresses on its other network interfaces (the remote
+// access listens on every one of them).
+func (s *Server) remoteURLs(cfg AccessConfig) []string {
+	if s.remote.running() == "" {
+		return nil
+	}
+	port := strconv.Itoa(cfg.RemotePort)
+	var urls []string
+	add := func(host string) {
+		if host == "" {
+			return
+		}
+		u := "https://" + net.JoinHostPort(host, port)
+		if !slices.Contains(urls, u) {
+			urls = append(urls, u)
+		}
+	}
+	if cfg.TLSCert != "" {
+		add(certName(cfg.TLSCert))
+	}
+	if s.LANIP != nil {
+		add(s.LANIP())
+	}
+	if s.InterfaceIPs != nil {
+		for _, ip := range s.InterfaceIPs() {
+			add(ip)
+		}
+	}
+	return urls
 }
 
 // certName is the first name a certificate file is made for, other than

@@ -15,6 +15,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/command"
 	"github.com/leobsst/frankenmanager/internal/core/access"
 	"github.com/leobsst/frankenmanager/internal/core/dashboard"
+	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/daemon"
@@ -66,9 +67,12 @@ func loadAccess(dir string) (daemon.AccessConfig, error) {
 const remoteTLSDir = "daemon-tls"
 
 // remoteCert returns the certificate of the remote access: the one the
-// settings name, or one generated with mkcert for this machine (its LAN
-// address, its name, localhost), generated again when the LAN address
-// changed. The other devices trust it with the root CA (trust-ca).
+// settings name, or one generated with mkcert for this machine (its
+// addresses on every network interface, its name, localhost), generated
+// again when one of them changed. The remote access listens on every
+// interface, like the DNS server: a device reaching it through a second
+// network (Ethernet next to Wi-Fi, a VPN) must find its address in the
+// certificate too. The other devices trust it with the root CA (trust-ca).
 func (a *app) remoteCert(ctx context.Context, dir string, cfg daemon.AccessConfig) (string, string, error) {
 	if cfg.TLSCert != "" || cfg.TLSKey != "" {
 		for _, f := range []string{cfg.TLSCert, cfg.TLSKey} {
@@ -89,6 +93,11 @@ func (a *app) remoteCert(ctx context.Context, dir string, cfg daemon.AccessConfi
 	}
 	if ip := a.deps.LANIP(); ip != "" && net.ParseIP(ip) != nil {
 		names = append(names, ip)
+	}
+	for _, addr := range dns.InterfaceIPs() {
+		if !slices.Contains(names, addr.IP) {
+			names = append(names, addr.IP)
+		}
 	}
 	if certCovers(certFile, names) {
 		if _, err := os.Stat(keyFile); err == nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/caserver"
 	"github.com/leobsst/frankenmanager/internal/core/dashboard"
 	"github.com/leobsst/frankenmanager/internal/core/desktop"
+	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/dnswatcher"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
 	"github.com/leobsst/frankenmanager/internal/core/domains"
@@ -223,6 +224,13 @@ func (a *app) runDaemon(ctx context.Context) error {
 	srv.LoadAccess = func() (daemon.AccessConfig, error) { return loadAccess(dir) }
 	srv.RemoteCert = func(cfg daemon.AccessConfig) (string, string, error) { return a.remoteCert(ctx, dir, cfg) }
 	srv.LANIP = a.deps.LANIP
+	srv.InterfaceIPs = func() []string {
+		var ips []string
+		for _, addr := range dns.InterfaceIPs() {
+			ips = append(ips, addr.IP)
+		}
+		return ips
+	}
 	srv.RootCAPath = func(ctx context.Context) (string, error) { return ssl.RootCAPath(ctx, a.deps.Command) }
 	srv.Ask, srv.CanAsk = desktop.Ask, desktop.Available
 	srv.Logf = func(format string, args ...any) { fmt.Fprintf(a.errOut, format+"\n", args...) }

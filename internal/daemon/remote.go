@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -21,7 +22,7 @@ type remoteListener struct {
 	// the remote access, which Shutdown alone waits for
 	end  context.CancelFunc
 	addr string // what it listens on, to restart it on a change
-	cert string // the certificate files it serves, idem
+	cert string // the certificate files it serves and their last change, idem
 }
 
 func (l *remoteListener) stop() {
@@ -82,8 +83,11 @@ func (s *Server) ReloadAccess() {
 		return
 	}
 	addr := net.JoinHostPort("", strconv.Itoa(cfg.RemotePort))
+	// The files and their last change: a certificate generated again in
+	// place (a new address of this machine) is served at once
+	certID := certFile + "\n" + keyFile + "\n" + modTime(certFile) + "\n" + modTime(keyFile)
 	s.remote.mu.Lock()
-	same := s.remote.srv != nil && s.remote.addr == addr && s.remote.cert == certFile+"\n"+keyFile
+	same := s.remote.srv != nil && s.remote.addr == addr && s.remote.cert == certID
 	s.remote.mu.Unlock()
 	if same {
 		// The mode, password and addresses are read on each request
@@ -108,7 +112,7 @@ func (s *Server) ReloadAccess() {
 		BaseContext:       func(net.Listener) context.Context { return reqCtx },
 	}
 	s.remote.mu.Lock()
-	s.remote.srv, s.remote.end, s.remote.addr, s.remote.cert = srv, end, addr, certFile+"\n"+keyFile
+	s.remote.srv, s.remote.end, s.remote.addr, s.remote.cert = srv, end, addr, certID
 	s.remote.mu.Unlock()
 	s.logf("remote access (%s) listening on https://%s", cfg.Mode, ln.Addr())
 	go func() {
@@ -116,4 +120,13 @@ func (s *Server) ReloadAccess() {
 			s.logf("remote access stopped: %v", err)
 		}
 	}()
+}
+
+// modTime is the last change of file, "" when it cannot be read.
+func modTime(file string) string {
+	info, err := os.Stat(file)
+	if err != nil {
+		return ""
+	}
+	return info.ModTime().UTC().Format(time.RFC3339Nano)
 }

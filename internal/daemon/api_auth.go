@@ -320,6 +320,9 @@ type HostInfo struct {
 	Mode   string `json:"mode"`
 	// RemoteURL is where the remote access answers, "" when off
 	RemoteURL string `json:"remote_url,omitempty"`
+	// RemoteURLs are all its addresses, RemoteURL first (one per network
+	// interface of this machine)
+	RemoteURLs []string `json:"remote_urls,omitempty"`
 }
 
 func (s *Server) hostInfo(w http.ResponseWriter, r *http.Request) {
@@ -330,7 +333,10 @@ func (s *Server) hostInfo(w http.ResponseWriter, r *http.Request) {
 	if s.LANIP != nil {
 		info.LANIP = s.LANIP()
 	}
-	info.RemoteURL = s.remoteURL(cfg)
+	info.RemoteURLs = s.remoteURLs(cfg)
+	if len(info.RemoteURLs) > 0 {
+		info.RemoteURL = info.RemoteURLs[0]
+	}
 	writeJSON(w, http.StatusOK, info)
 }
 

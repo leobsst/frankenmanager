@@ -3,10 +3,13 @@ package daemon
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/leobsst/frankenmanager/internal/core/access"
 	"github.com/leobsst/frankenmanager/internal/core/buckets"
 	"github.com/leobsst/frankenmanager/internal/core/caserver"
 	"github.com/leobsst/frankenmanager/internal/core/domains"
@@ -688,6 +691,45 @@ type settingRequest struct {
 	Value *string `json:"value"`
 }
 
+// cutsRemote tells why setting key to value (nil: its default) would cut
+// off the device at addr, which uses the remote access: back to this
+// machine only, no password (the remote access stays off without one), the
+// local networks only for a device outside them, another port (the device
+// calls the current one), or allowed addresses that leave addr out. ""
+// when it would not. Only this machine may make such a change.
+func cutsRemote(cfg AccessConfig, addr netip.Addr, key string, v *string) string {
+	value := ""
+	if v != nil {
+		value = strings.TrimSpace(*v)
+	}
+	switch key {
+	case env.DashboardAccessKey:
+		mode := strings.ToLower(value)
+		if !access.Remote(mode) {
+			return i18n.T("This change would close the remote access this device uses: make it from this machine.")
+		}
+		if mode == access.LAN && !access.Private(addr) {
+			return i18n.Tf("This device reaches the dashboard from %s, outside the local networks: it would lose its access. Make this change from this machine.", addr)
+		}
+	case env.DashboardPasswordKey:
+		if value == "" {
+			return i18n.T("This change would close the remote access this device uses: make it from this machine.")
+		}
+	case env.DashboardRemotePortKey:
+		if value == "" {
+			value = env.DefaultDashboardRemotePort
+		}
+		if port, err := strconv.Atoi(value); err == nil && port != cfg.RemotePort {
+			return i18n.T("This device reaches the dashboard on the current port: it would lose its access. Change the port from this machine.")
+		}
+	case env.DashboardAllowedIPsKey:
+		if list, err := access.ParseAllowList(value); err == nil && !list.Allows(addr) {
+			return i18n.Tf("These addresses leave out %s, the address of this device: it would lose its access. Add it, or make this change from this machine.", addr)
+		}
+	}
+	return ""
+}
+
 // settingResult is what a setting change did.
 type settingResult struct {
 	Key     string `json:"key"`
@@ -708,6 +750,12 @@ func (s *Server) setSetting(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if requesterOf(r).remote {
+		if why := cutsRemote(s.access(), clientAddr(r), d.Key, req.Value); why != "" {
+			writeError(w, http.StatusConflict, why)
+			return
+		}
 	}
 	s.submit(w, r, "settings.set", func(ctx context.Context, ws *Workspace) (any, error) {
 		c, err := settings.Set(ws.Env, d, req.Value)
