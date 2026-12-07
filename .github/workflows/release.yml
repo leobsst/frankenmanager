@@ -52,7 +52,12 @@ name: Release
 #   secrets   ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8 (contents of the .p8
 #             file): an App Store Connect API key with the Admin role, which
 #             cloud signing needs to create the distribution certificate and
-#             the provisioning profile
+#             the provisioning profile;
+#             IOS_CERTIFICATE_BASE64 and IOS_CERTIFICATE_PASSWORD are written
+#             by the workflow itself: the "Apple Development" certificate the
+#             archive is signed with (.p12, with its private key), reused
+#             while valid, replaced when expired or revoked. The token of
+#             RELEASE_TOKENS then also needs "Environments: Read and write"
 #   variables IOS_TEAM_ID (required), IOS_BUNDLE_ID (default
 #             dev.frankenmanager.mobile: set the one of your app),
 #             ONESIGNAL_APP_ID (already used by notify.yml: with it, the app
@@ -782,8 +787,84 @@ jobs:
           chmod 600 "$KEY_PATH"
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
-      # Automatic signing through the API key: Xcode creates or fetches the
-      # certificate and the provisioning profile itself (cloud signing)
+      # The archive is signed for development. Without a certificate of its
+      # own, automatic signing creates a new one on each runner (its private
+      # key leaves with the runner) until the account reaches its limit. The
+      # one kept in the secrets is reused while it is valid (not expiring,
+      # not revoked); otherwise a new one is created and kept, with its key,
+      # in the secrets of the "release" environment for the next runs
+      - name: Set up the iOS development certificate
+        id: ios-keychain
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          RELEASE_TOKENS: ${{ secrets.RELEASE_TOKENS }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          # LibreSSL of macOS: its .p12 files are the ones `security import` reads
+          OPENSSL=/usr/bin/openssl
+          CERT_TOOL=web/mobile/scripts/ios-certificate.mjs
+          WORK=$RUNNER_TEMP/ios-certificate
+          mkdir -p "$WORK"
+          P12="$WORK/cert.p12"
+          P12_PASSWORD="$IOS_CERTIFICATE_PASSWORD"
+
+          REUSE=false
+          if [ -n "$IOS_CERTIFICATE_BASE64" ]; then
+            echo "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$P12"
+            if P12_PASSWORD="$P12_PASSWORD" $OPENSSL pkcs12 -in "$P12" -passin env:P12_PASSWORD -nokeys -clcerts -out "$WORK/cert.pem" 2> /dev/null; then
+              set +e
+              node "$CERT_TOOL" valid "$WORK/cert.pem"
+              STATUS=$?
+              set -e
+              # 1: App Store Connect could not tell; creating one then would
+              # only add a certificate
+              [ "$STATUS" -eq 1 ] && exit 1
+              [ "$STATUS" -eq 0 ] && REUSE=true
+            else
+              echo "::warning::IOS_CERTIFICATE_BASE64 cannot be read with IOS_CERTIFICATE_PASSWORD: a new certificate is created."
+            fi
+          fi
+
+          if [ "$REUSE" != true ]; then
+            $OPENSSL genrsa -out "$WORK/key.pem" 2048 2> /dev/null
+            $OPENSSL req -new -key "$WORK/key.pem" -subj "/CN=FrankenManager release workflow" -out "$WORK/request.csr"
+            node "$CERT_TOOL" create "$WORK/request.csr" "$WORK/cert.cer"
+            $OPENSSL x509 -inform der -in "$WORK/cert.cer" -out "$WORK/cert.pem"
+            P12_PASSWORD=$($OPENSSL rand -hex 24)
+            echo "::add-mask::$P12_PASSWORD"
+            P12_PASSWORD="$P12_PASSWORD" $OPENSSL pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" \
+              -name "FrankenManager release workflow" -passout env:P12_PASSWORD -out "$P12"
+            # Kept before the build: a failed build must not lose it
+            GH_TOKEN=$(jq -er --arg actor "$ACTOR" '.[$actor]' <<< "$RELEASE_TOKENS")
+            echo "::add-mask::$GH_TOKEN"
+            if base64 -i "$P12" | GH_TOKEN="$GH_TOKEN" gh secret set IOS_CERTIFICATE_BASE64 --env release -R "$GITHUB_REPOSITORY" \
+              && GH_TOKEN="$GH_TOKEN" gh secret set IOS_CERTIFICATE_PASSWORD --env release -R "$GITHUB_REPOSITORY" --body "$P12_PASSWORD"; then
+              echo "New certificate kept in the secrets of the release environment."
+            else
+              echo "::warning::The new certificate could not be kept in the secrets (the token of ${ACTOR} needs 'Environments: Read and write'): the next run will create another one."
+            fi
+          fi
+
+          KEYCHAIN_PATH=$RUNNER_TEMP/ios-signing.keychain-db
+          KEYCHAIN_PASSWORD=$($OPENSSL rand -base64 32)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$P12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -rf "$WORK"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain
+          echo "keychain_path=$KEYCHAIN_PATH" >> "$GITHUB_OUTPUT"
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | grep -m1 -oE '"Apple Development[^"]*"' || true)
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::The keychain holds no valid 'Apple Development' identity."
+            exit 1
+          fi
+          echo "Signing the archive with ${IDENTITY}"
+
+      # Automatic signing through the API key: Xcode uses the certificate
+      # imported above and fetches the provisioning profile itself
       - name: Archive
         run: |
           xcodebuild archive \
@@ -796,6 +877,13 @@ jobs:
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          # A version set in the target's build settings (Xcode writes one
+          # when it is edited in the General tab) would override the xcconfig
+          ARCHIVED=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/App.xcarchive/Info.plist")
+          if [ "$ARCHIVED" != "$APP_VERSION" ]; then
+            echo "::error::The archive is version ${ARCHIVED}, not ${APP_VERSION}: remove MARKETING_VERSION from the build settings of the App target (project.pbxproj), the version comes from ios/version.xcconfig."
+            exit 1
+          fi
 
       # destination=upload: the export sends the build to App Store Connect,
       # nothing is submitted for review
@@ -850,6 +938,10 @@ jobs:
               -f ref="refs/tags/mobile-v${APP_VERSION}" -f sha="$SHA" > /dev/null
             echo "Tag mobile-v${APP_VERSION} created on ${SHA}"
           fi
+
+      - name: Remove the iOS signing keychain
+        if: always() && steps.ios-keychain.outputs.keychain_path != ''
+        run: security delete-keychain "${{ steps.ios-keychain.outputs.keychain_path }}"
 
   # An APK signed with the release keystore, published in a pre-release of the
   # mobile tag (not "latest": install.sh and `frankenmanager update` read the
