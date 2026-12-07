@@ -2,7 +2,7 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { useResizeObserver, useScroll } from '@vueuse/core'
 import type { NavigationMenuItem } from '@nuxt/ui'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { SETTINGS, visibleNav } from '../nav'
 import { state, updateAvailable, updates } from '../composables/useFm'
@@ -13,30 +13,37 @@ import UpdateModal from './UpdateModal.vue'
 // Side navigation content, shared by the sidebar (desktop / tablet)
 // and the mobile side menu. `collapsed`: icon-only bar (tablet).
 // `toggleable`: the bar can be collapsed and expanded: its last item does it ("toggle").
+//
+// Every icon sits in the same column (centred in the 72px icon bar) whichever the state of the bar, and the labels fade
+// instead of popping in and out: only the width changes while the bar collapses or expands.
 const props = defineProps<{ collapsed?: boolean, toggleable?: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+
+const DOCS_URL = 'https://git.frankenmanager.dev/#readme'
 
 // Pages are child routes of "/" (dashboard layout): without `exact`, the overview link
 // would stay active on every page.
 const main = computed<NavigationMenuItem[]>(() => visibleNav.value.map((n) => ({ label: t(n.labelKey), icon: n.icon, to: n.path, exact: n.path === '/', tooltip: props.collapsed })))
-const bottom = computed<NavigationMenuItem[]>(() => [
-  { label: t(SETTINGS.labelKey), icon: SETTINGS.icon, to: SETTINGS.path, tooltip: props.collapsed },
-  ...(shell.switchTo ? [{ label: t('sidebar.switchInstance'), icon: 'i-lucide-server-cog', to: shell.switchTo, tooltip: props.collapsed }] : []),
-  { label: t('sidebar.docs'), icon: 'i-lucide-circle-help', to: 'https://git.frankenmanager.dev/#readme', target: '_blank', tooltip: props.collapsed },
-  // At the foot of the list like the other items, so that its icon stays where it is whichever the state of the bar.
-  ...(props.toggleable ? [{
-    label: props.collapsed ? t('sidebar.expand') : t('sidebar.collapse'),
-    icon: props.collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close',
-    tooltip: props.collapsed,
-    onSelect: () => emit('toggle'),
-  }] : []),
-])
 
-const router = useRouter()
 /** Managed instance: its name in the app, or else the machine's name. */
 const instName = computed(() => shell.name || state.connection.host)
 const instAddress = computed(() => shell.address || state.connection.address)
+
+/** State of the instance's daemon (event stream): the dot of the instance block, or the colour of its icon once collapsed. */
+const status = computed(() => {
+  if (state.error) return { color: 'text-error', label: t('sidebar.unreachable'), pulse: false }
+  if (state.live) return { color: 'text-primary', label: t('sidebar.live'), pulse: false }
+  return { color: 'text-muted', label: t('sidebar.connecting'), pulse: true }
+})
+const instTooltip = computed(() => (props.collapsed ? `${instName.value || '…'} · ${status.value.label}` : t('sidebar.switchInstance')))
+
+const settingsOpen = ref(false)
+const settingsActive = computed(() => route.path.startsWith(SETTINGS.path))
+/** Beside the bar; above the button in the side menu of a phone, which has no room on its right. */
+const settingsSide = computed(() => (props.toggleable ? { side: 'right' as const, align: 'end' as const, sideOffset: 12 } : { side: 'top' as const, align: 'start' as const }))
 
 const updateOpen = ref(false)
 const updateTooltip = computed(() => {
@@ -44,6 +51,14 @@ const updateTooltip = computed(() => {
   if (updates.info && !updates.info.error) return t('sidebar.upToDate', { version: state.app.version })
   return t('sidebar.checkUpdate')
 })
+function openUpdate() {
+  settingsOpen.value = false
+  updateOpen.value = true
+}
+function openSettings() {
+  settingsOpen.value = false
+  void router.push(SETTINGS.path)
+}
 
 // Fade at the top / bottom of the page list, only when there is content left to scroll on that side.
 const scroller = useTemplateRef<HTMLElement>('scroller')
@@ -57,69 +72,103 @@ const fadeMask = computed(() => {
   return { maskImage: mask, WebkitMaskImage: mask }
 })
 
-const navUi = {
+/** Labels faded rather than hidden once collapsed (Nuxt UI hides them): the icon bar clips them. */
+const fade = computed(() => ['transition-opacity duration-200 motion-reduce:transition-none', props.collapsed && 'opacity-0'])
+const navUi = computed(() => ({
   list: 'gap-1.5',
-  link: 'h-[38px] px-3 gap-3 text-[13px]',
+  link: 'h-[38px] px-[14.5px] gap-3 text-[13px]',
   linkLeadingIcon: 'size-[19px]',
-}
+  linkLabel: ['block', ...fade.value].filter(Boolean).join(' '),
+}))
+/** The items at the foot of the bar, drawn like the links of the menu. */
+const footItem = 'relative flex h-[38px] w-full items-center gap-3 overflow-hidden rounded-md px-[14.5px] text-left text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-primary'
 </script>
 
 <template>
-  <!-- Logo, then the trailing control (menu close button): beside it, or below it on the icon bar. -->
-  <div class="flex shrink-0 items-center" :class="collapsed ? 'flex-col gap-3' : 'h-8 px-2.5'">
-    <RouterLink to="/" class="flex items-center gap-2.5 rounded-lg" :aria-label="t('sidebar.homeLabel')">
-      <BrandIcon name="cli" class="size-9" />
-      <span v-if="!collapsed" class="text-base font-semibold text-highlighted">frankenmanager</span>
+  <!-- Logo, then the trailing control (menu close button). -->
+  <div class="flex h-8 shrink-0 items-center px-1.5">
+    <RouterLink to="/" class="flex min-w-0 items-center gap-2.5 rounded-lg" :aria-label="t('sidebar.homeLabel')">
+      <BrandIcon name="cli" class="size-9 shrink-0" />
+      <span class="truncate text-base font-semibold text-highlighted" :class="fade">frankenmanager</span>
     </RouterLink>
     <slot name="header-trailing" />
   </div>
 
   <!--
-    Managed machine, where several can be managed (the mobile app, the embedded dashboard): it leads back to the
-    instance list.
+    Managed machine and the state of its daemon. Where several can be managed (the mobile app, the installed
+    dashboard), it leads back to the instance list.
   -->
-  <div v-if="!collapsed && shell.switchTo" class="mt-7 shrink-0">
-    <p class="mx-3 mb-2 text-[10px] font-semibold tracking-[1.4px] text-muted">{{ t('sidebar.hostMachine') }}</p>
-    <UTooltip :text="t('sidebar.switchInstance')" :content="{ side: 'right' }">
-      <button
-        class="mx-1 flex h-14 w-[calc(100%-0.5rem)] items-center gap-2.5 rounded-lg border border-default bg-muted px-3 text-left text-muted hover:border-accented"
-        @click="router.push(shell.switchTo)"
+  <div class="mt-7 shrink-0">
+    <p class="mx-3 mb-2 truncate text-[10px] font-semibold tracking-[1.4px] text-muted" :class="fade" :aria-hidden="collapsed">{{ t('sidebar.hostMachine') }}</p>
+    <UTooltip :text="instTooltip" :content="{ side: 'right' }" :disabled="!collapsed && !shell.switchTo">
+      <component
+        :is="shell.switchTo ? 'button' : 'div'"
+        class="flex h-14 w-full items-center gap-2.5 overflow-hidden rounded-lg border border-default bg-muted px-[13px] text-left text-muted transition-colors"
+        :class="shell.switchTo && 'cursor-pointer hover:border-accented focus-visible:outline-2 focus-visible:outline-primary'"
+        @click="shell.switchTo && router.push(shell.switchTo)"
       >
-        <UIcon name="i-lucide-server" class="size-5 shrink-0" />
-        <span class="min-w-0 flex-1">
+        <UIcon name="i-lucide-server" class="size-5 shrink-0 transition-colors" :class="[collapsed && status.color, collapsed && status.pulse && 'animate-pulse']" />
+        <span class="min-w-0 flex-1" :class="fade">
           <span class="block truncate text-[13px] font-medium text-highlighted">{{ instName }}</span>
           <span class="block truncate font-mono text-[11px]">{{ instAddress }}</span>
         </span>
-      </button>
+        <span class="size-2 shrink-0 rounded-full bg-current" :class="[status.color, status.pulse && 'animate-pulse', fade]" />
+        <span class="sr-only">{{ status.label }}</span>
+      </component>
     </UTooltip>
   </div>
 
   <!-- Only the main pages scroll when height runs short; the header and footer stay visible. -->
-  <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto scrollbar-thin" :class="collapsed || !shell.switchTo ? 'mt-7' : 'mt-5'" :style="fadeMask">
+  <div ref="scroller" class="mt-5 min-h-0 flex-1 overflow-y-auto scrollbar-thin" :style="fadeMask">
     <UNavigationMenu :items="main" orientation="vertical" :collapsed="collapsed" :highlight="false" :ui="navUi" />
   </div>
-  <UNavigationMenu :items="bottom" orientation="vertical" :collapsed="collapsed" :highlight="false" :ui="navUi" class="shrink-0 pt-4 pb-4" />
 
-  <!-- Instance daemon version (opens the update modal), and event stream state. -->
-  <UTooltip :text="updateTooltip" :content="{ side: 'right' }">
-    <button
-      class="mx-2 mb-1 flex items-center gap-2 rounded-lg px-1 py-2 text-left text-[11px] text-muted hover:text-highlighted"
-      :class="collapsed && 'justify-center'"
-      @click="updateOpen = true"
-    >
-      <UIcon :name="updateAvailable ? 'i-lucide-download' : 'i-lucide-badge-check'" class="size-4 shrink-0" :class="updateAvailable && 'text-warning'" />
-      <span v-if="!collapsed" class="min-w-0 truncate">
-        <span class="font-mono">v{{ state.app.version || '…' }}</span>
-        <span v-if="updateAvailable" class="ml-1.5 font-medium text-warning">{{ t('sidebar.latestAvailable', { version: state.app.latest }) }}</span>
-      </span>
-    </button>
-  </UTooltip>
-  <UpdateModal v-model:open="updateOpen" />
-  <div
-    class="mx-2 flex items-center gap-2 border-t border-default py-6 text-xs font-medium"
-    :class="[state.error ? 'text-error' : state.live ? 'text-primary' : 'text-muted', collapsed && 'justify-center']"
-  >
-    <span class="size-1.5 rounded-full bg-current" :class="!state.live && !state.error && 'animate-pulse'" />
-    <span v-if="!collapsed">{{ state.error ? t('sidebar.unreachable') : state.live ? t('sidebar.live') : t('sidebar.connecting') }}</span>
+  <!-- Settings (its menu: the dashboard's settings, the documentation, the daemon version) and the collapse toggle. -->
+  <div class="flex shrink-0 flex-col gap-1.5 py-4">
+    <UPopover v-model:open="settingsOpen" :content="settingsSide">
+      <button
+        :class="[footItem, settingsActive || settingsOpen ? 'bg-elevated/50 text-highlighted' : 'text-muted hover:bg-elevated/50 hover:text-highlighted']"
+        :aria-label="t('sidebar.settings')"
+      >
+        <span class="relative shrink-0">
+          <UIcon name="i-lucide-settings" class="block size-[19px]" />
+          <span v-if="updateAvailable" class="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-warning ring-2 ring-default" />
+        </span>
+        <span class="truncate" :class="fade">{{ t('sidebar.settings') }}</span>
+      </button>
+
+      <template #content>
+        <div class="flex w-64 flex-col p-1.5">
+          <UButton
+            :label="t('sidebar.dashboardSettings')" :icon="SETTINGS.icon" color="neutral" :variant="settingsActive ? 'soft' : 'ghost'"
+            class="justify-start text-[13px]" block @click="openSettings"
+          />
+          <UButton
+            :label="t('sidebar.docs')" icon="i-lucide-book-open" trailing-icon="i-lucide-arrow-up-right" color="neutral" variant="ghost"
+            :to="DOCS_URL" target="_blank" class="justify-start text-[13px]" :ui="{ trailingIcon: 'ms-auto size-4 text-dimmed' }" block
+            @click="settingsOpen = false"
+          />
+          <USeparator class="my-1.5" />
+          <!-- Instance daemon version (opens the update modal). -->
+          <UTooltip :text="updateTooltip" :content="{ side: 'right' }">
+            <button class="flex items-center gap-2 rounded-md px-2.5 py-2 text-left text-[11px] text-muted hover:bg-elevated/50 hover:text-highlighted" @click="openUpdate">
+              <UIcon :name="updateAvailable ? 'i-lucide-download' : 'i-lucide-badge-check'" class="size-4 shrink-0" :class="updateAvailable && 'text-warning'" />
+              <span class="min-w-0 truncate">
+                <span class="font-mono">v{{ state.app.version || '…' }}</span>
+                <span v-if="updateAvailable" class="ml-1.5 font-medium text-warning">{{ t('sidebar.latestAvailable', { version: state.app.latest }) }}</span>
+              </span>
+            </button>
+          </UTooltip>
+        </div>
+      </template>
+    </UPopover>
+
+    <UTooltip v-if="toggleable" :text="collapsed ? t('sidebar.expand') : t('sidebar.collapse')" :content="{ side: 'right' }" :disabled="!collapsed">
+      <button :class="[footItem, 'text-muted hover:bg-elevated/50 hover:text-highlighted']" :aria-label="collapsed ? t('sidebar.expand') : t('sidebar.collapse')" @click="emit('toggle')">
+        <UIcon :name="collapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'" class="size-[19px] shrink-0" />
+        <span class="truncate" :class="fade">{{ collapsed ? t('sidebar.expand') : t('sidebar.collapse') }}</span>
+      </button>
+    </UTooltip>
   </div>
+  <UpdateModal v-model:open="updateOpen" />
 </template>

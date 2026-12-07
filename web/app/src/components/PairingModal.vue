@@ -14,8 +14,18 @@ const { t } = useI18n()
 // this modal (on iOS it closed at once, the code then failed as cancelled). Kept while the modal is open, for the
 // next codes.
 const password = ref('')
+/**
+ * Address the phone will call, chosen among those of the remote access (one per network interface of the instance):
+ * the one of the network the phone is on. Empty: the main one, chosen by the daemon.
+ */
+const url = ref('')
 function generate() {
-  void createPairing(password.value || undefined)
+  void createPairing(password.value || undefined, url.value || undefined)
+}
+function pickUrl(value: string) {
+  if (value === code.value?.url) return
+  url.value = value
+  generate()
 }
 
 const now = ref(Date.now())
@@ -23,6 +33,7 @@ let tick: ReturnType<typeof setInterval> | undefined
 watch(open, (o) => {
   clearInterval(tick)
   password.value = ''
+  url.value = ''
   if (o) {
     now.value = Date.now()
     tick = setInterval(() => { now.value = Date.now() }, 1_000)
@@ -80,7 +91,13 @@ function copy() {
         <div class="w-full rounded-lg border border-default bg-muted p-3 text-xs">
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
             <dt class="text-muted">{{ t('pairingModal.address') }}</dt>
-            <dd class="truncate font-mono text-default">{{ code.url }}</dd>
+            <dd v-if="(code.urls ?? []).length > 1" class="min-w-0">
+              <USelect
+                :model-value="code.url" :items="code.urls" size="xs" variant="outline" class="w-full font-mono"
+                :aria-label="t('pairingModal.address')" :disabled="pairing.creating" @update:model-value="pickUrl(String($event))"
+              />
+            </dd>
+            <dd v-else class="truncate font-mono text-default">{{ code.url }}</dd>
             <dt class="text-muted">{{ t('pairingModal.code') }}</dt>
             <dd class="flex min-w-0 items-center gap-1">
               <code class="truncate font-mono text-default select-all">{{ code.code }}</code>
@@ -91,6 +108,7 @@ function copy() {
               <dd class="truncate font-mono text-default" :title="code.ca_fingerprint">{{ caShort }}…</dd>
             </template>
           </dl>
+          <p v-if="(code.urls ?? []).length > 1" class="mt-2 text-muted">{{ t('pairingModal.addressHelp') }}</p>
           <p class="mt-2 text-muted">{{ t('pairingModal.noCamera') }} {{ caShort ? t('pairingModal.caCheck') : '' }}</p>
         </div>
       </div>

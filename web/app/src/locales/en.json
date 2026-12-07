@@ -209,6 +209,8 @@
   "sidebar": {
     "expand": "Expand menu",
     "collapse": "Collapse menu",
+    "settings": "Settings",
+    "dashboardSettings": "Dashboard settings",
     "switchInstance": "Switch instance",
     "docs": "Documentation",
     "updateAvailable": "FrankenManager {version} is available",
@@ -294,6 +296,7 @@
     "save": "Save and reload"
   },
   "pairingModal": {
+    "addressHelp": "Pick the address of the network the phone is on: a new code is made for it.",
     "copied": "Code copied",
     "singleUse": "Valid for one use only.",
     "title": "Pair a device",
@@ -1265,7 +1268,8 @@
     "modes": {
       "local": {
         "label": "This machine",
-        "description": "The dashboard only answers on 127.0.0.1. The password is optional."
+        "description": "The dashboard only answers on 127.0.0.1. The password is optional.",
+        "remoteLocked": "Unavailable from the remote access: this device would lose its connection. Change it from this machine."
       },
       "lan": {
         "label": "Local network",
@@ -1286,6 +1290,7 @@
       "httpsPassword": "HTTPS · password",
       "closed": "Closed: no password",
       "remoteAddress": "Remote address",
+      "otherAddresses": "and {n} other address | and {n} other addresses",
       "certProvided": "Custom certificate",
       "certMkcert": "mkcert certificate",
       "devicesSub": "{n} remote · 30 days idle max"
@@ -1315,6 +1320,8 @@
       "port": "HTTPS port",
       "allowed": "Allowed addresses (optional)",
       "allowedHelp": "IPv4, IPv6 or CIDR, comma-separated; empty: all.",
+      "portRemoteLocked": "Can only be changed from this machine: this device would lose its access.",
+      "allowedThisDevice": "This device: {ip}. Keep it in the list or it loses its access.",
       "customCert": "Use my own certificate",
       "customCertHelp": "For a public name or a tunnel; otherwise mkcert generates one for the local network IP and the machine name.",
       "cert": "Certificate (PEM)",
@@ -1346,6 +1353,7 @@
     },
     "banner": {
       "remote": "Open {url} on the other device after installing the root CA there (SSL certificates › share the CA). Remotely, destructive actions ask for the password again.",
+      "remoteMany": "The remote access answers on every network of this machine. On the other device, open the address of the network it reaches it through, after installing the root CA there (SSL certificates › share the CA). Remotely, destructive actions ask for the password again.",
       "closed": "Remote access stays closed until the dashboard has a password.",
       "local": "The dashboard only answers on this machine ({address}, with the daemon token)."
     },
@@ -1769,6 +1777,7 @@
       "checkFailed": "Couldn’t check for updates",
       "available": "Update available",
       "availableDesc": "FrankenManager {version} is available.",
+      "availableOn": "FrankenManager {version} is available for {name}.",
       "upToDate": "FrankenManager is up to date",
       "version": "Version {version}."
     },

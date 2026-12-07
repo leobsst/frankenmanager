@@ -129,7 +129,7 @@ const blank = () => ({
   dbUsers: [] as DbUser[],
   adminUrl: '',
   s3: { buckets: [] as S3Bucket[], keys: [] as S3Key[], objects: {} as Record<string, S3Object[]>, folders: {} as Record<string, string[]> },
-  access: { sessions: [] as Session[], log: [] as AccessEvent[], passwordSet: false, remoteActive: false, remoteUrl: '' },
+  access: { sessions: [] as Session[], log: [] as AccessEvent[], passwordSet: false, remoteActive: false, remoteUrl: '', remoteUrls: [] as string[] },
   /** Site Caddyfiles read by the editor (`GET /api/v1/hosts/{name}/caddyfile`). */
   siteFiles: {} as Record<string, { path: string; content: string; template: string; modified: boolean }>,
   connection: { mode: 'remote' as 'local' | 'remote', host: '', address: '', client: '', signedIn: true },
@@ -575,6 +575,7 @@ export function connect(inst: Instance, opts: { mode?: 'local' | 'remote'; clien
   state.connection.mode = opts.mode ?? 'remote'
   state.connection.client = opts.client ?? t('labels.appClient')
   api = client(inst)
+  instanceId = inst.id
   resetUpdates()
   resetPairing()
   resume()
@@ -587,6 +588,7 @@ export function resume() {
   openEvents()
   void refresh().then(() => { openLogs(); void refreshStats() })
   timers = [setInterval(refreshStats, 5_000), setInterval(refresh, 30_000)]
+  updateReminder = true
   void loadUpdates()
   timers.push(setInterval(() => void loadUpdates(), UPDATE_POLL_MS))
 }
@@ -942,7 +944,7 @@ async function loadAccess() {
     api.get<HostInfo>('/api/v1/host'),
   ])
   Object.assign(state.access, {
-    passwordSet: auth.password_set, remoteActive: auth.remote_active, remoteUrl: host.remote_url ?? '',
+    passwordSet: auth.password_set, remoteActive: auth.remote_active, remoteUrl: host.remote_url ?? '', remoteUrls: host.remote_urls ?? [],
     sessions: sessions.map((x) => ({ id: x.id, device: x.device, ip: x.ip, remote: x.remote, created: Date.parse(x.created), lastSeen: Date.parse(x.last_seen), current: x.current })),
     log: log.map((x) => ({ at: Date.parse(x.at), ip: x.ip, event: x.event, device: x.device, remote: x.remote })),
   })
@@ -951,6 +953,13 @@ export const accessMode = () => (state.config.DASHBOARD_ACCESS || 'local') as 'l
 export const passwordSet = () => state.access.passwordSet
 export const remoteActive = () => state.access.remoteActive
 export const remoteUrl = () => state.access.remoteUrl || `https://${state.dns.ip}:${state.config.DASHBOARD_REMOTE_PORT}`
+/** Every address of the remote access (one per network interface of the instance), the main one first. */
+export const remoteUrls = () => (state.access.remoteUrls.length ? state.access.remoteUrls : [remoteUrl()])
+/**
+ * This client reaches the instance through its remote access (the mobile app, the installed dashboard on another
+ * instance than its own machine): closing that access would cut it off, so the daemon refuses it (409).
+ */
+export const throughRemote = () => state.connection.mode === 'remote'
 
 // ---------- Site Caddyfiles ----------
 export const caddyfilePathOf = (name: string) => state.siteFiles[name]?.path ?? ''
@@ -1188,6 +1197,38 @@ function resetUpdates() {
   Object.assign(updates, blankUpdates())
 }
 
+/** Instance opened by connect(): the reminder of its updates is kept per instance. */
+let instanceId = ''
+/** The instance was opened, or came back to the foreground: its first answered lookup may remind of an update. */
+let updateReminder = false
+const REMINDER_KEY = 'fm.updateReminder'
+/** An update of an instance is reminded at most once in this time. */
+const REMINDER_MS = 4 * 3600_000
+
+/**
+ * Toast of a newer release when an instance is opened (beside the version of the sidebar), at most once every
+ * REMINDER_MS per instance and on this device. An updated daemon has none left to remind of.
+ */
+function remindUpdate(info: UpdateInfo) {
+  if (!info.update_available || !instanceId) return
+  let shown: Record<string, number> = {}
+  try {
+    shown = JSON.parse(localStorage.getItem(REMINDER_KEY) ?? '{}') as Record<string, number>
+  } catch {
+    // Unreadable or no storage: reminded as if never before.
+  }
+  const now = Date.now()
+  if (now - (shown[instanceId] ?? 0) < REMINDER_MS) return
+  shown[instanceId] = now
+  try {
+    localStorage.setItem(REMINDER_KEY, JSON.stringify(shown))
+  } catch {
+    // Not remembered: reminded again at the next opening.
+  }
+  const name = shell.name || state.connection.host
+  toast('info', t('store.update.available'), name ? t('store.update.availableOn', { version: info.latest, name }) : t('store.update.availableDesc', { version: info.latest }))
+}
+
 /** Reads the lookup; `refresh` bypasses the daemon's cache. Returns the error, null when answered. */
 async function loadUpdates(refresh = false): Promise<string | null> {
   if (!api) return t('errors.noInstance')
@@ -1199,6 +1240,8 @@ async function loadUpdates(refresh = false): Promise<string | null> {
     updates.info = info
     updates.error = ''
     state.app.latest = info.latest
+    if (updateReminder && !refresh) remindUpdate(info)
+    updateReminder = false
     return null
   } catch (e) {
     const err = e instanceof Error ? e.message : String(e)
@@ -1239,12 +1282,13 @@ function resetPairing() {
  * New code (the previous one stays valid until it expires). Remotely, the daemon asks for the password again: the
  * pairing modal collects it in its own form (`password`), not in the password prompt stacked over it.
  */
-export async function createPairing(password?: string) {
+export async function createPairing(password?: string, url?: string) {
   if (!api) return
   const c = api
   Object.assign(pairing, { creating: true, error: '', paired: '' })
   try {
-    const code = await c.post<Pairing>('/api/v1/auth/pairing', {}, { action: t('store.pairing.action'), password, prompt: false })
+    // `url`: the address of the remote access the phone will call, among those of the last code (`urls`)
+    const code = await c.post<Pairing>('/api/v1/auth/pairing', url ? { url } : {}, { action: t('store.pairing.action'), password, prompt: false })
     if (c === api) Object.assign(pairing, { code, needsPassword: false })
   } catch (e) {
     if (c !== api) return

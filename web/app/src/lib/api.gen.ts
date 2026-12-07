@@ -974,6 +974,11 @@ export interface paths {
          * Change a setting, or reset it with a null value
          * @description Operation `settings.set`, result `SettingResult`. An optional service is
          *     applied at once; the other changes tell how to apply them (`hint`).
+         *
+         *     `409` on the remote access for a change that would cut off the device making it:
+         *     `DASHBOARD_ACCESS` back to `local` (or reset), or to `lan` for a device outside the
+         *     local networks; `DASHBOARD_PASSWORD` emptied; another `DASHBOARD_REMOTE_PORT`; a
+         *     `DASHBOARD_ALLOWED_IPS` that leaves its address out. Only this machine may make them.
          */
         put: {
             parameters: {
@@ -992,6 +997,7 @@ export interface paths {
             responses: {
                 202: components["responses"]["Queued"];
                 400: components["responses"]["Error"];
+                409: components["responses"]["Error"];
                 428: components["responses"]["Confirm"];
             };
         };
@@ -2735,6 +2741,10 @@ export interface paths {
          *     The QR text is `https://frankenmanager.dev/pair#v=1&url=<url>&code=<code>&name=<name>&ca=<ca_fingerprint>`
          *     (URL-encoded values in the fragment, `ca` left out without fingerprint).
          *
+         *     `url` picks the address the device will call among `urls` (the remote access listens on
+         *     every network interface of this machine); the first one when left out, `400` when it is
+         *     not one of them.
+         *
          *     `409` when the remote access is closed (`DASHBOARD_ACCESS=local`), does not run (no
          *     password, no certificate) or has no known address: a phone could not reach it.
          */
@@ -2745,7 +2755,14 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        /** @description One of `urls` of a previous answer, e.g. https://10.0.0.5:9443. */
+                        url?: string;
+                    };
+                };
+            };
             responses: {
                 /** @description The code, and the QR text to show. */
                 200: {
@@ -3530,6 +3547,8 @@ export interface components {
             mode: "local" | "lan" | "internet";
             /** @description Where the remote access answers, when on: the LAN address of this machine, or the first name of the certificate of DASHBOARD_TLS_CERT. */
             remote_url?: string;
+            /** @description Every address of the remote access, when on, `remote_url` first: the remote access listens on every network interface of this machine. */
+            remote_urls?: string[];
         };
         ClientNetwork: {
             /** @description Private IPv4 address of the device. */
@@ -3631,8 +3650,10 @@ export interface components {
             code: string;
             /** Format: date-time */
             expires_at: string;
-            /** @description Base URL of the remote access, e.g. https://192.168.1.10:9443. */
+            /** @description Base URL of the remote access the QR code carries, e.g. https://192.168.1.10:9443. */
             url: string;
+            /** @description Every address of the remote access, `url` among them (one per network interface of this machine). */
+            urls: string[];
             /** @description The name of this machine. */
             name: string;
             /** @description Lowercase hex SHA-256 of the mkcert root CA certificate (DER) that signed the certificate of the remote access. Left out with DASHBOARD_TLS_CERT, or when the CA cannot be read. */

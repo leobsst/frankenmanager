@@ -577,7 +577,7 @@ function pairing(): Schema<'Pairing'> {
     broadcast('/api/v1/events', 'paired', { id, device, session } satisfies Schema<'PairedEvent'>)
   }, 25_000)
   return {
-    id, code, url, name: DEMO_HOSTNAME, ca_fingerprint: ca, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
+    id, code, url, urls: [url], name: DEMO_HOSTNAME, ca_fingerprint: ca, expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
     qr: `https://${PAIR_LINK_HOST}/pair#v=1&url=${encodeURIComponent(url)}&code=${code}&name=${DEMO_HOSTNAME}&ca=${ca}`,
   }
 }

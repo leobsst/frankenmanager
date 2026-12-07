@@ -13,7 +13,7 @@ import InfoBanner from '../components/InfoBanner.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
 import PairingModal from '../components/PairingModal.vue'
 import { focusField } from '../composables/focus'
-import { accessMode, actions, passwordSet, remoteActive, remoteUrl, state, type AccessEvent, type FieldErrors, type Session } from '../composables/useFm'
+import { accessMode, actions, passwordSet, remoteActive, remoteUrls, state, throughRemote, type AccessEvent, type FieldErrors, type Session } from '../composables/useFm'
 import { localeTag } from '../i18n'
 import { useI18n } from 'vue-i18n'
 
@@ -25,8 +25,12 @@ const c = state.config
 const tab = ref('settings')
 const tabs = computed(() => [{ label: t('access.tabs.settings'), value: 'settings' }, { label: t('access.tabs.devices'), value: 'sessions' }, { label: t('access.tabs.log'), value: 'log' }])
 
+// Through the remote access, going back to this machine only would cut this device off: only that machine may (the
+// daemon refuses it, 409).
 const modes = computed(() => [
-  { value: 'local', label: t('access.modes.local.label'), description: t('access.modes.local.description') },
+  throughRemote()
+    ? { value: 'local', label: t('access.modes.local.label'), description: t('access.modes.local.remoteLocked'), disabled: true }
+    : { value: 'local', label: t('access.modes.local.label'), description: t('access.modes.local.description') },
   { value: 'lan', label: t('access.modes.lan.label'), description: t('access.modes.lan.description') },
   { value: 'internet', label: t('access.modes.internet.label'), description: t('access.modes.internet.description') },
 ])
@@ -44,6 +48,9 @@ const pairingOpen = ref(false)
 const pairingHint = computed(() => accessMode() === 'local'
   ? t('access.pairingHint.local')
   : t('access.closedNoPassword'))
+/** Address of this device as the instance sees it (its own session), for the allowed addresses. */
+const myIp = computed(() => (throughRemote() ? state.access.sessions.find((x) => x.current)?.ip ?? '' : ''))
+const allowedHelp = computed(() => [t('access.settings.allowedHelp'), myIp.value && t('access.settings.allowedThisDevice', { ip: myIp.value })].filter(Boolean).join(' '))
 function save() {
   if (state.connection.mode === 'remote') { confirmOpen.value = true; return }
   apply()
@@ -68,8 +75,10 @@ const stats = computed(() => [
     sub: accessMode() === 'local' ? t('access.stats.localOnly') : remoteActive() ? t('access.stats.httpsPassword') : t('access.stats.closed'),
   },
   {
-    label: t('access.stats.remoteAddress'), value: remoteActive() ? remoteUrl().replace('https://', '') : t('common.none'),
-    sub: remoteActive() ? (c.DASHBOARD_TLS_CERT ? t('access.stats.certProvided') : t('access.stats.certMkcert')) : 'DASHBOARD_REMOTE_PORT',
+    label: t('access.stats.remoteAddress'), value: remoteActive() ? remoteUrls()[0]!.replace('https://', '') : t('common.none'),
+    sub: !remoteActive() ? 'DASHBOARD_REMOTE_PORT'
+      : remoteUrls().length > 1 ? t('access.stats.otherAddresses', { n: remoteUrls().length - 1 }, remoteUrls().length - 1)
+        : c.DASHBOARD_TLS_CERT ? t('access.stats.certProvided') : t('access.stats.certMkcert'),
   },
   { label: t('access.tabs.devices'), value: state.access.sessions.length, sub: t('access.stats.devicesSub', { n: remoteSessions.value }) },
 ])
@@ -132,10 +141,11 @@ const logColumns = computed<TableColumn<AccessEvent>[]>(() => [
       <UAlert v-if="errors.DASHBOARD_ACCESS" color="error" variant="soft" :description="errors.DASHBOARD_ACCESS" :ui="{ description: 'text-xs' }" />
       <template v-if="form.mode !== 'local'">
         <div class="grid gap-4 sm:grid-cols-[140px_1fr]">
-          <UFormField :label="t('access.settings.port')" :error="errors.DASHBOARD_REMOTE_PORT">
-            <UInput v-model="form.port" inputmode="numeric" size="lg" class="w-full" />
+          <!-- Through the remote access, the device calls the current port: only that machine may change it (409). -->
+          <UFormField :label="t('access.settings.port')" :help="throughRemote() ? t('access.settings.portRemoteLocked') : undefined" :error="errors.DASHBOARD_REMOTE_PORT" :ui="{ help: 'text-[11px]' }">
+            <UInput v-model="form.port" inputmode="numeric" size="lg" class="w-full" :disabled="throughRemote()" />
           </UFormField>
-          <UFormField :label="t('access.settings.allowed')" :help="t('access.settings.allowedHelp')" :error="errors.DASHBOARD_ALLOWED_IPS" :ui="{ help: 'text-[11px]' }">
+          <UFormField :label="t('access.settings.allowed')" :help="allowedHelp" :error="errors.DASHBOARD_ALLOWED_IPS" :ui="{ help: 'text-[11px]' }">
             <UInput v-model="form.allowed" placeholder="192.168.1.0/24, 2001:db8::/32" size="lg" class="w-full font-mono" />
           </UFormField>
         </div>
@@ -190,8 +200,14 @@ const logColumns = computed<TableColumn<AccessEvent>[]>(() => [
     </SideForm>
   </TwoColumns>
 
-  <InfoBanner v-if="remoteActive()">
-    {{ t('access.banner.remote', { url: remoteUrl() }) }}
+  <InfoBanner v-if="remoteActive() && remoteUrls().length > 1">
+    {{ t('access.banner.remoteMany') }}
+    <span class="mt-2 flex flex-wrap gap-1.5">
+      <code v-for="u in remoteUrls()" :key="u" class="rounded bg-default/60 px-1.5 py-0.5 font-mono select-all">{{ u }}</code>
+    </span>
+  </InfoBanner>
+  <InfoBanner v-else-if="remoteActive()">
+    {{ t('access.banner.remote', { url: remoteUrls()[0] }) }}
   </InfoBanner>
   <InfoBanner v-else-if="accessMode() !== 'local'" tone="warning">{{ t('access.banner.closed') }}</InfoBanner>
   <InfoBanner v-else>{{ t('access.banner.local', { address: `127.0.0.1:${c.DASHBOARD_PORT}` }) }}</InfoBanner>

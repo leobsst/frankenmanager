@@ -209,6 +209,8 @@
   "sidebar": {
     "expand": "Déplier le menu",
     "collapse": "Replier le menu",
+    "settings": "Paramètres",
+    "dashboardSettings": "Paramètres du dashboard",
     "switchInstance": "Changer d’instance",
     "docs": "Documentation",
     "updateAvailable": "FrankenManager {version} est disponible",
@@ -294,6 +296,7 @@
     "save": "Enregistrer et recharger"
   },
   "pairingModal": {
+    "addressHelp": "Choisissez l’adresse du réseau sur lequel se trouve le téléphone : un nouveau code est créé pour elle.",
     "copied": "Code copié",
     "singleUse": "Valable une seule fois.",
     "title": "Appairer un appareil",
@@ -1265,7 +1268,8 @@
     "modes": {
       "local": {
         "label": "Cette machine",
-        "description": "Le dashboard ne répond que sur 127.0.0.1. Le mot de passe est facultatif."
+        "description": "Le dashboard ne répond que sur 127.0.0.1. Le mot de passe est facultatif.",
+        "remoteLocked": "Indisponible depuis l’accès distant : cet appareil perdrait la connexion. Faites-le depuis cette machine."
       },
       "lan": {
         "label": "Réseau local",
@@ -1286,6 +1290,7 @@
       "httpsPassword": "HTTPS · mot de passe",
       "closed": "Fermé : pas de mot de passe",
       "remoteAddress": "Adresse distante",
+      "otherAddresses": "et {n} autre adresse | et {n} autres adresses",
       "certProvided": "Certificat fourni",
       "certMkcert": "Certificat mkcert",
       "devicesSub": "{n} à distance · 30 jours sans usage au plus"
@@ -1315,6 +1320,8 @@
       "port": "Port HTTPS",
       "allowed": "Adresses autorisées (facultatif)",
       "allowedHelp": "IPv4, IPv6 ou CIDR, séparés par des virgules ; vide : toutes.",
+      "portRemoteLocked": "Modifiable depuis cette machine seulement : cet appareil perdrait son accès.",
+      "allowedThisDevice": "Cet appareil : {ip}. Gardez-le dans la liste pour ne pas perdre l’accès.",
       "customCert": "Utiliser mon propre certificat",
       "customCertHelp": "Pour un nom public ou un tunnel ; sinon mkcert le génère pour l’IP du réseau local et le nom de la machine.",
       "cert": "Certificat (PEM)",
@@ -1346,6 +1353,7 @@
     },
     "banner": {
       "remote": "Ouvrez {url} sur l’autre appareil après y avoir installé la CA racine (Certificats SSL › partager la CA). À distance, les actions destructives redemandent le mot de passe.",
+      "remoteMany": "L’accès distant répond sur chaque réseau de cette machine. Sur l’autre appareil, ouvrez l’adresse du réseau par lequel il la joint, après y avoir installé la CA racine (Certificats SSL › partager la CA). À distance, les actions destructives redemandent le mot de passe.",
       "closed": "L’accès distant reste fermé tant que le dashboard n’a pas de mot de passe.",
       "local": "Le dashboard ne répond que sur cette machine ({address}, avec le jeton du daemon)."
     },
@@ -1769,6 +1777,7 @@
       "checkFailed": "Vérification impossible",
       "available": "Mise à jour disponible",
       "availableDesc": "FrankenManager {version} est disponible.",
+      "availableOn": "FrankenManager {version} est disponible pour {name}.",
       "upToDate": "FrankenManager est à jour",
       "version": "Version {version}."
     },
