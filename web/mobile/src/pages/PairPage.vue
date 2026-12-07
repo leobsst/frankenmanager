@@ -98,7 +98,7 @@ async function confirm() {
           <div class="space-y-1">
             <p class="text-xs font-medium text-toned">{{ t('mobile.pair.fingerprint') }}</p>
             <p v-if="request.ca" class="font-mono text-xs break-all text-muted">{{ formatFingerprint(request.ca) }}</p>
-            <p v-else class="text-xs text-muted">{{ t('mobile.pair.noFingerprint') }}</p>
+            <p v-else class="fm-caption">{{ t('mobile.pair.noFingerprint') }}</p>
           </div>
         </div>
 

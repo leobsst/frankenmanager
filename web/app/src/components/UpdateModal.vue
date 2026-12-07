@@ -29,7 +29,7 @@ function copy() {
 <template>
   <UModal v-model:open="open" :title="t('updateModal.title')" :description="t('updateModal.description')" :ui="{ content: 'sm:max-w-[520px]', footer: 'gap-2' }">
     <template #body>
-      <div class="flex items-center gap-3 rounded-lg border border-default bg-muted p-3 text-xs">
+      <div class="flex items-center gap-3 fm-inset p-3 text-xs">
         <div>
           <p class="text-muted">{{ t('updateModal.installed') }}</p>
           <p class="font-mono text-sm font-semibold text-highlighted">v{{ version || '…' }}</p>
@@ -50,7 +50,6 @@ function copy() {
         class="mt-4" color="warning" variant="soft" icon="i-lucide-cloud-off"
         :title="t('updateModal.checkFailed')"
         :description="info?.error ? t('updateModal.previousResult', { error: info.error }) : updates.error"
-        :ui="{ description: 'text-xs' }"
       />
 
       <template v-if="updateAvailable">
@@ -65,7 +64,7 @@ function copy() {
               <p v-if="b.kind === 'heading'" class="mt-3 text-xs font-semibold text-highlighted">
                 <template v-for="(s, j) in b.content" :key="j">{{ s.text }}</template>
               </p>
-              <p v-else class="mt-1.5 flex gap-2 text-xs text-muted">
+              <p v-else class="mt-1.5 flex gap-2 fm-caption">
                 <span v-if="b.kind === 'item'" aria-hidden="true">•</span>
                 <span class="min-w-0 break-words">
                   <template v-for="(s, j) in b.content" :key="j">
@@ -82,9 +81,8 @@ function copy() {
         <UAlert
           class="mt-5" color="neutral" variant="soft" icon="i-lucide-info"
           :description="state.stack === 'running' ? t('updateModal.installRunning', { host }) : t('updateModal.installStopped', { host })"
-          :ui="{ description: 'text-xs' }"
         />
-        <div class="mt-3 flex items-center gap-2 rounded-lg border border-default bg-muted py-1 pr-1 pl-3">
+        <div class="mt-3 flex items-center gap-2 fm-inset py-1 pr-1 pl-3">
           <code class="min-w-0 flex-1 truncate font-mono text-xs text-highlighted">$ {{ command }}</code>
           <UButton icon="i-lucide-copy" color="neutral" variant="ghost" size="sm" :aria-label="t('updateModal.copyCommand')" @click="copy" />
         </div>

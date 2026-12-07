@@ -351,7 +351,7 @@ const dot: Record<Probe['state'], string> = {
           <BrandIcon name="servers" class="size-10" />
           <div>
             <h1 class="text-lg font-semibold text-highlighted leading-tight">FrankenManager</h1>
-            <p class="text-xs text-muted">{{ t('mobile.instances.title') }}</p>
+            <p class="fm-caption">{{ t('mobile.instances.title') }}</p>
           </div>
         </div>
         <UButton
@@ -419,7 +419,7 @@ const dot: Record<Probe['state'], string> = {
               <span class="mt-1.5 size-2.5 shrink-0 rounded-full" :class="dot[probes[inst.id]?.state ?? 'loading']" />
               <span class="min-w-0 flex-1 space-y-1">
                 <span class="block font-semibold text-highlighted truncate">{{ nameOf(inst) }}</span>
-                <span class="block text-xs text-muted truncate">{{ displayAddress(inst) }}<template v-if="inst.version"> · v{{ inst.version }}</template></span>
+                <span class="block fm-caption truncate">{{ displayAddress(inst) }}<template v-if="inst.version"> · v{{ inst.version }}</template></span>
                 <span class="flex flex-wrap gap-1.5 pt-1">
                   <UBadge v-if="isDemo(inst)" color="primary" variant="solid" icon="i-lucide-flask-conical" :label="t('mobile.demo.badge')" />
                   <UBadge v-if="inst.home && probes[inst.id]?.hostname" color="neutral" variant="soft" icon="i-lucide-house" :label="t('instances.homeBadge')" />
@@ -475,9 +475,7 @@ const dot: Record<Probe['state'], string> = {
     -->
     <UButton
       v-if="settingsButton" :to="APP_SETTINGS_PATH" icon="i-lucide-sliders-horizontal" color="neutral" variant="ghost"
-      size="xl" square :aria-label="t('tabs.settings')"
-      class="fixed end-[max(1rem,var(--sar,0px))] bottom-[calc(max(1rem,var(--sab,0px))+0.25rem)] z-20 size-14 justify-center rounded-full
-        bg-default/70 shadow-lg ring ring-default backdrop-blur-xl hover:bg-elevated/80"
+      size="xl" square :aria-label="t('tabs.settings')" class="fixed end-[max(1rem,var(--sar,0px))] bottom-[calc(max(1rem,var(--sab,0px))+0.25rem)] z-20 size-14 justify-center rounded-full bg-default/70 shadow-lg ring ring-default backdrop-blur-xl hover:bg-elevated/80"
     />
 
     <UModal

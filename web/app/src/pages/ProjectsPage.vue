@@ -91,7 +91,7 @@ const columns = computed<TableColumn<Domain>[]>(() => [
 
 <template>
   <PageHeader :title="t('nav.projects')" :subtitle="t('projects.subtitle')">
-    <UButton icon="i-lucide-plus" :label="t('projects.add')" size="lg" class="md:w-[205px]" @click="focusField('project-name')" />
+    <UButton icon="i-lucide-plus" :label="t('projects.add')" size="lg" @click="focusField('project-name')" />
   </PageHeader>
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
@@ -135,7 +135,7 @@ const columns = computed<TableColumn<Domain>[]>(() => [
       <UFormField :label="t('projects.form.name')" :error="errors.name">
         <UInput id="project-name" v-model="form.name" placeholder="blog.test" size="lg" class="w-full" @update:model-value="errors = {}" />
       </UFormField>
-      <UFormField :label="t('projects.form.root')" :help="t('projects.form.rootHelp', { root: PROJECTS_ROOT })" :error="errors.root" :ui="{ help: 'text-[11px]' }">
+      <UFormField :label="t('projects.form.root')" :help="t('projects.form.rootHelp', { root: PROJECTS_ROOT })" :error="errors.root">
         <UInput v-model="form.root" :placeholder="rootPlaceholder" size="lg" class="w-full" @update:model-value="errors = {}" />
       </UFormField>
       <UFormField v-if="!isStatic" :label="t('projects.form.php')">

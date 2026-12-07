@@ -22,19 +22,19 @@ async function toggle(on: boolean) {
 </script>
 
 <template>
-  <UCard v-if="push.available" :ui="{ body: 'p-5 sm:p-5' }">
-    <h2 class="text-[17px] font-semibold text-highlighted">{{ t('mobile.push.settingsTitle') }}</h2>
+  <UCard v-if="push.available">
+    <h2 class="fm-section-title">{{ t('mobile.push.settingsTitle') }}</h2>
     <div class="mt-5 flex items-center gap-4">
       <div class="flex-1">
-        <p class="text-xs font-medium text-highlighted">{{ t('mobile.push.toggle') }}</p>
-        <p class="mt-1 text-[11px] text-muted">{{ t('mobile.push.toggleHelp') }}</p>
+        <p class="fm-label">{{ t('mobile.push.toggle') }}</p>
+        <p class="mt-1 fm-hint">{{ t('mobile.push.toggleHelp') }}</p>
       </div>
       <USwitch
         :model-value="push.enabled" :disabled="busy" :loading="busy" :aria-label="t('mobile.push.toggle')"
         @update:model-value="toggle"
       />
     </div>
-    <p v-if="push.blocked" class="mt-3.5 flex gap-1.5 text-[11px] text-muted">
+    <p v-if="push.blocked" class="mt-3.5 flex gap-1.5 fm-hint">
       <UIcon name="i-lucide-info" class="mt-px size-3.5 shrink-0" />
       <span>{{ t('mobile.push.blocked') }}</span>
     </p>

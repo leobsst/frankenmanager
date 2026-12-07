@@ -55,15 +55,15 @@ const languages = computed<{ label: string; value: LanguagePref }[]>(() => [
 
 <template>
   <PageHeader :title="t('settings.title')" :subtitle="t('settings.subtitle')">
-    <UButton :label="t('common.save')" size="lg" class="md:w-[142px]" :disabled="!dirty" @click="save" />
+    <UButton :label="t('common.save')" size="lg" :disabled="!dirty" @click="save" />
   </PageHeader>
 
   <div class="mt-7 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_376px] *:min-w-0">
-    <UCard :ui="{ body: 'p-5 sm:p-5' }">
-      <h2 class="text-[17px] font-semibold text-highlighted">{{ t('settings.appearance') }}</h2>
-      <p class="mt-1.5 text-xs text-muted">{{ t('settings.appearanceHelp') }}</p>
+    <UCard>
+      <h2 class="fm-section-title">{{ t('settings.appearance') }}</h2>
+      <p class="mt-1.5 fm-caption">{{ t('settings.appearanceHelp') }}</p>
 
-      <h3 class="mt-6 text-[13px] font-semibold text-highlighted">{{ t('settings.theme') }}</h3>
+      <h3 class="mt-6 fm-subtitle">{{ t('settings.theme') }}</h3>
       <div class="mt-3.5 grid gap-3 sm:grid-cols-3">
         <button
           v-for="theme in THEMES" :key="theme.id" type="button"
@@ -78,26 +78,26 @@ const languages = computed<{ label: string; value: LanguagePref }[]>(() => [
               <em class="block flex-1 rounded" :style="{ background: theme.card }" />
             </div>
           </div>
-          <span class="mt-3 block text-xs font-medium text-highlighted">{{ t(`settings.themes.${theme.id}`) }}</span>
+          <span class="mt-3 block fm-label">{{ t(`settings.themes.${theme.id}`) }}</span>
           <UIcon v-if="draft.theme === theme.id" name="i-lucide-check" class="absolute right-3 bottom-3 size-4 text-primary" />
         </button>
       </div>
 
-      <h3 class="mt-6 text-[13px] font-semibold text-highlighted">{{ t('settings.primary') }}</h3>
+      <h3 class="mt-6 fm-subtitle">{{ t('settings.primary') }}</h3>
       <ColorSwatches v-model="draft.primary" :presets="PRIMARIES" :label="t('settings.primary')" class="mt-3" />
       <UInput v-model="hexPrimary" size="lg" class="mt-4 w-full font-mono" :color="HEX.test(hexPrimary) ? 'primary' : 'error'" :highlight="!HEX.test(hexPrimary)" :aria-label="t('settings.primary')">
         <template #leading><span class="size-[18px] rounded" :style="{ background: draft.primary }" /></template>
       </UInput>
-      <p class="mt-2 text-[11px] text-muted">{{ t('settings.primaryHelp') }}</p>
+      <p class="mt-2 fm-hint">{{ t('settings.primaryHelp') }}</p>
 
-      <h3 class="mt-6 text-[13px] font-semibold text-highlighted">{{ t('settings.accent') }}</h3>
+      <h3 class="mt-6 fm-subtitle">{{ t('settings.accent') }}</h3>
       <ColorSwatches v-model="draft.accent" :presets="ACCENTS" :label="t('settings.accent')" class="mt-3" />
       <UInput v-model="hexAccent" size="lg" class="mt-4 w-full font-mono" :color="HEX.test(hexAccent) ? 'primary' : 'error'" :highlight="!HEX.test(hexAccent)" :aria-label="t('settings.accent')">
         <template #leading><span class="size-[18px] rounded" :style="{ background: draft.accent }" /></template>
       </UInput>
-      <p class="mt-2 text-[11px] text-muted">{{ t('settings.accentHelp') }}</p>
+      <p class="mt-2 fm-hint">{{ t('settings.accentHelp') }}</p>
 
-      <h3 class="mt-6 text-[13px] font-semibold text-highlighted">{{ t('settings.textSize') }}</h3>
+      <h3 class="mt-6 fm-subtitle">{{ t('settings.textSize') }}</h3>
       <div class="mt-3.5 grid grid-cols-3 gap-3 sm:grid-cols-6" role="radiogroup" :aria-label="t('settings.textSize')">
         <button
           v-for="size in TEXT_SIZES" :key="size" type="button" role="radio" :aria-checked="draft.textSize === size"
@@ -107,35 +107,35 @@ const languages = computed<{ label: string; value: LanguagePref }[]>(() => [
         >
           <UIcon v-if="size === 'auto'" name="i-lucide-wand-sparkles" class="size-5 text-highlighted" />
           <span v-else class="leading-none font-semibold text-highlighted" :style="{ fontSize: `${Math.round(13 * textScale(size))}px` }">Aa</span>
-          <span class="text-xs font-medium text-highlighted">{{ t(`settings.textSizes.${size}`) }}</span>
+          <span class="fm-label">{{ t(`settings.textSizes.${size}`) }}</span>
           <span class="text-[10px] text-muted">{{ percent(size) }}</span>
         </button>
       </div>
-      <p class="mt-2 text-[11px] text-muted">{{ shell.autoScale !== 1 ? t('settings.textSizeAutoDevice', { percent: percent('auto') }) : t('settings.textSizeHelp') }}</p>
+      <p class="mt-2 fm-hint">{{ shell.autoScale !== 1 ? t('settings.textSizeAutoDevice', { percent: percent('auto') }) : t('settings.textSizeHelp') }}</p>
     </UCard>
 
     <div class="flex flex-col gap-6">
       <!-- The theme of the dashboard (themes/): built-in, or imported. -->
       <ThemesCard />
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
-        <h2 class="text-[17px] font-semibold text-highlighted">{{ t('settings.languageTitle') }}</h2>
+      <UCard>
+        <h2 class="fm-section-title">{{ t('settings.languageTitle') }}</h2>
         <UFormField :label="t('settings.language')" class="mt-4">
           <USelect v-model="draft.language" size="lg" class="w-full" :items="languages" />
         </UFormField>
-        <p class="mt-3.5 flex gap-1.5 text-[11px] text-muted">
+        <p class="mt-3.5 flex gap-1.5 fm-hint">
           <UIcon name="i-lucide-info" class="mt-px size-3.5 shrink-0" />
           <span>{{ t('settings.languageHelp') }}</span>
         </p>
-        <p class="mt-4 text-[11px] text-muted">
+        <p class="mt-4 fm-hint">
           {{ t('settings.formats', { date: formatDate(now), time: formatTime(now, { hour: '2-digit', minute: '2-digit' }) }) }}
         </p>
       </UCard>
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
-        <h2 class="text-[17px] font-semibold text-highlighted">{{ t('settings.dashboard') }}</h2>
+      <UCard>
+        <h2 class="fm-section-title">{{ t('settings.dashboard') }}</h2>
         <div v-for="key in toggles" :key="key" class="mt-5 flex items-center gap-4">
           <div class="flex-1">
-            <p class="text-xs font-medium text-highlighted">{{ t(`settings.toggles.${key}`) }}</p>
-            <p class="mt-1 text-[11px] text-muted">{{ t(`settings.toggles.${key}Help`) }}</p>
+            <p class="fm-label">{{ t(`settings.toggles.${key}`) }}</p>
+            <p class="mt-1 fm-hint">{{ t(`settings.toggles.${key}Help`) }}</p>
           </div>
           <USwitch v-model="draft[key]" :aria-label="t(`settings.toggles.${key}`)" />
         </div>
@@ -146,11 +146,11 @@ const languages = computed<{ label: string; value: LanguagePref }[]>(() => [
     </div>
   </div>
 
-  <UCard class="mt-6" :ui="{ body: 'p-5 sm:p-5' }">
-    <h2 class="text-[15px] font-semibold text-highlighted">{{ t('settings.preview') }}</h2>
-    <p class="mt-1.5 text-xs text-muted">{{ t('settings.previewHelp') }}</p>
+  <UCard class="mt-6">
+    <h2 class="fm-card-title">{{ t('settings.preview') }}</h2>
+    <p class="mt-1.5 fm-caption">{{ t('settings.previewHelp') }}</p>
     <div class="mt-7 flex flex-wrap items-center gap-5">
-      <UButton :label="t('settings.previewButton')" size="lg" class="w-[196px]" />
+      <UButton :label="t('settings.previewButton')" size="lg" />
       <UBadge :label="t('settings.previewBadge')" variant="soft" size="lg" />
       <div class="flex h-[52px] min-w-[260px] flex-1 items-end justify-between rounded-lg border border-default px-3 pt-2 pb-2.5">
         <span class="self-center text-[11px] font-semibold text-muted">{{ t('settings.previewCpu') }}</span>
@@ -160,11 +160,11 @@ const languages = computed<{ label: string; value: LanguagePref }[]>(() => [
   </UCard>
 
   <UCard class="mt-6" :ui="{ body: 'flex flex-wrap items-center gap-3 px-5 py-3 sm:px-5 sm:py-3' }">
-    <p class="mr-auto text-xs text-muted">
+    <p class="mr-auto fm-caption">
       {{ dirty ? t('settings.unsaved') : t('settings.applied') }}
     </p>
     <UButton color="neutral" variant="outline" :label="t('settings.revert')" size="lg" :disabled="!dirty" @click="revert" />
     <UButton color="neutral" variant="outline" :label="t('settings.reset')" size="lg" @click="reset" />
-    <UButton :label="t('common.save')" size="lg" class="w-[142px] justify-center" :disabled="!dirty" @click="save" />
+    <UButton :label="t('common.save')" size="lg" :disabled="!dirty" @click="save" />
   </UCard>
 </template>

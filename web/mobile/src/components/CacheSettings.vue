@@ -44,16 +44,16 @@ onMounted(() => { if (native) void measure() })
 </script>
 
 <template>
-  <UCard v-if="native" :ui="{ body: 'p-5 sm:p-5' }">
-    <h2 class="text-[17px] font-semibold text-highlighted">{{ t('mobile.cache.title') }}</h2>
+  <UCard v-if="native">
+    <h2 class="fm-section-title">{{ t('mobile.cache.title') }}</h2>
     <div class="mt-5 flex items-center gap-4">
       <div class="min-w-0 flex-1">
-        <p class="text-xs font-medium text-highlighted">
+        <p class="fm-label">
           {{ t('mobile.cache.size') }}
           <USkeleton v-if="bytes === null" as="span" class="ms-1 inline-block h-3 w-12 align-middle" />
           <span v-else class="ms-1 tabular-nums text-muted">{{ human(bytes) }}</span>
         </p>
-        <p class="mt-1 text-[11px] text-muted">{{ t('mobile.cache.help') }}</p>
+        <p class="mt-1 fm-hint">{{ t('mobile.cache.help') }}</p>
       </div>
       <UButton
         icon="i-lucide-trash-2" color="neutral" variant="outline" :label="t('mobile.cache.clear')"

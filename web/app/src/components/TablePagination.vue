@@ -22,7 +22,7 @@ const pages = computed(() => Math.ceil(props.total / props.pageSize))
 </script>
 
 <template>
-  <div v-if="visible" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 pt-3 text-xs text-muted">
+  <div v-if="visible" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 pt-3 fm-caption">
     <div class="flex items-center gap-2">
       <span>{{ t('pagination.perPage') }}</span>
       <USelect

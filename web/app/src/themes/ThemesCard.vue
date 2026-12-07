@@ -77,9 +77,9 @@ function remove(theme: Theme) {
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-5 sm:p-5' }">
-    <h2 class="text-[17px] font-semibold text-highlighted">{{ t('themes.title') }}</h2>
-    <p class="mt-1.5 text-xs text-muted">{{ t('themes.help') }}</p>
+  <UCard>
+    <h2 class="fm-section-title">{{ t('themes.title') }}</h2>
+    <p class="mt-1.5 fm-caption">{{ t('themes.help') }}</p>
 
     <UFormField :label="t('themes.label')" class="mt-4">
       <USelect
@@ -87,9 +87,9 @@ function remove(theme: Theme) {
         @update:model-value="draft.appTheme = String($event)"
       />
     </UFormField>
-    <p class="mt-2.5 text-[11px] text-muted">{{ description }}</p>
+    <p class="mt-2.5 fm-hint">{{ description }}</p>
     <div v-if="palettes" class="mt-3 flex gap-5">
-      <div v-for="mode in (['light', 'dark'] as const)" :key="mode" class="flex items-center gap-2 text-[11px] text-muted">
+      <div v-for="mode in (['light', 'dark'] as const)" :key="mode" class="flex items-center gap-2 fm-hint">
         <span>{{ t(`themes.mode.${mode}`) }}</span>
         <span v-for="c in swatches(palettes[mode])" :key="c" class="size-4 rounded-full border border-default" :style="{ background: c }" />
       </div>

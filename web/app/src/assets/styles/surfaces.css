@@ -1,0 +1,21 @@
+/* Design system, surfaces: inset blocks and tinted backgrounds (see typography.css for the role utilities). */
+
+/* An inset block inside a card (address, details of an item) */
+@utility fm-inset {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--ui-border);
+  background-color: var(--ui-bg-muted);
+}
+
+/*
+ * Tinted surfaces, opaque: the colour mixed with the background of the cards rather than laid over it with transparency.
+ * What a theme draws behind the pages (the snowflakes of Winter) stays behind them instead of showing through. `soft`:
+ * the soft and subtle alerts (theme.ts), `tint`: a card set apart (lighter).
+ */
+@utility bg-tint-primary { background-color: color-mix(in oklab, var(--ui-primary) 5%, var(--ui-bg)); }
+@utility bg-soft-primary { background-color: color-mix(in oklab, var(--ui-primary) 10%, var(--ui-bg)); }
+@utility bg-soft-info { background-color: color-mix(in oklab, var(--ui-info) 10%, var(--ui-bg)); }
+@utility bg-soft-success { background-color: color-mix(in oklab, var(--ui-success) 10%, var(--ui-bg)); }
+@utility bg-soft-warning { background-color: color-mix(in oklab, var(--ui-warning) 10%, var(--ui-bg)); }
+@utility bg-soft-error { background-color: color-mix(in oklab, var(--ui-error) 10%, var(--ui-bg)); }
+@utility bg-soft-neutral { background-color: color-mix(in oklab, var(--ui-bg-elevated) 50%, var(--ui-bg)); }

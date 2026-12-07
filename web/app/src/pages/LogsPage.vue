@@ -98,7 +98,7 @@ async function exportTxt() {
 
 <template>
   <PageHeader :title="t('nav.logs')" :subtitle="t('logs.subtitle')">
-    <UButton icon="i-lucide-download" :label="t('logs.export')" size="lg" class="md:w-[205px]" @click="exportTxt" />
+    <UButton icon="i-lucide-download" :label="t('logs.export')" size="lg" @click="exportTxt" />
   </PageHeader>
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
@@ -118,7 +118,7 @@ async function exportTxt() {
           <span class="size-1.5 rounded-full bg-current" :class="{ 'animate-pulse': live }" />{{ live ? 'LIVE' : 'PAUSE' }}
         </UButton>
       </div>
-      <p class="mt-3 text-xs text-muted">{{ applied.service === 'all' ? t('logs.allServices') : applied.service }} · {{ live ? t('logs.autoRefresh') : t('logs.paused') }}</p>
+      <p class="mt-3 fm-caption">{{ applied.service === 'all' ? t('logs.allServices') : applied.service }} · {{ live ? t('logs.autoRefresh') : t('logs.paused') }}</p>
       <div class="mt-4 flex max-h-[410px] flex-col gap-2.5 overflow-auto pr-1">
         <!-- Waiting for the first lines of the stream: skeleton rather than "no logs". -->
         <template v-if="!state.logsReady && !state.logs.length">

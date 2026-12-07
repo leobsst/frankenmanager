@@ -74,7 +74,7 @@ const clientColumns = computed<TableColumn<DnsClient>[]>(() => [
 
 <template>
   <PageHeader :title="t('nav.dns')" :subtitle="t('dns.subtitle', { tld: '.test' })">
-    <UButton icon="i-lucide-rotate-cw" :label="t('dns.restart')" size="lg" class="md:w-[205px]" :loading="busy" :disabled="state.stack !== 'running'" @click="actions.restartDns()" />
+    <UButton icon="i-lucide-rotate-cw" :label="t('dns.restart')" size="lg" :loading="busy" :disabled="state.stack !== 'running'" @click="actions.restartDns()" />
   </PageHeader>
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
@@ -114,8 +114,8 @@ const clientColumns = computed<TableColumn<DnsClient>[]>(() => [
         </template>
       </ResourceTable>
 
-    <UCard v-else :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
-      <h2 class="text-[15px] font-semibold text-highlighted">{{ t('dns.tabs.lan') }}</h2>
+    <UCard v-else :ui="{ body: 'flex flex-col gap-3 text-xs text-muted' }">
+      <h2 class="fm-card-title">{{ t('dns.tabs.lan') }}</h2>
       <p>{{ t('dns.lan.interface', { name: 'en0 · Wi-Fi' }) }}</p>
       <i18n-t keypath="dns.lan.ip" tag="p" scope="global">
         <template #ip><b class="text-highlighted">{{ state.dns.ip }}</b></template>
@@ -127,7 +127,7 @@ const clientColumns = computed<TableColumn<DnsClient>[]>(() => [
     </UCard>
 
     <div class="flex flex-col gap-6">
-      <UCard v-if="tab === 'clients'" :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3' }">
+      <UCard v-if="tab === 'clients'" :ui="{ body: 'flex flex-col gap-3' }">
         <USwitch v-model="showIdle" :label="t('dns.clients.showIdle')" :description="t('dns.clients.showIdleHelp', { days: 30, command: 'dns-clients --all' })" />
         <code class="truncate font-mono text-[10px] text-dimmed">$ frankenmanager dns-clients{{ showIdle ? ' --all' : '' }}</code>
       </UCard>

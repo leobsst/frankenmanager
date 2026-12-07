@@ -57,8 +57,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
 
     <div class="ml-auto flex items-center gap-2 md:gap-5">
       <UButton
-        color="neutral" variant="outline" icon="i-lucide-search"
-        class="w-[220px] flex-nowrap overflow-hidden whitespace-nowrap bg-muted text-xs font-normal text-muted max-md:hidden xl:w-[300px]"
+        color="neutral" variant="outline" icon="i-lucide-search" class="flex-nowrap overflow-hidden whitespace-nowrap bg-muted text-xs font-normal text-muted max-md:hidden xl:"
         @click="searchOpen = true"
       >
         <span class="min-w-0 truncate">{{ t('header.searchPlaceholder') }}</span>

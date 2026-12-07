@@ -32,7 +32,7 @@ async function submit() {
           <span v-else class="grid size-9 place-items-center rounded-lg bg-primary text-inverted"><UIcon name="i-lucide-square-terminal" class="size-5" /></span>
           <div>
             <h1 class="text-base font-semibold text-highlighted">frankenmanager</h1>
-            <p class="text-xs text-muted">{{ session.mode === 'local' ? t('signIn.localHint', { env: 'DASHBOARD_LOCAL_AUTH' }) : t('signIn.remoteAccess') }}</p>
+            <p class="fm-caption">{{ session.mode === 'local' ? t('signIn.localHint', { env: 'DASHBOARD_LOCAL_AUTH' }) : t('signIn.remoteAccess') }}</p>
           </div>
         </div>
         <UFormField :label="t('signIn.password')" :error="error || undefined">

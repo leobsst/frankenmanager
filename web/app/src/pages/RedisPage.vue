@@ -200,7 +200,7 @@ async function removePassword() {
 <template>
   <PageHeader :title="t('nav.redis')" :subtitle="t('redis.subtitle')">
     <!-- Turned on and off in Configuration only: the page is hidden while Redis is off (nav.ts). -->
-    <UButton icon="i-lucide-eraser" :label="t('redis.flush.button')" size="lg" class="md:w-[205px]" :disabled="!up || r.keys === 0" @click="flushOpen = true" />
+    <UButton icon="i-lucide-eraser" :label="t('redis.flush.button')" size="lg" :disabled="!up || r.keys === 0" @click="flushOpen = true" />
   </PageHeader>
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
@@ -230,8 +230,8 @@ async function removePassword() {
         <p class="mt-3 text-[11px] leading-4 text-muted">{{ t('redis.integration.note', { port: state.config.REDIS_PORT || '6379' }) }}</p>
       </template>
     </IntegrationExamples>
-    <UCard v-else :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
-      <h2 class="text-[15px] font-semibold text-highlighted">{{ t('redis.server.title') }}</h2>
+    <UCard v-else :ui="{ body: 'flex flex-col gap-3 text-xs text-muted' }">
+      <h2 class="fm-card-title">{{ t('redis.server.title') }}</h2>
       <p>{{ t('redis.server.version', { version: r.version ? `Redis ${r.version}` : '—', uptime }) }}</p>
       <p>{{ t('redis.server.clients', { clients: formatNumber(r.clients), memory: formatMegabytes(r.memMB) }) }}</p>
       <p>{{ t('redis.server.hits', { hits: formatNumber(hits), misses: formatNumber(misses) }) }}</p>

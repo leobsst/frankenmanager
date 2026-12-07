@@ -60,11 +60,11 @@ function copy() {
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-5 sm:p-5' }">
+  <UCard>
     <div class="flex flex-wrap items-center gap-3">
       <div class="min-w-0">
-        <h2 class="text-[15px] font-semibold text-highlighted">{{ title }}</h2>
-        <p class="mt-1 text-[11px] text-muted">{{ subtitle }}</p>
+        <h2 class="fm-card-title">{{ title }}</h2>
+        <p class="mt-1 fm-hint">{{ subtitle }}</p>
       </div>
       <div class="ml-auto flex flex-wrap items-center gap-2">
         <USelect :model-value="example?.id" :items="items" size="sm" class="w-44" :aria-label="useLabel" @update:model-value="chosen = String($event)" />

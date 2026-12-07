@@ -50,7 +50,7 @@ async function submit() {
           <span v-else class="grid size-9 place-items-center rounded-lg bg-primary text-inverted"><UIcon name="i-lucide-square-terminal" class="size-5" /></span>
           <div>
             <h1 class="text-base font-semibold text-highlighted">frankenmanager</h1>
-            <p class="text-xs text-muted">{{ t('app.launch.title') }}</p>
+            <p class="fm-caption">{{ t('app.launch.title') }}</p>
           </div>
         </div>
 
@@ -77,7 +77,7 @@ async function submit() {
             :color="session.approval ? 'neutral' : 'primary'" :variant="session.approval ? 'outline' : 'solid'" />
         </form>
 
-        <i18n-t keypath="app.launch.cli" tag="p" scope="global" class="text-xs text-muted">
+        <i18n-t keypath="app.launch.cli" tag="p" scope="global" class="fm-caption">
           <template #cmd><code class="font-mono">frankenmanager dashboard</code></template>
         </i18n-t>
         <!-- The other instances (installed dashboard) do not need this machine's session. -->

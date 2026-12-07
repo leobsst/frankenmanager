@@ -118,11 +118,10 @@ async function reset() {
         />
       </div>
 
-      <UAlert v-if="error" class="shrink-0" color="error" variant="soft" icon="i-lucide-circle-alert" :description="error" :ui="{ description: 'text-xs' }" />
+      <UAlert v-if="error" class="shrink-0" color="error" variant="soft" icon="i-lucide-circle-alert" :description="error" />
       <UAlert
         v-else-if="checked" class="shrink-0" color="success" variant="soft" icon="i-lucide-circle-check"
         :description="isStatic ? t('caddyfileEditor.checkedStatic') : t('caddyfileEditor.checkedPhp', { server })"
-        :ui="{ description: 'text-xs' }"
       />
 
       <div class="relative min-h-[420px] flex-1 overflow-hidden rounded-lg bg-sage-950 ring-1 ring-default">
@@ -133,7 +132,7 @@ async function reset() {
           @input="onInput" @keydown.tab.exact.prevent="onTab" @keydown.meta.s.prevent="save" @keydown.ctrl.s.prevent="save"
         />
       </div>
-      <i18n-t :keypath="isStatic ? 'caddyfileEditor.helpStatic' : 'caddyfileEditor.helpPhp'" tag="p" scope="global" class="shrink-0 text-[11px] text-muted">
+      <i18n-t :keypath="isStatic ? 'caddyfileEditor.helpStatic' : 'caddyfileEditor.helpPhp'" tag="p" scope="global" class="shrink-0 fm-hint">
         <template #lines>{{ t('caddyfileEditor.lines', { n: formatNumber(lines) }, lines) }}</template>
         <template #server><span class="font-mono">{{ server }}</span></template>
         <template #tls><span class="font-mono">tls</span></template>

@@ -102,7 +102,7 @@ const columns = computed<TableColumn<Domain>[]>(() => [
 
 <template>
   <PageHeader :title="t('nav.proxy')" :subtitle="t('proxy.subtitle')">
-    <UButton icon="i-lucide-plus" :label="t('proxy.addRoute')" size="lg" class="md:w-[205px]" @click="focusField('route-source')" />
+    <UButton icon="i-lucide-plus" :label="t('proxy.addRoute')" size="lg" @click="focusField('route-source')" />
   </PageHeader>
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
@@ -132,9 +132,9 @@ const columns = computed<TableColumn<Domain>[]>(() => [
       </template>
     </ResourceTable>
     <div v-else class="flex flex-col gap-6">
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
-        <h2 class="text-[15px] font-semibold text-highlighted">{{ t('proxy.sites.title') }}</h2>
-        <p class="mt-1 text-[11px] text-muted">{{ t('proxy.sites.description', { template: 'caddy/Caddyfile.template' }) }}</p>
+      <UCard>
+        <h2 class="fm-card-title">{{ t('proxy.sites.title') }}</h2>
+        <p class="mt-1 fm-hint">{{ t('proxy.sites.description', { template: 'caddy/Caddyfile.template' }) }}</p>
         <ul class="mt-3 divide-y divide-default">
           <li v-for="d in siteRows" :key="d.name" class="flex items-center gap-3 py-3">
             <NameCell icon="i-lucide-file-code" :name="d.name" :sub="caddyfilePathOf(d.name)" class="min-w-0 flex-1" />
@@ -142,15 +142,15 @@ const columns = computed<TableColumn<Domain>[]>(() => [
             <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-pencil" :label="t('common.edit')" @click="edit(d.name)" />
           </li>
         </ul>
-        <p v-if="!sites.length" class="py-6 text-center text-xs text-muted">{{ t('proxy.sites.empty') }}</p>
+        <p v-if="!sites.length" class="py-6 text-center fm-caption">{{ t('proxy.sites.empty') }}</p>
         <TablePagination
           v-model:page="sitePage" :total="siteTotal" :from="siteFrom" :to="siteTo" :page-size="siteSize"
           class="border-t border-default" @update:page-size="sitePager.setPageSize"
         />
       </UCard>
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
-        <h2 class="text-[15px] font-semibold text-highlighted">{{ t('proxy.main.title') }}</h2>
-        <p class="mt-1 text-[11px] text-muted">{{ t('proxy.main.description') }}</p>
+      <UCard>
+        <h2 class="fm-card-title">{{ t('proxy.main.title') }}</h2>
+        <p class="mt-1 fm-hint">{{ t('proxy.main.description') }}</p>
         <pre class="mt-3.5 max-h-[420px] overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-[19px] text-sage-200">{{ caddyfile }}</pre>
       </UCard>
     </div>

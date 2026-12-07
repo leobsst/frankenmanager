@@ -198,7 +198,7 @@ const userColumns = computed<TableColumn<DbUser>[]>(() => [
 <template>
   <PageHeader :title="t('nav.databases')" :subtitle="t('databases.subtitle')">
     <UButton
-      icon="i-lucide-plus" :label="tab === 'users' ? t('databases.userForm.title') : t('databases.dbForm.title')" size="lg" class="md:w-[205px]"
+      icon="i-lucide-plus" :label="tab === 'users' ? t('databases.userForm.title') : t('databases.dbForm.title')" size="lg"
       @click="focusField(tab === 'users' ? 'db-user' : 'db-name')"
     />
   </PageHeader>
@@ -233,8 +233,8 @@ const userColumns = computed<TableColumn<DbUser>[]>(() => [
       </template>
     </ResourceTable>
     <div v-else class="flex flex-col gap-6">
-      <UCard :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
-        <h2 class="text-[15px] font-semibold text-highlighted">{{ t('databases.tabs.connections') }}</h2>
+      <UCard :ui="{ body: 'flex flex-col gap-3 text-xs text-muted' }">
+        <h2 class="fm-card-title">{{ t('databases.tabs.connections') }}</h2>
         <!-- The engines of the machine only (DB_ENGINES), as in the forms. -->
         <div v-for="e in dbEngines" :key="e" class="flex flex-col gap-0.5">
           <p class="font-medium text-highlighted">{{ e }}</p>

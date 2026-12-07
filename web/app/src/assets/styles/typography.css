@@ -1,0 +1,41 @@
+/*
+ * Design system, text: the roles that the pages share, defined once so that they look the same everywhere and change
+ * in one place. Utilities (not plain classes): they take the variants (md:, hover:…) like any Tailwind class. The
+ * defaults of the Nuxt UI components themselves (card padding, field help, alerts) are in theme.ts.
+ *
+ * Only on HTML elements: on a Nuxt UI component, tailwind-merge does not know them and would keep its own text classes.
+ */
+
+/* Text: heading of a page section (above cards), heading of a card, small heading inside a card */
+@utility fm-section-title {
+  font-size: 17px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--ui-text-highlighted);
+}
+@utility fm-card-title {
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--ui-text-highlighted);
+}
+@utility fm-subtitle {
+  font-size: 13px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--ui-text-highlighted);
+}
+/* A label in a list or a card (name of a value, of an item) */
+@utility fm-label {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-medium);
+  color: var(--ui-text-highlighted);
+}
+/* Secondary text: descriptions (xs), then hints and captions (11px) */
+@utility fm-caption {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--ui-text-muted);
+}
+@utility fm-hint {
+  font-size: 11px;
+  color: var(--ui-text-muted);
+}

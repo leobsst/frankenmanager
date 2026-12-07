@@ -98,10 +98,10 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
 
 <template>
   <PageHeader large :title="t('overview.title')" :subtitle="t('overview.subtitle')">
-    <UButton color="neutral" variant="outline" icon="i-lucide-rotate-cw" :label="t('overview.restart')" class="md:w-36" :disabled="stopped || busy || !state.docker" @click="actions.restartStack()" />
-    <UButton v-if="stopped" icon="i-lucide-play" class="md:w-[206px]" :label="t('overview.startStack')" :disabled="!state.docker" @click="actions.startStack()" />
+    <UButton color="neutral" variant="outline" icon="i-lucide-rotate-cw" :label="t('overview.restart')" :disabled="stopped || busy || !state.docker" @click="actions.restartStack()" />
+    <UButton v-if="stopped" icon="i-lucide-play" :label="t('overview.startStack')" :disabled="!state.docker" @click="actions.startStack()" />
     <UButton
-      v-else color="neutral" variant="outline" icon="i-lucide-square" class="md:w-[206px]" :loading="busy"
+      v-else color="neutral" variant="outline" icon="i-lucide-square" :loading="busy"
       :label="busy ? (state.stack === 'starting' ? t('overview.starting') : t('overview.stopping')) : t('overview.stopStack')"
       @click="stopOpen = true"
     />
@@ -119,19 +119,19 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
         <UBadge v-else-if="running.length === 0" :label="t('overview.stats.stopped')" color="error" variant="soft" class="max-md:hidden" />
         <UBadge v-else :label="t('overview.stats.degraded')" color="warning" variant="soft" class="max-md:hidden" />
       </span>
-      <span class="mt-auto text-[11px] text-muted">{{ allUp ? t('overview.stats.allOperational') : plural('overview.stats.unavailable', total - running.length) }}</span>
+      <span class="mt-auto fm-hint">{{ allUp ? t('overview.stats.allOperational') : plural('overview.stats.unavailable', total - running.length) }}</span>
     </UCard>
     <UCard :ui="statCard">
       <span class="text-xs font-medium text-muted">{{ t('overview.stats.domains') }}</span>
       <UIcon name="i-lucide-globe" class="absolute top-3.5 right-5 size-[18px] text-muted" />
       <span class="mt-1.5 text-[28px] leading-[41px] font-semibold text-highlighted max-md:text-2xl">{{ active.length }}</span>
-      <span class="mt-auto truncate text-[11px] text-muted">{{ domainBreakdown }}</span>
+      <span class="mt-auto truncate fm-hint">{{ domainBreakdown }}</span>
     </UCard>
     <UCard :ui="statCard">
       <span class="text-xs font-medium text-muted">{{ t('overview.stats.certificates') }}</span>
       <UIcon name="i-lucide-lock" class="absolute top-3.5 right-5 size-[18px] text-muted" />
       <span class="mt-1.5 text-[28px] leading-[41px] font-semibold text-highlighted max-md:text-2xl">{{ active.length }} / {{ active.length }}</span>
-      <span class="mt-auto text-[11px] text-muted">{{ t('overview.stats.certificatesTrusted') }}</span>
+      <span class="mt-auto fm-hint">{{ t('overview.stats.certificatesTrusted') }}</span>
     </UCard>
     <UCard :ui="statCard">
       <span class="text-xs font-medium text-muted">{{ t('overview.stats.cpu') }}</span>
@@ -147,7 +147,7 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
           />
         </span>
       </span>
-      <span class="mt-auto text-[11px] text-muted">{{ t('overview.stats.memory', { used: formatNumber(state.memGo), total: t('units.gb', { n: formatNumber(state.memTotalGo) }) }) }}</span>
+      <span class="mt-auto fm-hint">{{ t('overview.stats.memory', { used: formatNumber(state.memGo), total: t('units.gb', { n: formatNumber(state.memTotalGo) }) }) }}</span>
     </UCard>
   </div>
 
@@ -155,8 +155,8 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
   <UCard class="mt-6" :ui="{ body: 'p-0 sm:p-0 px-5 pt-3 pb-1.5 sm:px-5 sm:pt-3 sm:pb-1.5' }">
     <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
       <h2 class="text-base font-semibold text-highlighted">{{ t('nav.projects') }}</h2>
-      <span class="text-xs text-muted">{{ domainCount }}</span>
-      <UButton icon="i-lucide-plus" :label="t('overview.addProject')" class="ml-auto md:w-[165px]" :to="projectsPath" />
+      <span class="fm-caption">{{ domainCount }}</span>
+      <UButton icon="i-lucide-plus" :label="t('overview.addProject')" class="ml-auto" :to="projectsPath" />
     </div>
     <div class="mt-3.5 flex flex-wrap gap-3">
       <UInput v-model="q" icon="i-lucide-search" :placeholder="t('overview.filterPlaceholder')" class="w-full md:w-[300px]" :ui="{ base: 'bg-muted' }" />
@@ -203,8 +203,8 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
   <!-- Infrastructure -->
   <section class="mt-7">
     <div class="mb-3.5 flex flex-wrap items-baseline gap-x-5 gap-y-1">
-      <h2 class="text-[17px] font-semibold text-highlighted">{{ t('overview.infra.title') }}</h2>
-      <span class="text-xs text-muted">{{ plural('overview.infra.containers', total) }}</span>
+      <h2 class="fm-section-title">{{ t('overview.infra.title') }}</h2>
+      <span class="fm-caption">{{ plural('overview.infra.containers', total) }}</span>
       <ULink to="/conteneurs" class="ml-auto text-xs font-medium text-primary md:mr-6">{{ t('overview.infra.manage') }}</ULink>
     </div>
     <div class="grid gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3 *:min-w-0">
@@ -213,7 +213,7 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
           <span class="grid size-[34px] shrink-0 place-items-center rounded-lg bg-muted text-muted"><UIcon :name="s.icon" class="size-[18px]" /></span>
           <div class="min-w-0">
             <p class="-mt-0.5 text-[13px] leading-[19px] font-semibold text-highlighted">{{ s.name }}</p>
-            <p class="mt-0.5 truncate text-[11px] text-muted">{{ s.desc }}</p>
+            <p class="mt-0.5 truncate fm-hint">{{ s.desc }}</p>
             <p class="mt-1.5 truncate text-[11px] font-medium" :class="!s.up ? 'text-error' : s.warn ? 'text-warning' : 'text-primary'">{{ s.up ? s.meta : t('overview.infra.stopped') }}</p>
           </div>
           <span class="absolute top-5 right-5 size-1.5 rounded-full" :class="s.up ? 'bg-primary' : 'bg-error'" />
@@ -226,7 +226,7 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
   <div class="mt-7 grid gap-5 xl:grid-cols-[712px_1fr] *:min-w-0">
     <UCard :ui="{ body: 'px-5 py-3.5 sm:px-5 sm:py-3.5' }">
       <div class="flex items-center justify-between md:pr-6">
-        <h2 class="text-[15px] font-semibold text-highlighted">{{ t('overview.activity.title') }}</h2>
+        <h2 class="fm-card-title">{{ t('overview.activity.title') }}</h2>
         <ULink to="/journaux" class="text-[11px] font-medium text-primary">{{ t('overview.activity.seeLogs') }}</ULink>
       </div>
       <ul class="mt-3.5 flex flex-col gap-4">
@@ -237,23 +237,23 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
           </li>
         </template>
         <li v-for="l in activity" :key="l.id" class="grid grid-cols-[16px_minmax(0,1fr)] items-center gap-y-0.5 md:grid-cols-[70px_18px_minmax(0,1fr)_200px]">
-          <time class="text-[11px] text-muted max-md:col-start-2 max-md:row-start-2">{{ l.time }}</time>
+          <time class="fm-hint max-md:col-start-2 max-md:row-start-2">{{ l.time }}</time>
           <span class="size-1.5 rounded-full" :class="l.level === 'WARN' ? 'bg-warning' : l.level === 'ERROR' ? 'bg-error' : 'bg-primary'" />
-          <span class="truncate text-xs font-medium text-highlighted">{{ l.msg }}</span>
-          <span class="truncate text-[11px] text-muted max-md:hidden">{{ l.source }}</span>
+          <span class="truncate fm-label">{{ l.msg }}</span>
+          <span class="truncate fm-hint max-md:hidden">{{ l.source }}</span>
         </li>
       </ul>
     </UCard>
-    <UCard class="bg-primary/5" :ui="{ body: 'px-5 py-4 sm:px-5 sm:py-4' }">
+    <UCard class="bg-tint-primary" :ui="{ body: 'px-5 py-4 sm:px-5 sm:py-4' }">
       <h3 class="flex items-center gap-3 text-sm font-semibold text-highlighted"><UIcon name="i-lucide-globe" class="size-5 text-primary" />{{ t('overview.devices.title') }}</h3>
-      <p class="mt-4 text-xs text-muted">
+      <p class="mt-4 fm-caption">
         {{ t('overview.devices.localDns', { ip: state.dns.ip }) }}
         <template v-if="state.dns.status === 'running'"> · <RouterLink to="/dns" class="font-medium text-primary">{{ plural('overview.devicesConnected', state.dns.connected) }}</RouterLink></template>
         <template v-else-if="!state.dns.enabled"> · {{ t('overview.devices.dnsDisabled') }}</template>
       </p>
-      <p class="mt-1 text-xs text-muted">{{ t('overview.devices.installCa') }}</p>
+      <p class="mt-1 fm-caption">{{ t('overview.devices.installCa') }}</p>
       <div class="mt-4 flex flex-wrap items-center gap-3">
-        <UButton color="neutral" variant="outline" icon="i-lucide-arrow-up-right" :label="t('overview.devices.configure')" class="bg-default max-md:w-full max-md:justify-center md:w-56" @click="deviceOpen = true" />
+        <UButton color="neutral" variant="outline" icon="i-lucide-arrow-up-right" :label="t('overview.devices.configure')" class="bg-default max-md:w-full max-md:justify-center" @click="deviceOpen = true" />
         <span class="text-[10px] text-muted">{{ state.ssl.caShared ? t('overview.devices.caShared', { port: state.ssl.caPort }) : t('overview.devices.caNotShared') }}</span>
       </div>
     </UCard>

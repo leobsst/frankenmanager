@@ -147,7 +147,7 @@ async function scan() {
         <template v-if="platform.scan">
           <div class="space-y-2">
             <UButton icon="i-lucide-scan-qr-code" :label="t('mobile.pair.scan')" size="xl" block @click="scan" />
-            <p class="text-center text-xs text-muted">{{ t('mobile.form.scanHelp') }}</p>
+            <p class="text-center fm-caption">{{ t('mobile.form.scanHelp') }}</p>
           </div>
 
           <USeparator :label="t('mobile.form.orPassword')" />

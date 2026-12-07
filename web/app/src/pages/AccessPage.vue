@@ -126,26 +126,26 @@ const logColumns = computed<TableColumn<AccessEvent>[]>(() => [
     <UTooltip :text="pairingHint" :disabled="remoteActive()">
       <UButton icon="i-lucide-qr-code" :label="t('access.pair')" size="lg" color="neutral" variant="outline" :disabled="!remoteActive()" @click="pairingOpen = true" />
     </UTooltip>
-    <UButton icon="i-lucide-key-round" :label="t('common.password')" size="lg" class="md:w-[205px]" @click="tab = 'settings'; focusField(passwordSet() ? 'pw-current' : 'pw-new')" />
+    <UButton icon="i-lucide-key-round" :label="t('common.password')" size="lg" @click="tab = 'settings'; focusField(passwordSet() ? 'pw-current' : 'pw-new')" />
   </PageHeader>
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
 
   <TwoColumns>
-    <UCard v-if="tab === 'settings'" :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-5' }">
+    <UCard v-if="tab === 'settings'" :ui="{ body: 'flex flex-col gap-5' }">
       <div>
-        <h2 class="text-[15px] font-semibold text-highlighted">{{ t('access.settings.title') }}</h2>
-        <p class="mt-1 text-[11px] text-muted">{{ t('access.settings.subtitle', { key: 'DASHBOARD_ACCESS' }) }}</p>
+        <h2 class="fm-card-title">{{ t('access.settings.title') }}</h2>
+        <p class="mt-1 fm-hint">{{ t('access.settings.subtitle', { key: 'DASHBOARD_ACCESS' }) }}</p>
       </div>
       <URadioGroup v-model="form.mode" :items="modes" variant="card" indicator="end" :ui="{ fieldset: 'gap-2', label: 'text-[13px]', description: 'text-[11px]' }" />
-      <UAlert v-if="errors.DASHBOARD_ACCESS" color="error" variant="soft" :description="errors.DASHBOARD_ACCESS" :ui="{ description: 'text-xs' }" />
+      <UAlert v-if="errors.DASHBOARD_ACCESS" color="error" variant="soft" :description="errors.DASHBOARD_ACCESS" />
       <template v-if="form.mode !== 'local'">
         <div class="grid gap-4 sm:grid-cols-[140px_1fr]">
           <!-- Through the remote access, the device calls the current port: only that machine may change it (409). -->
-          <UFormField :label="t('access.settings.port')" :help="throughRemote() ? t('access.settings.portRemoteLocked') : undefined" :error="errors.DASHBOARD_REMOTE_PORT" :ui="{ help: 'text-[11px]' }">
+          <UFormField :label="t('access.settings.port')" :help="throughRemote() ? t('access.settings.portRemoteLocked') : undefined" :error="errors.DASHBOARD_REMOTE_PORT">
             <UInput v-model="form.port" inputmode="numeric" size="lg" class="w-full" :disabled="throughRemote()" />
           </UFormField>
-          <UFormField :label="t('access.settings.allowed')" :help="allowedHelp" :error="errors.DASHBOARD_ALLOWED_IPS" :ui="{ help: 'text-[11px]' }">
+          <UFormField :label="t('access.settings.allowed')" :help="allowedHelp" :error="errors.DASHBOARD_ALLOWED_IPS">
             <UInput v-model="form.allowed" placeholder="192.168.1.0/24, 2001:db8::/32" size="lg" class="w-full font-mono" />
           </UFormField>
         </div>
@@ -174,7 +174,7 @@ const logColumns = computed<TableColumn<AccessEvent>[]>(() => [
       <template #event-cell="{ row }">
         <div class="flex min-w-0 items-center gap-3">
           <UBadge :label="eventOf(row.original).label" :color="eventOf(row.original).color" variant="soft" class="shrink-0" />
-          <span class="truncate text-[11px] text-muted">{{ row.original.device }}</span>
+          <span class="truncate fm-hint">{{ row.original.device }}</span>
         </div>
       </template>
       <template #ip-cell="{ row }"><span class="font-mono">{{ row.original.ip }}</span></template>
@@ -190,7 +190,7 @@ const logColumns = computed<TableColumn<AccessEvent>[]>(() => [
       <UFormField v-if="passwordSet()" :label="t('access.password.current')" :error="pwErrors.current">
         <PasswordInput id="pw-current" v-model="pw.current" autocomplete="current-password" size="lg" class="w-full" @update:model-value="pwErrors = {}" />
       </UFormField>
-      <UFormField :label="t('access.password.new')" :help="t('access.password.newHelp')" :error="pwErrors.password" :ui="{ help: 'text-[11px]' }">
+      <UFormField :label="t('access.password.new')" :help="t('access.password.newHelp')" :error="pwErrors.password">
         <PasswordInput id="pw-new" v-model="pw.password" autocomplete="new-password" size="lg" class="w-full" @update:model-value="pwErrors = {}" />
       </UFormField>
       <UFormField :label="t('common.confirm')" :error="pwErrors.again">

@@ -115,10 +115,10 @@ const domainsOn = (c: Container) => active.value.filter((d) => d.php === c.php &
 
 <template>
   <PageHeader :title="t('nav.containers')" :subtitle="t('containers.subtitle')">
-    <UButton v-if="state.stack === 'stopped'" icon="i-lucide-play" :label="t('containers.startStack')" size="lg" class="md:w-[205px]" :disabled="!state.docker" @click="actions.startStack()" />
+    <UButton v-if="state.stack === 'stopped'" icon="i-lucide-play" :label="t('containers.startStack')" size="lg" :disabled="!state.docker" @click="actions.startStack()" />
     <template v-else>
       <UButton color="neutral" variant="outline" icon="i-lucide-square" :label="t('containers.actions.stop')" size="lg" class="max-md:hidden" :disabled="state.stack !== 'running'" @click="stopOpen = true" />
-      <UButton icon="i-lucide-rotate-cw" :label="t('containers.restartStack')" size="lg" class="md:w-[205px]" :loading="state.stack !== 'running'" @click="actions.restartStack()" />
+      <UButton icon="i-lucide-rotate-cw" :label="t('containers.restartStack')" size="lg" :loading="state.stack !== 'running'" @click="actions.restartStack()" />
     </template>
   </PageHeader>
   <DockerAlert />

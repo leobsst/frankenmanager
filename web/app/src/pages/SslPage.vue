@@ -44,7 +44,7 @@ const columns = computed<TableColumn<Domain>[]>(() => [
 
 <template>
   <PageHeader :title="t('nav.ssl')" :subtitle="t('ssl.subtitle')">
-    <UButton icon="i-lucide-rotate-cw" :label="t('ssl.regenerateAll')" size="lg" class="md:w-[205px]" :loading="regenerating === 'all'" :disabled="!!regenerating" @click="actions.regenerateCert('all')" />
+    <UButton icon="i-lucide-rotate-cw" :label="t('ssl.regenerateAll')" size="lg" :loading="regenerating === 'all'" :disabled="!!regenerating" @click="actions.regenerateCert('all')" />
   </PageHeader>
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
@@ -62,8 +62,8 @@ const columns = computed<TableColumn<Domain>[]>(() => [
         </UDropdownMenu>
       </template>
     </ResourceTable>
-    <UCard v-else :ui="{ body: 'p-5 sm:p-5 flex flex-col gap-3 text-xs text-muted' }">
-      <h2 class="text-[15px] font-semibold text-highlighted">{{ t('ssl.tabs.ca') }}</h2>
+    <UCard v-else :ui="{ body: 'flex flex-col gap-3 text-xs text-muted' }">
+      <h2 class="fm-card-title">{{ t('ssl.tabs.ca') }}</h2>
       <p>{{ t('ssl.ca.issuer', { name: 'mkcert development CA' }) }}</p>
       <p>{{ t('ssl.ca.installed') }}</p>
       <i18n-t keypath="ssl.ca.fingerprint" tag="p" scope="global">

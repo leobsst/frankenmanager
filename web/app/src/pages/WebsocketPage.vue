@@ -169,7 +169,7 @@ const EXAMPLES = computed<IntegrationExample[]>(() => {
       :copied-help="(file) => t('integration.copiedHelp', { file })"
     />
 
-    <UCard :ui="{ body: 'p-5 sm:p-5' }">
+    <UCard>
       <div class="flex items-center gap-3">
         <h2 class="text-base font-semibold text-highlighted">{{ t('websocket.defaultApp.title') }}</h2>
         <UButton
@@ -177,7 +177,7 @@ const EXAMPLES = computed<IntegrationExample[]>(() => {
           :label="reveal ? t('common.hide') : t('common.show')" :aria-pressed="reveal" @click="reveal = !reveal"
         />
       </div>
-      <p class="mt-1.5 text-[11px] text-muted">{{ t('websocket.defaultApp.subtitle') }}</p>
+      <p class="mt-1.5 fm-hint">{{ t('websocket.defaultApp.subtitle') }}</p>
       <dl class="mt-5 flex flex-col gap-3 text-xs">
         <div v-for="cr in credentials" :key="cr.key">
           <dt class="text-muted">{{ cr.label }}</dt>

@@ -22,6 +22,25 @@ export const uiTheme = {
   inputMenu: phoneFieldText,
   inputNumber: phoneFieldText,
   inputTags: phoneFieldText,
+  // Cards: the padding of the mockup on every screen (Nuxt UI widens it from sm). A card with a layout of its own (a
+  // table, stats) sets its own body.
+  card: { slots: { body: 'p-5 sm:p-5' } },
+  // Field help: the small caption of the mockup.
+  formField: { slots: { help: 'text-[11px]' } },
+  // Alerts: opaque tinted backgrounds (main.css), so that what a theme draws behind the pages stays behind them, and
+  // the outline ones on the background of the cards. The classes are written in full for Tailwind to find them.
+  alert: {
+    slots: { description: 'text-xs' },
+    compoundVariants: [
+      { color: 'primary', variant: ['soft', 'subtle'], class: { root: 'bg-soft-primary' } },
+      { color: 'info', variant: ['soft', 'subtle'], class: { root: 'bg-soft-info' } },
+      { color: 'success', variant: ['soft', 'subtle'], class: { root: 'bg-soft-success' } },
+      { color: 'warning', variant: ['soft', 'subtle'], class: { root: 'bg-soft-warning' } },
+      { color: 'error', variant: ['soft', 'subtle'], class: { root: 'bg-soft-error' } },
+      { color: 'neutral', variant: ['soft', 'subtle'], class: { root: 'bg-soft-neutral' } },
+      { variant: 'outline', class: { root: 'bg-default' } },
+    ],
+  },
   // Active navigation item: pale background + primary text (mockup).
   navigationMenu: {
     compoundVariants: [{ variant: 'pill', active: true, highlight: false, class: { link: 'before:bg-primary/10 font-semibold' } }],

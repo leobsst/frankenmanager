@@ -143,11 +143,11 @@ async function submitUpload() {
 
 <template>
   <!-- No bucket chosen yet: the choice is on the side (below on a phone). -->
-  <UCard v-if="!bucket" :ui="{ body: 'p-5 sm:p-5' }">
+  <UCard v-if="!bucket">
     <div class="flex flex-col items-center gap-2 py-10 text-center">
       <UIcon name="i-lucide-folder-search" class="size-8 text-dimmed" />
       <h2 class="text-sm font-semibold text-highlighted">{{ t('s3Objects.pickTitle') }}</h2>
-      <p class="max-w-xs text-[11px] text-muted">{{ t('s3Objects.pickHelp') }}</p>
+      <p class="max-w-xs fm-hint">{{ t('s3Objects.pickHelp') }}</p>
     </div>
   </UCard>
   <ResourceTable v-else :title="t('s3Objects.title', { bucket })" :loading="loadingFolder && !rows.some((r) => !r.parent)" :paginate="false" :data="rows" :columns="columns" search-key="name" :empty="t('s3Objects.empty')">
@@ -177,7 +177,7 @@ async function submitUpload() {
   </ResourceTable>
 
   <div class="flex flex-col gap-6">
-    <UCard :ui="{ body: 'p-5 sm:p-5' }">
+    <UCard>
       <UFormField label="Bucket">
         <USelect v-model="bucket" :items="state.s3.buckets.map((x) => x.name)" :placeholder="t('s3Objects.bucketPlaceholder')" size="lg" class="w-full" />
       </UFormField>
@@ -198,7 +198,7 @@ async function submitUpload() {
       <input ref="input" type="file" multiple class="hidden" @change="pick">
       <div class="flex items-center gap-3">
         <UButton color="neutral" variant="outline" icon="i-lucide-paperclip" :label="t('s3Objects.chooseFiles')" @click="input?.click()" />
-        <span class="truncate text-[11px] text-muted">{{ files.length ? files.map((f) => f.name).join(', ') : t('s3Objects.noFile') }}</span>
+        <span class="truncate fm-hint">{{ files.length ? files.map((f) => f.name).join(', ') : t('s3Objects.noFile') }}</span>
       </div>
       <USwitch v-model="upload.public" :label="t('s3Objects.publicSwitch')" :description="t('s3Objects.publicSwitchHelp')" />
       <UButton type="submit" icon="i-lucide-upload" :label="files.length ? t('s3Objects.uploadFiles', { n: formatNumber(files.length) }, files.length) : t('s3Objects.chooseAndUpload')" size="lg" block :loading="upload.busy" />
@@ -212,7 +212,7 @@ async function submitUpload() {
           <USelect v-model="link.expires" :items="expiries" class="w-full" />
         </UFormField>
         <pre class="max-h-32 overflow-auto rounded-lg bg-sage-950 p-3 font-mono text-[11px] break-all whitespace-pre-wrap text-sage-200">{{ linkFor.url }}</pre>
-        <p class="text-[11px] text-muted">
+        <p class="fm-hint">
           <template v-if="linkFor.public">{{ t('s3Objects.publicHelp') }}</template>
           <template v-else>{{ linkFor.expiresAt ? t('s3Objects.presignedUntil', { date: formatDateTime(linkFor.expiresAt) }) : t('s3Objects.presignedHelp') }}</template>
         </p>

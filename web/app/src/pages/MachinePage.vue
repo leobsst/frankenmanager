@@ -70,7 +70,7 @@ const accessMode = computed(() => t(`machine.access.${state.config.DASHBOARD_ACC
 
 <template>
   <PageHeader :title="t('nav.machine')" :subtitle="sys ? t('machine.subtitle', { host: sys.hostname, os: sys.os_name }) : t('machine.subtitleLoading')">
-    <UButton icon="i-lucide-refresh-cw" :label="t('machine.refresh')" size="lg" color="neutral" variant="outline" class="md:w-[160px] justify-center" :loading="loading" @click="reload" />
+    <UButton icon="i-lucide-refresh-cw" :label="t('machine.refresh')" size="lg" color="neutral" variant="outline" :loading="loading" @click="reload" />
   </PageHeader>
 
   <div v-if="!sys" class="mt-6 flex flex-col gap-4">
@@ -83,10 +83,10 @@ const accessMode = computed(() => t(`machine.access.${state.config.DASHBOARD_ACC
 
     <div class="mt-6 grid items-start gap-6 xl:grid-cols-2 *:min-w-0">
       <!-- System and hardware -->
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
+      <UCard>
         <div class="flex items-center gap-2.5">
           <UIcon :name="OS_ICON[sys.os] ?? 'i-lucide-monitor'" class="size-5 text-primary" />
-          <h2 class="text-[15px] font-semibold text-highlighted">{{ t('machine.system.title') }}</h2>
+          <h2 class="fm-card-title">{{ t('machine.system.title') }}</h2>
         </div>
         <dl class="mt-4 divide-y divide-default text-xs">
           <div v-for="row in [
@@ -106,19 +106,19 @@ const accessMode = computed(() => t(`machine.access.${state.config.DASHBOARD_ACC
       </UCard>
 
       <!-- Storage -->
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
+      <UCard>
         <div class="flex items-center gap-2.5">
           <UIcon name="i-lucide-hard-drive" class="size-5 text-primary" />
-          <h2 class="text-[15px] font-semibold text-highlighted">{{ t('machine.storage.title') }}</h2>
+          <h2 class="fm-card-title">{{ t('machine.storage.title') }}</h2>
         </div>
-        <p v-if="!disks.length" class="mt-4 text-xs text-muted">{{ t('machine.storage.none') }}</p>
+        <p v-if="!disks.length" class="mt-4 fm-caption">{{ t('machine.storage.none') }}</p>
         <div v-for="d in disks" :key="d.label" class="mt-5">
           <div class="flex items-baseline justify-between gap-3">
-            <p class="text-xs font-medium text-highlighted">{{ t(`machine.storage.${d.label}`) }}</p>
-            <p class="shrink-0 text-[11px] text-muted">{{ t('machine.storage.free', { free: diskGb(d.free), total: diskGb(d.total) }) }}</p>
+            <p class="fm-label">{{ t(`machine.storage.${d.label}`) }}</p>
+            <p class="shrink-0 fm-hint">{{ t('machine.storage.free', { free: diskGb(d.free), total: diskGb(d.total) }) }}</p>
           </div>
           <UProgress :model-value="d.pct" :color="d.color" size="sm" class="mt-2" />
-          <div class="mt-1.5 flex items-baseline justify-between gap-3 text-[11px] text-muted">
+          <div class="mt-1.5 flex items-baseline justify-between gap-3 fm-hint">
             <span class="min-w-0 truncate font-mono" :title="d.path">{{ d.path }}</span>
             <span class="shrink-0">{{ t('machine.storage.used', { pct: formatPercent(d.pct, { maximumFractionDigits: 0 }) }) }}</span>
           </div>
@@ -126,10 +126,10 @@ const accessMode = computed(() => t(`machine.access.${state.config.DASHBOARD_ACC
       </UCard>
 
       <!-- FrankenManager daemon -->
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
+      <UCard>
         <div class="flex items-center gap-2.5">
           <UIcon name="i-lucide-square-terminal" class="size-5 text-primary" />
-          <h2 class="text-[15px] font-semibold text-highlighted">{{ t('machine.daemon.title') }}</h2>
+          <h2 class="fm-card-title">{{ t('machine.daemon.title') }}</h2>
         </div>
         <dl class="mt-4 divide-y divide-default text-xs">
           <div v-for="row in [
@@ -146,13 +146,13 @@ const accessMode = computed(() => t(`machine.access.${state.config.DASHBOARD_ACC
       </UCard>
 
       <!-- Docker engine -->
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
+      <UCard>
         <div class="flex items-center gap-2.5">
           <UIcon name="i-lucide-container" class="size-5 text-primary" />
-          <h2 class="text-[15px] font-semibold text-highlighted">{{ t('machine.docker.title') }}</h2>
+          <h2 class="fm-card-title">{{ t('machine.docker.title') }}</h2>
           <UBadge :label="sys.docker ? t('machine.docker.up') : t('machine.docker.down')" :color="sys.docker ? 'success' : 'error'" variant="soft" size="sm" class="ml-auto" />
         </div>
-        <p v-if="!sys.docker" class="mt-4 text-xs text-muted">{{ t('machine.docker.downHelp') }}</p>
+        <p v-if="!sys.docker" class="mt-4 fm-caption">{{ t('machine.docker.downHelp') }}</p>
         <dl v-else class="mt-4 divide-y divide-default text-xs">
           <div v-for="row in [
             { k: t('machine.docker.version'), v: sys.docker.version, mono: true },
@@ -168,22 +168,22 @@ const accessMode = computed(() => t(`machine.access.${state.config.DASHBOARD_ACC
     </div>
 
     <!-- Network -->
-    <UCard class="mt-6" :ui="{ body: 'p-5 sm:p-5' }">
+    <UCard class="mt-6">
       <div class="flex flex-wrap items-center gap-2.5">
         <UIcon name="i-lucide-network" class="size-5 text-primary" />
-        <h2 class="text-[15px] font-semibold text-highlighted">{{ t('machine.network.title') }}</h2>
-        <span v-if="sys.network.lan_ip" class="ml-auto text-xs text-muted">
+        <h2 class="fm-card-title">{{ t('machine.network.title') }}</h2>
+        <span v-if="sys.network.lan_ip" class="ml-auto fm-caption">
           {{ t('machine.network.lan') }} <span class="font-mono text-highlighted">{{ sys.network.lan_ip }}</span>
         </span>
       </div>
-      <p v-if="!sys.network.interfaces.length" class="mt-4 text-xs text-muted">{{ t('machine.network.none') }}</p>
+      <p v-if="!sys.network.interfaces.length" class="mt-4 fm-caption">{{ t('machine.network.none') }}</p>
       <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         <div v-for="i in sys.network.interfaces" :key="i.name" class="min-w-0 rounded-lg border border-default p-3">
           <div class="flex items-center gap-2">
             <span class="font-mono text-xs font-semibold text-highlighted">{{ i.name }}</span>
             <UBadge :label="i.up ? t('machine.network.up') : t('machine.network.down')" :color="i.up ? 'success' : 'neutral'" variant="soft" size="sm" class="ml-auto" />
           </div>
-          <p v-if="i.mac" class="mt-1 font-mono text-[11px] text-muted">{{ i.mac }}</p>
+          <p v-if="i.mac" class="mt-1 font-mono fm-hint">{{ i.mac }}</p>
           <ul class="mt-2 flex flex-col gap-0.5">
             <li v-for="a in i.addresses" :key="a" class="truncate font-mono text-[11px] text-toned" :title="a">{{ a }}</li>
           </ul>

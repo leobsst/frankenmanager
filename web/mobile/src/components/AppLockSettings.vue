@@ -23,23 +23,23 @@ async function toggle(on: boolean) {
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-5 sm:p-5' }">
-    <h2 class="text-[17px] font-semibold text-highlighted">{{ t('mobile.lock.settingsTitle') }}</h2>
+  <UCard>
+    <h2 class="fm-section-title">{{ t('mobile.lock.settingsTitle') }}</h2>
     <div class="mt-5 flex items-center gap-4">
       <div class="flex-1">
-        <p class="text-xs font-medium text-highlighted">{{ t('mobile.lock.toggle', { name }) }}</p>
-        <p class="mt-1 text-[11px] text-muted">{{ t('mobile.lock.toggleHelp', { name }) }}</p>
+        <p class="fm-label">{{ t('mobile.lock.toggle', { name }) }}</p>
+        <p class="mt-1 fm-hint">{{ t('mobile.lock.toggleHelp', { name }) }}</p>
       </div>
       <USwitch
         :model-value="appLock.enabled" :disabled="!appLock.supported || busy" :loading="busy"
         :aria-label="t('mobile.lock.toggle', { name })" @update:model-value="toggle"
       />
     </div>
-    <p v-if="!appLock.supported" class="mt-3.5 flex gap-1.5 text-[11px] text-muted">
+    <p v-if="!appLock.supported" class="mt-3.5 flex gap-1.5 fm-hint">
       <UIcon name="i-lucide-info" class="mt-px size-3.5 shrink-0" />
       <span>{{ t('mobile.lock.unsupported') }}</span>
     </p>
-    <p v-if="appLock.enabled" class="mt-3.5 flex gap-1.5 text-[11px] text-muted">
+    <p v-if="appLock.enabled" class="mt-3.5 flex gap-1.5 fm-hint">
       <UIcon :name="appLock.bound ? 'i-lucide-shield-check' : 'i-lucide-info'" class="mt-px size-3.5 shrink-0" />
       <span>{{ appLock.bound ? t('mobile.lock.bound') : t('mobile.lock.notBound') }}</span>
     </p>

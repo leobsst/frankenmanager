@@ -1,0 +1,41 @@
+/* Base of the page: the zoom of the interface, the body, reduced motion and native behaviours restored. */
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+
+/*
+ * Interface size (Settings › Text size): the whole page is zoomed, the px sizes of the mockup included, on every
+ * platform (the native zoom of the iOS WebView kept the layout at the unzoomed width: the page overflowed the screen).
+ * Full-screen containers are `fixed inset-0` rather than h-dvh: a zoomed 100dvh would overflow the screen. Lengths
+ * given by the system (safe areas, native tab bar) are divided by --fm-zoom so that they stay the same on screen.
+ */
+html { zoom: var(--fm-zoom, 1); }
+
+body {
+  @apply bg-muted text-default antialiased;
+  /* No double-tap zoom; pinching stays possible. */
+  touch-action: manipulation;
+  font-size: 13px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/*
+ * Native behaviour that the Tailwind reset changes: no red glow around an invalid field (Firefox; the forms show their
+ * own errors), and the pointer over what can be clicked.
+ */
+@layer base {
+  input:invalid,
+  textarea:invalid,
+  select:invalid {
+    box-shadow: none;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}

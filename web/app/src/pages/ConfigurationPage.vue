@@ -104,7 +104,7 @@ const bools = Object.fromEntries(CONFIG_DEFS.filter((d) => d.type === 'bool').ma
 <template>
   <PageHeader :title="t('nav.configuration')" :subtitle="t('configuration.subtitle')">
     <UButton
-      icon="i-lucide-rotate-cw" :label="t('configuration.restartStack')" size="lg" class="md:w-[205px]"
+      icon="i-lucide-rotate-cw" :label="t('configuration.restartStack')" size="lg"
       :disabled="!state.configPending.length || state.stack !== 'running' || !state.docker"
       @click="actions.restartStack()"
     />
@@ -147,8 +147,8 @@ const bools = Object.fromEntries(CONFIG_DEFS.filter((d) => d.type === 'bool').ma
 
       <UCard v-for="g in groups" :key="g.id" :ui="{ header: 'px-5 py-3.5 sm:px-5', body: 'p-0 sm:p-0' }">
         <template #header>
-          <h2 class="text-[15px] font-semibold text-highlighted">{{ g.name }}</h2>
-          <p v-if="g.id === 'services'" class="mt-1 text-[11px] text-muted">{{ t('configuration.servicesHelp') }}</p>
+          <h2 class="fm-card-title">{{ g.name }}</h2>
+          <p v-if="g.id === 'services'" class="mt-1 fm-hint">{{ t('configuration.servicesHelp') }}</p>
         </template>
         <ul class="divide-y divide-default">
           <li
@@ -163,7 +163,7 @@ const bools = Object.fromEntries(CONFIG_DEFS.filter((d) => d.type === 'bool').ma
                 <UBadge v-if="d.type === 'secret'" :label="t('configuration.badges.secret')" color="neutral" variant="outline" size="sm" icon="i-lucide-lock" />
                 <UBadge v-if="state.configPending.includes(d.key)" :label="t('configuration.restartRequired')" color="warning" variant="soft" size="sm" />
               </div>
-              <p class="mt-1.5 text-xs text-muted">{{ d.help }}</p>
+              <p class="mt-1.5 fm-caption">{{ d.help }}</p>
               <i18n-t keypath="configuration.default" tag="p" scope="global" class="mt-1 text-[11px] text-dimmed">
                 <template #value><span class="font-mono">{{ d.generated ? t('configuration.generatedAtStartup') : d.default || t('configuration.emptyValue') }}</span></template>
               </i18n-t>
@@ -210,7 +210,7 @@ const bools = Object.fromEntries(CONFIG_DEFS.filter((d) => d.type === 'bool').ma
           </li>
         </ul>
       </UCard>
-      <p v-if="!groups.length" class="py-10 text-center text-xs text-muted">{{ t('configuration.empty') }}</p>
+      <p v-if="!groups.length" class="py-10 text-center fm-caption">{{ t('configuration.empty') }}</p>
     </div>
   </div>
 

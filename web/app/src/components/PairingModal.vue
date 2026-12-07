@@ -64,11 +64,11 @@ function copy() {
       <div v-if="pairing.paired" class="flex flex-col items-center gap-3 py-6 text-center">
         <UIcon name="i-lucide-circle-check" class="size-10 text-primary" />
         <p class="text-sm font-medium text-highlighted">{{ t('pairingModal.paired', { device: pairing.paired }) }}</p>
-        <p class="text-xs text-muted">{{ t('pairingModal.pairedHelp') }}</p>
+        <p class="fm-caption">{{ t('pairingModal.pairedHelp') }}</p>
       </div>
       <template v-else-if="pairing.error || pairing.needsPassword">
         <div class="space-y-4">
-          <UAlert v-if="pairing.error" color="error" variant="soft" :title="t('pairingModal.failed')" :description="pairing.error" :ui="{ description: 'text-xs' }" />
+          <UAlert v-if="pairing.error" color="error" variant="soft" :title="t('pairingModal.failed')" :description="pairing.error" />
           <form v-if="pairing.needsPassword" class="space-y-3" @submit.prevent="password && generate()">
             <p class="text-sm text-muted">{{ t('pairingModal.passwordHelp') }}</p>
             <PasswordInput v-model="password" :placeholder="t('common.password')" autocomplete="current-password" autofocus size="xl" class="w-full" />
@@ -88,7 +88,7 @@ function copy() {
         <p class="text-xs" :class="expired ? 'text-warning' : 'text-muted'">
           {{ expired ? t('pairingModal.expired') : t('pairingModal.validFor', { time: countdown }) }}
         </p>
-        <div class="w-full rounded-lg border border-default bg-muted p-3 text-xs">
+        <div class="w-full fm-inset p-3 text-xs">
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
             <dt class="text-muted">{{ t('pairingModal.address') }}</dt>
             <dd v-if="(code.urls ?? []).length > 1" class="min-w-0">

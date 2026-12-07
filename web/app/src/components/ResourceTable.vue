@@ -36,7 +36,7 @@ const rows = computed(() => (props.paginate ? pager.rows.value : filtered.value)
 <template>
   <UCard :ui="{ header: 'flex items-center justify-between gap-3 px-5 py-3.5 sm:px-5 border-none', body: 'p-0 sm:p-0 px-5 pb-3 sm:px-5 sm:pb-3' }">
     <template #header>
-      <h2 class="text-[15px] font-semibold text-highlighted">{{ title }}</h2>
+      <h2 class="fm-card-title">{{ title }}</h2>
       <!-- Button and field of the same height (h-8): the header does not move when one replaces the other. -->
       <UInput
         v-if="searching" v-model="q" autofocus size="sm" icon="i-lucide-search" :placeholder="t('resourceTable.filter')" class="w-48" :ui="{ base: 'h-8' }"

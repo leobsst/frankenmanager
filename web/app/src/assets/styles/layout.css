@@ -1,0 +1,60 @@
+/* Layout: breakpoints, header height, safe areas, side gutters and the room kept by the bottom navigation. */
+
+/* Mockup breakpoints: mobile < 720px ≤ tablet < 1180px ≤ desktop */
+@theme {
+  --breakpoint-md: 45rem;
+  --breakpoint-xl: 73.75rem;
+}
+
+/* Height of the header, by breakpoint */
+:root { --ui-header-height: 76px; }
+@media (max-width: 1179px) {
+  :root { --ui-header-height: 72px; }
+}
+@media (max-width: 719px) {
+  :root { --ui-header-height: 64px; }
+}
+
+/*
+ * Safe areas (notch, home indicator). iOS provides them through env(); on Android, Capacitor 8 injects them as
+ * --safe-area-inset-* variables when the WebView ignores them. Screen lengths: divided by the interface zoom.
+ */
+:root {
+  --sat: calc(max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) / var(--fm-zoom, 1));
+  --sab: calc(max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)) / var(--fm-zoom, 1));
+  --sal: calc(max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px)) / var(--fm-zoom, 1));
+  --sar: calc(max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px)) / var(--fm-zoom, 1));
+}
+/*
+ * The Android app (class set by web/mobile/src/main.ts): Capacitor's variables only. When the WebView is older than
+ * Android System WebView 140 (or before Capacitor has read the viewport), Capacitor moves the whole WebView clear of
+ * the status and navigation bars and sets its variables to 0, while env() still reports the bars: taking env() too
+ * added their height a second time, a blank band above the header and below the tabs. With a newer WebView, the page
+ * lies under the bars and both say the same.
+ */
+:root.capacitor-android {
+  --sat: calc(var(--safe-area-inset-top, 0px) / var(--fm-zoom, 1));
+  --sab: calc(var(--safe-area-inset-bottom, 0px) / var(--fm-zoom, 1));
+  --sal: calc(var(--safe-area-inset-left, 0px) / var(--fm-zoom, 1));
+  --sar: calc(var(--safe-area-inset-right, 0px) / var(--fm-zoom, 1));
+}
+.pt-safe { padding-top: var(--sat); }
+.pb-safe { padding-bottom: var(--sab); }
+.px-safe { padding-left: max(1rem, var(--sal)); padding-right: max(1rem, var(--sar)); }
+/*
+ * Dashboard side gutters (--gutter, set per breakpoint by the element) that also keep clear of the side safe areas:
+ * the camera cutout of the folded iPhone Duo (right inset, with no top inset), the notch in landscape. From md up the
+ * sidebar takes the left side.
+ */
+.px-gutter { padding-left: max(var(--gutter), var(--sal)); padding-right: max(var(--gutter), var(--sar)); }
+@media (min-width: 45rem) { .px-gutter { padding-left: var(--gutter); } }
+
+/*
+ * Height kept free at the bottom of the screen by the navigation: the home indicator, the native tab bar of the app
+ * (--native-tabbar-height, set by nativeTabBar.ts, which already includes the home indicator) or, on phones, the
+ * HTML bottom bar (BottomNav: 4rem + its bottom padding). The toasts placed at the bottom sit above it.
+ */
+:root { --fm-bottom-inset: max(var(--sab), var(--native-tabbar-height, 0px)); }
+@media (max-width: 719px) {
+  :root:has([data-bottom-nav]) { --fm-bottom-inset: calc(4rem + 1px + max(0.875rem, var(--sab))); }
+}

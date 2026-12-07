@@ -392,7 +392,7 @@ const INTEGRATIONS = computed<Integration[]>(() => {
         </template>
       </IntegrationExamples>
 
-      <UCard :ui="{ body: 'p-5 sm:p-5' }">
+      <UCard>
         <div class="flex items-center gap-3">
           <h2 class="text-base font-semibold text-highlighted">{{ t('s3.globalKey.title') }}</h2>
           <UButton
@@ -400,7 +400,7 @@ const INTEGRATIONS = computed<Integration[]>(() => {
             :label="reveal ? t('common.hide') : t('common.show')" :aria-pressed="reveal" @click="reveal = !reveal"
           />
         </div>
-        <p class="mt-1.5 text-[11px] text-muted">{{ t('s3.globalKey.subtitle') }}</p>
+        <p class="mt-1.5 fm-hint">{{ t('s3.globalKey.subtitle') }}</p>
         <dl class="mt-5 flex flex-col gap-3 text-xs">
           <div><dt class="text-muted">Access key ID</dt><dd class="mt-0.5 truncate font-mono text-highlighted">{{ c.S3_ACCESS_KEY_ID }}</dd></div>
           <div><dt class="text-muted">Secret access key</dt><dd class="mt-0.5 truncate font-mono text-highlighted">{{ mask(c.S3_SECRET_ACCESS_KEY) }}</dd></div>
