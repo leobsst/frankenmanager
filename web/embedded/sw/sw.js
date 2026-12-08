@@ -11,6 +11,8 @@
  *   version of the daemon), this script, the requests to other origins and any non-GET request.
  * - An update waits until the page asks for it (SKIP_WAITING, the "Recharger" button), never swapping the
  *   version under an open session; the caches of the previous versions are deleted on activation.
+ * - Push: the update notifications the daemon sends (internal/daemon/api_push.go, subscribed by src/push.ts) are
+ *   shown as they come, a tap opening the dashboard (or bringing it to the front).
  */
 
 const CACHE = `fm-shell-${VERSION}`
@@ -78,4 +80,37 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (PRECACHED.has(url.origin + url.pathname)) event.respondWith(precached(request))
+})
+
+/** Icon of the notifications: the one of the installed app. */
+const ICON = new URL('icons/icon-192.png', SCOPE).href
+
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    // Not JSON: the default text below.
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'FrankenManager', {
+      body: data.body || '',
+      icon: ICON,
+      // A newer announce replaces the previous one instead of piling up.
+      tag: `fm-${data.kind || 'update'}`,
+      data: { kind: data.kind, version: data.version },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const open = windows.find((w) => w.url.startsWith(SHELL))
+      if (open) await open.focus()
+      else await self.clients.openWindow(SHELL)
+    })(),
+  )
 })

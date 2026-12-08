@@ -12,6 +12,7 @@ import { currentInstance, INSTANCES_PATH } from '@app/lib/instances'
 import LocalSignIn from './components/auth/LocalSignIn.vue'
 import SignIn from './components/auth/SignIn.vue'
 import { installed, setupServiceWorker } from './pwa'
+import { declinePush, push, setUpPush, togglePush } from './push'
 import { boot, session } from './session'
 
 const { t } = useI18n()
@@ -36,7 +37,7 @@ watch(
   (phase) => {
     if (pwa || phase === 'loading' || phase === 'error') return
     pwa = true
-    setupServiceWorker(session.mode, (apply) => {
+    void setupServiceWorker(session.mode, (apply) => {
       if (toast.toasts.value.some((x) => x.id === 'pwa-update')) return
       toast.add({
         id: 'pwa-update',
@@ -46,6 +47,27 @@ watch(
         duration: 0,
         actions: [{ label: t('app.update.reload'), icon: 'i-lucide-rotate-cw', onClick: apply }],
       })
+    }).then((reg) => reg && setUpPush(reg))
+  },
+)
+
+// Update notifications offered once after the sign-in (src/push.ts): the button is the gesture the browsers require to
+// ask their permission. Dismissed or "Later": not offered again, Settings keeps the toggle.
+watch(
+  () => push.offer,
+  (offer) => {
+    if (!offer || toast.toasts.value.some((x) => x.id === 'push-offer')) return
+    toast.add({
+      id: 'push-offer',
+      title: t('app.push.offerTitle'),
+      description: t('app.push.offerDescription'),
+      icon: 'i-lucide-bell',
+      duration: 0,
+      actions: [
+        { label: t('app.push.offerEnable'), icon: 'i-lucide-bell-ring', onClick: () => void togglePush(true) },
+        { label: t('app.push.offerLater'), color: 'neutral', variant: 'outline', onClick: declinePush },
+      ],
+      'onUpdate:open': (open: boolean) => { if (!open && push.offer) declinePush() },
     })
   },
 )

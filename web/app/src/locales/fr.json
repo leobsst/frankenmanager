@@ -1449,6 +1449,20 @@
     "client": {
       "local": "Navigateur de cette machine",
       "remote": "Navigateur"
+    },
+    "push": {
+      "settingsTitle": "Notifications",
+      "toggle": "Nouvelles versions",
+      "toggleHelp": "Être prévenu quand une nouvelle version du daemon de cette machine est disponible, même dashboard fermé.",
+      "enabled": "Notifications activées",
+      "disabled": "Notifications désactivées",
+      "blocked": "Les notifications sont refusées pour ce site : autorisez-les dans les réglages du navigateur.",
+      "error": "Impossible de changer les notifications",
+      "privacy": "Envoyées par le daemon de cette machine via le service de notifications du navigateur : rien d’autre que l’annonce de la version.",
+      "offerTitle": "Être prévenu des nouvelles versions ?",
+      "offerDescription": "Une notification quand une nouvelle version du daemon de cette machine sort, même dashboard fermé. Modifiable dans les Réglages.",
+      "offerEnable": "Activer",
+      "offerLater": "Plus tard"
     }
   },
   "signIn": {

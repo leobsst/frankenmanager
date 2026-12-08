@@ -1449,6 +1449,20 @@
     "client": {
       "local": "Browser on this machine",
       "remote": "Browser"
+    },
+    "push": {
+      "settingsTitle": "Notifications",
+      "toggle": "New versions",
+      "toggleHelp": "Be told when a new version of this machine’s daemon is out, even with the dashboard closed.",
+      "enabled": "Notifications on",
+      "disabled": "Notifications off",
+      "blocked": "Notifications are blocked for this site: allow them in the browser settings.",
+      "error": "Could not change the notifications",
+      "privacy": "Sent by this machine’s daemon through the browser’s push service: nothing but the announce of the version.",
+      "offerTitle": "Be told about new versions?",
+      "offerDescription": "A notification when a new version of this machine’s daemon is out, even with the dashboard closed. You can change it in Settings.",
+      "offerEnable": "Turn on",
+      "offerLater": "Later"
     }
   },
   "signIn": {

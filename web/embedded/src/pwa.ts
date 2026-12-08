@@ -19,14 +19,16 @@ export const installed =
  *
  * A new version (a new build served by the daemon) installs in the background and waits: `offerUpdate` gets the
  * function that switches to it and reloads the page, called when the user asks.
+ *
+ * Resolves with the registration (the update notifications subscribe through it, src/push.ts), null without one.
  */
-export function setupServiceWorker(mode: 'local' | 'remote', offerUpdate: (apply: () => void) => void) {
+export function setupServiceWorker(mode: 'local' | 'remote', offerUpdate: (apply: () => void) => void): Promise<ServiceWorkerRegistration | null> {
   // Secure contexts only (HTTPS with a trusted certificate), and the build only: no sw.js under `pnpm dev`.
-  if (!import.meta.env.PROD || !window.isSecureContext || !('serviceWorker' in navigator)) return
+  if (!import.meta.env.PROD || !window.isSecureContext || !('serviceWorker' in navigator)) return Promise.resolve(null)
   const container = navigator.serviceWorker
   if (mode !== 'remote') {
     void container.getRegistrations().then((all) => all.forEach((r) => void r.unregister()), () => {})
-    return
+    return Promise.resolve(null)
   }
   // The first install takes control of the page too: only a requested update reloads it.
   let reloading = false
@@ -38,7 +40,7 @@ export function setupServiceWorker(mode: 'local' | 'remote', offerUpdate: (apply
       reloading = true
       worker.postMessage({ type: 'SKIP_WAITING' })
     })
-  container
+  return container
     .register('sw.js', { scope: './', updateViaCache: 'none' })
     .then((reg) => {
       // An update is a new worker installed while another one controls the page.
@@ -56,8 +58,10 @@ export function setupServiceWorker(mode: 'local' | 'remote', offerUpdate: (apply
         if (document.visibilityState === 'visible') check()
       })
       setInterval(check, 60 * 60_000)
+      return reg
     })
     .catch(() => {
       // Certificate not trusted by the device, private browsing…: the dashboard works without it.
+      return null
     })
 }

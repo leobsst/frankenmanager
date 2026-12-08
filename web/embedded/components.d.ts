@@ -11,8 +11,12 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    DashboardLayout: typeof import('./src/components/layout/DashboardLayout.vue')['default']
+    LocalSignIn: typeof import('./src/components/auth/LocalSignIn.vue')['default']
+    PushSettings: typeof import('./src/components/settings/PushSettings.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SignIn: typeof import('./src/components/auth/SignIn.vue')['default']
     UAlert: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/Alert.vue')['default']
     UApp: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/App.vue')['default']
     UBadge: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/Badge.vue')['default']

@@ -12,12 +12,16 @@ import { boot } from './session'
 import { webPlatform } from './instances'
 import { installed } from './pwa'
 import { allowPinchZoom } from '@app/lib/viewport'
-import { shell } from '@app/lib/shell'
+import { setSettingsCard, shell } from '@app/lib/shell'
+import PushSettings from './components/settings/PushSettings.vue'
 
 allowPinchZoom()
 
 // The logo of the project (the icon of the installed app) in the header and the menu, like in the mobile app.
 shell.logo = '/icons/icon-192.png'
+
+// The update notifications of the installed dashboard (remote access), in Settings when the browser supports them.
+setSettingsCard(PushSettings)
 
 // The other instances this dashboard manages (instance list, shared with the mobile app), kept in this browser: the
 // installed dashboard (PWA) only, a browser tab shows this machine alone.
