@@ -37,14 +37,19 @@ name: Release
 #
 # What is released (the "components" input):
 #   core         the daemon (API, CLI, embedded dashboard): a GitHub release vX.Y.Z
-#   core+mobile  both, each from its own version
-#   mobile       the mobile app, iOS and Android: the iOS app is built, signed
-#                and uploaded to App Store Connect (TestFlight), never
-#                submitted for review; the Android app is built, signed and
-#                published as an APK in a GitHub pre-release of its tag (a
-#                pre-release so that it is never the "latest" release, which
-#                install.sh and `frankenmanager update` read). Then the tag
-#                mobile-vX.Y.Z.
+#   ios          the iOS app: built, signed and uploaded to App Store Connect
+#                (TestFlight), never submitted for review. Then the tag
+#                mobile-vX.Y.Z
+#   android      the Android app: built, signed and published as an APK in a
+#                GitHub pre-release of the tag mobile-vX.Y.Z (a pre-release so
+#                that it is never the "latest" release, which install.sh and
+#                `frankenmanager update` read)
+#   mobile       ios and android, from the same version
+#   core+...     the core and the mobile app(s), each from its own version
+# With both iOS and Android, the Android APK is built alongside the iOS app
+# but its tag and release (immutable) are only created once the iOS app is
+# uploaded: a failed iOS build leaves no tag nor release, and the same mobile
+# version can be run again.
 #
 # Mobile setup (secrets in the "release" environment, variables in
 # Settings > Secrets and variables > Actions):
@@ -83,10 +88,10 @@ on:
   workflow_dispatch:
     inputs:
       components:
-        description: "What to release: the core (API, CLI, dashboard), the core and the mobile app (iOS, Android), or the mobile app only"
+        description: "What to release: the core (API, CLI, dashboard) and/or the mobile app (mobile: iOS and Android, or one of them)"
         required: true
         type: choice
-        options: [core, core+mobile, mobile]
+        options: [core, core+mobile, core+ios, core+android, mobile, ios, android]
         default: core
       version:
         description: "Core version, e.g. 1.2.0 or 1.2.0-rc.1 (a leading v is ignored). Required with core"
@@ -94,7 +99,7 @@ on:
         type: string
         default: ""
       mobile_version:
-        description: "Mobile app version, X.Y.Z (a leading v is ignored). Required with mobile"
+        description: "Mobile app version, X.Y.Z (a leading v is ignored). Required with mobile, ios or android"
         required: false
         type: string
         default: ""
@@ -127,15 +132,32 @@ jobs:
     environment: release
     runs-on: ubuntu-latest
     outputs:
-      core: ${{ steps.version.outputs.core }}
+      core: ${{ steps.components.outputs.core }}
       version: ${{ steps.version.outputs.version }}
       sha: ${{ steps.version.outputs.sha }}
       prerelease: ${{ steps.version.outputs.prerelease }}
-      mobile: ${{ steps.version.outputs.mobile }}
+      ios: ${{ steps.components.outputs.ios }}
+      android: ${{ steps.components.outputs.android }}
       mobile_version: ${{ steps.version.outputs.mobile_version }}
       mobile_sha: ${{ steps.version.outputs.mobile_sha }}
       mobile_tag_exists: ${{ steps.version.outputs.mobile_tag_exists }}
     steps:
+      - name: Resolve the components
+        id: components
+        env:
+          COMPONENTS: ${{ inputs.components }}
+        run: |
+          CORE=false IOS=false ANDROID=false
+          [[ "$COMPONENTS" == core* ]] && CORE=true
+          [[ "$COMPONENTS" == *mobile* || "$COMPONENTS" == *ios* ]] && IOS=true
+          [[ "$COMPONENTS" == *mobile* || "$COMPONENTS" == *android* ]] && ANDROID=true
+          {
+            echo "core=$CORE"
+            echo "ios=$IOS"
+            echo "android=$ANDROID"
+          } >> "$GITHUB_OUTPUT"
+          echo "core: $CORE, iOS: $IOS, Android: $ANDROID"
+
       - name: Require a repository admin
         env:
           GH_TOKEN: ${{ github.token }}
@@ -171,8 +193,10 @@ jobs:
       # Checked before anything is built: a core+mobile run does not release
       # the core, then fail on a missing mobile setting
       - name: Require the mobile build settings
-        if: inputs.components != 'core'
+        if: steps.components.outputs.ios == 'true' || steps.components.outputs.android == 'true'
         env:
+          IOS: ${{ steps.components.outputs.ios }}
+          ANDROID: ${{ steps.components.outputs.android }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -182,9 +206,11 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_APPLICATION_ID: ${{ vars.ANDROID_APPLICATION_ID }}
         run: |
+          NAMES=()
+          [ "$IOS" = true ] && NAMES+=(ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8 IOS_TEAM_ID)
+          [ "$ANDROID" = true ] && NAMES+=(ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_APPLICATION_ID)
           MISSING=""
-          for NAME in ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8 IOS_TEAM_ID \
-                      ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_APPLICATION_ID; do
+          for NAME in "${NAMES[@]}"; do
             [ -n "${!NAME}" ] || MISSING="${MISSING} ${NAME}"
           done
           if [ -n "$MISSING" ]; then
@@ -196,12 +222,17 @@ jobs:
       # released as is, when it is an annotated tag whose signature GitHub
       # verifies, on a commit of the branch run from, and (core) used by no
       # release, drafts included: the build then comes from its commit.
+      # A mobile tag may also be lightweight, the kind this workflow makes
+      # (iOS upload, Android release): the other platform can then be
+      # released later from the same version and commit.
       - name: Validate versions
         id: version
         env:
           RELEASE_TOKENS: ${{ secrets.RELEASE_TOKENS }}
           ACTOR: ${{ github.triggering_actor }}
-          COMPONENTS: ${{ inputs.components }}
+          CORE: ${{ steps.components.outputs.core }}
+          IOS: ${{ steps.components.outputs.ios }}
+          ANDROID: ${{ steps.components.outputs.android }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_MOBILE_VERSION: ${{ inputs.mobile_version }}
         run: |
@@ -210,29 +241,36 @@ jobs:
           echo "::add-mask::$GH_TOKEN"
           export GH_TOKEN
 
-          # Sets SHA (the commit to build) and TAG_EXISTS for the tag $1
+          # Sets SHA (the commit to build) and TAG_EXISTS for the tag $1.
+          # With $2 = allow-lightweight, a lightweight tag is accepted too
           resolve_tag() {
-            local TAG=$1 REF TAG_OBJECT STATUS
+            local TAG=$1 ALLOW_LIGHTWEIGHT=${2:-} REF TAG_OBJECT STATUS KIND
             SHA="$GITHUB_SHA"
             TAG_EXISTS=false
             if ! REF=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>/dev/null); then
               echo "Tag ${TAG} will be created on ${SHA}"
               return
             fi
-            if [ "$(jq -r .object.type <<< "$REF")" != "tag" ]; then
-              echo "::error::Tag ${TAG} already exists but is a lightweight tag, which cannot be signed: delete it, or replace it with a signed one (git tag -s)."
-              exit 1
+            if [ "$(jq -r .object.type <<< "$REF")" = "commit" ] && [ "$ALLOW_LIGHTWEIGHT" = allow-lightweight ]; then
+              SHA=$(jq -r .object.sha <<< "$REF")
+              KIND=lightweight
+            else
+              if [ "$(jq -r .object.type <<< "$REF")" != "tag" ]; then
+                echo "::error::Tag ${TAG} already exists but is a lightweight tag, which cannot be signed: delete it, or replace it with a signed one (git tag -s)."
+                exit 1
+              fi
+              TAG_OBJECT=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/$(jq -r .object.sha <<< "$REF")")
+              if [ "$(jq -r .verification.verified <<< "$TAG_OBJECT")" != "true" ]; then
+                echo "::error::Tag ${TAG} already exists but its signature is not verified by GitHub ($(jq -r .verification.reason <<< "$TAG_OBJECT")): its signing key must be added to the tagger's GitHub account."
+                exit 1
+              fi
+              if [ "$(jq -r .object.type <<< "$TAG_OBJECT")" != "commit" ]; then
+                echo "::error::Tag ${TAG} does not point to a commit."
+                exit 1
+              fi
+              SHA=$(jq -r .object.sha <<< "$TAG_OBJECT")
+              KIND=signed
             fi
-            TAG_OBJECT=$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/$(jq -r .object.sha <<< "$REF")")
-            if [ "$(jq -r .verification.verified <<< "$TAG_OBJECT")" != "true" ]; then
-              echo "::error::Tag ${TAG} already exists but its signature is not verified by GitHub ($(jq -r .verification.reason <<< "$TAG_OBJECT")): its signing key must be added to the tagger's GitHub account."
-              exit 1
-            fi
-            if [ "$(jq -r .object.type <<< "$TAG_OBJECT")" != "commit" ]; then
-              echo "::error::Tag ${TAG} does not point to a commit."
-              exit 1
-            fi
-            SHA=$(jq -r .object.sha <<< "$TAG_OBJECT")
             # The branch run from must contain the tagged commit
             STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${SHA}...${GITHUB_SHA}" --jq .status)
             if [ "$STATUS" != "identical" ] && [ "$STATUS" != "ahead" ]; then
@@ -240,10 +278,10 @@ jobs:
               exit 1
             fi
             TAG_EXISTS=true
-            echo "Releasing the existing signed tag ${TAG} (${SHA})"
+            echo "Releasing the existing ${KIND} tag ${TAG} (${SHA})"
           }
 
-          if [ "$COMPONENTS" != "mobile" ]; then
+          if [ "$CORE" = true ]; then
             VERSION="${INPUT_VERSION#v}"
             if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
               echo "::error::Invalid core version '${INPUT_VERSION}': expected X.Y.Z or X.Y.Z-suffix."
@@ -259,7 +297,6 @@ jobs:
                 exit 1
               fi
             fi
-            echo "core=true" >> "$GITHUB_OUTPUT"
             echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
             echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
             if [[ "$VERSION" == *-* ]]; then
@@ -267,26 +304,33 @@ jobs:
             else
               echo "prerelease=false" >> "$GITHUB_OUTPUT"
             fi
-          else
-            echo "core=false" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ "$COMPONENTS" != "core" ]; then
+          if [ "$IOS" = true ] || [ "$ANDROID" = true ]; then
             MOBILE_VERSION="${INPUT_MOBILE_VERSION#v}"
             # The only form CFBundleShortVersionString accepts: no suffix
             if ! [[ "$MOBILE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               echo "::error::Invalid mobile version '${INPUT_MOBILE_VERSION}': expected X.Y.Z."
               exit 1
             fi
-            # An existing tag is uploaded again (the build number is the
-            # commit count: a commit already uploaded is refused by Apple)
-            resolve_tag "mobile-v${MOBILE_VERSION}"
-            echo "mobile=true" >> "$GITHUB_OUTPUT"
+            TAG="mobile-v${MOBILE_VERSION}"
+            # Checked before anything is built: with iOS too, its upload
+            # would succeed and the Android release then fail
+            if [ "$ANDROID" = true ]; then
+              RELEASE=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" \
+                --jq ".[] | select(.tag_name == \"${TAG}\") | .html_url")
+              if [ -n "$RELEASE" ]; then
+                echo "::error::Android ${MOBILE_VERSION} is already released: ${RELEASE}. Use another mobile version."
+                exit 1
+              fi
+            fi
+            # An existing tag is built again, from its commit (the build
+            # number is the commit count: a number App Store Connect already
+            # has is raised by Xcode at the upload)
+            resolve_tag "$TAG" allow-lightweight
             echo "mobile_version=${MOBILE_VERSION}" >> "$GITHUB_OUTPUT"
             echo "mobile_sha=${SHA}" >> "$GITHUB_OUTPUT"
             echo "mobile_tag_exists=${TAG_EXISTS}" >> "$GITHUB_OUTPUT"
-          else
-            echo "mobile=false" >> "$GITHUB_OUTPUT"
           fi
 
   # The macos, windows and create-release jobs need this one: they are skipped
@@ -741,7 +785,7 @@ jobs:
     name: Build and upload the iOS app
     environment: release
     needs: authorize
-    if: needs.authorize.outputs.mobile == 'true'
+    if: needs.authorize.outputs.ios == 'true'
     # Image with Xcode 27 (macOS 27, arm64): the iOS 27 SDK
     runs-on: xcode-27
     env:
@@ -938,7 +982,7 @@ jobs:
           GH_TOKEN=$(jq -er --arg actor "$ACTOR" '.[$actor]' <<< "$RELEASE_TOKENS")
           echo "::add-mask::$GH_TOKEN"
           export GH_TOKEN
-          # The Android job may have made it first, with its release
+          # Made by hand since the authorize job
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/mobile-v${APP_VERSION}" > /dev/null 2>&1; then
             echo "Tag mobile-v${APP_VERSION} already exists"
           else
@@ -951,15 +995,16 @@ jobs:
         if: always() && steps.ios-keychain.outputs.keychain_path != ''
         run: security delete-keychain "${{ steps.ios-keychain.outputs.keychain_path }}"
 
-  # An APK signed with the release keystore, published in a pre-release of the
-  # mobile tag (not "latest": install.sh and `frankenmanager update` read the
-  # latest release of the repository, which must stay a core one)
+  # An APK signed with the release keystore. Built alongside the iOS app; its
+  # tag and release are made by android-release
   android:
-    name: Build and publish the Android app
+    name: Build the Android app
     environment: release
     needs: authorize
-    if: needs.authorize.outputs.mobile == 'true'
+    if: needs.authorize.outputs.android == 'true'
     runs-on: ubuntu-latest
+    outputs:
+      cert_sha256: ${{ steps.check.outputs.cert_sha256 }}
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       # Read by scripts/app-version.mjs and android/app/build.gradle
@@ -1025,6 +1070,7 @@ jobs:
       # package and certificate declared in the assetlinks.json deployed on
       # PAIR_HOST (the website lives in its own repository)
       - name: Check the signature and the App Links declaration
+        id: check
         run: |
           APK=web/mobile/android/app/build/outputs/apk/release/app-release.apk
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
@@ -1045,7 +1091,42 @@ jobs:
           mkdir -p android-assets
           cp "$APK" "android-assets/frankenmanager-android-${APP_VERSION}.apk"
           (cd android-assets && sha256sum "frankenmanager-android-${APP_VERSION}.apk" > "frankenmanager-android-${APP_VERSION}.apk.sha256")
-          echo "CERT_SHA256=$CERT" >> "$GITHUB_ENV"
+          echo "cert_sha256=$CERT" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-assets
+          path: android-assets/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # The tag and the pre-release of the mobile version (not "latest":
+  # install.sh and `frankenmanager update` read the latest release of the
+  # repository, which must stay a core one). Released immutable, so made only
+  # once the APK is built and, when it is part of the run, the iOS app
+  # uploaded: a failed iOS build leaves the mobile version free for another run
+  android-release:
+    name: Publish the Android app
+    environment: release
+    needs: [authorize, ios, android]
+    if: >-
+      !cancelled()
+      && needs.authorize.result == 'success'
+      && needs.android.result == 'success'
+      && (needs.ios.result == 'success' || needs.ios.result == 'skipped')
+    runs-on: ubuntu-latest
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      APP_VERSION: ${{ needs.authorize.outputs.mobile_version }}
+      ANDROID_APPLICATION_ID: ${{ vars.ANDROID_APPLICATION_ID }}
+      CERT_SHA256: ${{ needs.android.outputs.cert_sha256 }}
+    steps:
+      - name: Download the APK
+        uses: actions/download-artifact@v8
+        with:
+          name: android-assets
+          path: android-assets
 
       - name: Resolve the release token of the triggering admin
         id: token
@@ -1069,7 +1150,8 @@ jobs:
           This release is for the mobile app only: the daemon is released as vX.Y.Z.
           EOF
 
-      # A pre-release, never "latest": install.sh and `frankenmanager update` take the latest release.
+      # The tag already exists when the iOS job made it, or when it was given:
+      # it is then released as is. A pre-release, never "latest".
       # A draft first: with immutable releases, the assets can only be uploaded before it is published
       - name: Create the release
         uses: softprops/action-gh-release@v3
