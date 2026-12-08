@@ -20,7 +20,7 @@ const MAP = {
   <UBadge
     :color="MAP[value].color" variant="soft" size="md"
     :label="MAP[value].label()"
-    class="min-w-[57px] justify-center"
+    class="min-w-14.25 justify-center"
     :class="{ 'animate-pulse': value === 'restarting' }"
   />
 </template>

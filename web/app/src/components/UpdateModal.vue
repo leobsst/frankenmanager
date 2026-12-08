@@ -27,7 +27,7 @@ function copy() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('updateModal.title')" :description="t('updateModal.description')" :ui="{ content: 'sm:max-w-[520px]', footer: 'gap-2' }">
+  <UModal v-model:open="open" :title="t('updateModal.title')" :description="t('updateModal.description')" :ui="{ content: 'sm:max-w-130', footer: 'gap-2' }">
     <template #body>
       <div class="flex items-center gap-3 fm-inset p-3 text-xs">
         <div>

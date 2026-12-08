@@ -408,7 +408,7 @@ const INTEGRATIONS = computed<Integration[]>(() => {
           <div><dt class="text-muted">{{ t('s3.globalKey.production') }}</dt><dd class="mt-0.5 font-mono text-highlighted">http://127.0.0.1:{{ c.S3_PORT }}</dd></div>
         </dl>
         <UButton color="neutral" variant="outline" :label="t('s3.globalKey.edit')" to="/configuration" block class="mt-5" />
-        <i18n-t keypath="s3.globalKey.note" tag="p" scope="global" class="mt-3 text-[10px] leading-[15px] text-muted">
+        <i18n-t keypath="s3.globalKey.note" tag="p" scope="global" class="mt-3 text-[10px] leading-3.75 text-muted">
           <template #aws><code class="font-mono">s3 aws</code></template>
           <template #garage><code class="font-mono">s3 garage</code></template>
         </i18n-t>

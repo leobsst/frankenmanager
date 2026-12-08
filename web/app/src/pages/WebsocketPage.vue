@@ -185,7 +185,7 @@ const EXAMPLES = computed<IntegrationExample[]>(() => {
         </div>
       </dl>
       <UButton color="neutral" variant="outline" :label="t('websocket.defaultApp.edit')" to="/configuration" block class="mt-5" />
-      <p class="mt-3 text-[10px] leading-[15px] text-muted">{{ t('websocket.defaultApp.note') }}</p>
+      <p class="mt-3 text-[10px] leading-3.75 text-muted">{{ t('websocket.defaultApp.note') }}</p>
     </UCard>
   </TwoColumns>
 

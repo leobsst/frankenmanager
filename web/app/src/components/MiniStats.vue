@@ -10,7 +10,7 @@ defineProps<{ items: { label: string; value: string | number; sub: string }[]; c
       :ui="{ body: 'p-0 sm:p-0 px-3.5 pt-2.5 pb-2 sm:px-3.5 sm:pt-2.5 sm:pb-2' }"
     >
       <p class="text-xs font-medium text-muted">{{ s.label }}</p>
-      <p class="truncate text-2xl leading-[34px] font-semibold text-highlighted">{{ s.value }}</p>
+      <p class="truncate text-2xl leading-8.5 font-semibold text-highlighted">{{ s.value }}</p>
       <p class="truncate text-[10px] text-muted">{{ s.sub }}</p>
     </UCard>
   </div>

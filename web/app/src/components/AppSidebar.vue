@@ -10,7 +10,7 @@ import SidebarContent from './SidebarContent.vue'
 <template>
   <aside
     class="fixed inset-y-0 left-0 z-20 hidden flex-col overflow-hidden border-r border-default bg-default px-3 pt-[calc(1.25rem+var(--sat))] pb-(--sab) transition-[width] duration-200 ease-in-out motion-reduce:transition-none md:flex xl:pt-[calc(26px+var(--sat))]"
-    :class="sidebarCollapsed ? 'w-[72px]' : 'w-[228px]'"
+    :class="sidebarCollapsed ? 'w-18' : 'w-57'"
   >
     <SidebarContent :collapsed="sidebarCollapsed" toggleable @toggle="toggleSidebar" />
   </aside>

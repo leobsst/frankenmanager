@@ -26,7 +26,7 @@ const pages = computed(() => Math.ceil(props.total / props.pageSize))
     <div class="flex items-center gap-2">
       <span>{{ t('pagination.perPage') }}</span>
       <USelect
-        :model-value="pageSize" :items="sizes" size="xs" class="w-[68px]" :aria-label="t('pagination.perPageLabel')"
+        :model-value="pageSize" :items="sizes" size="xs" class="w-17" :aria-label="t('pagination.perPageLabel')"
         @update:model-value="(v: number) => emit('update:pageSize', v)"
       />
       <span class="ml-1 tabular-nums">{{ t('pagination.range', { from: formatNumber(from), to: formatNumber(to), total: formatNumber(total) }) }}</span>

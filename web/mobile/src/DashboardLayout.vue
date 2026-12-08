@@ -96,7 +96,7 @@ watch(() => inst.expired, (expired) => {
   -->
   <div class="fixed inset-0 flex flex-col overflow-hidden">
     <AppSidebar />
-    <div class="flex min-h-0 flex-1 flex-col transition-[margin-left] duration-200 ease-in-out motion-reduce:transition-none" :class="sidebarCollapsed ? 'md:ml-[72px]' : 'md:ml-[228px]'">
+    <div class="flex min-h-0 flex-1 flex-col transition-[margin-left] duration-200 ease-in-out motion-reduce:transition-none" :class="sidebarCollapsed ? 'md:ml-18' : 'md:ml-57'">
       <!-- The area of the native page tabs, below the header: what the page lays over it is measured (overlays.ts). -->
       <div class="relative z-10 shrink-0">
         <AppHeader />
@@ -104,7 +104,7 @@ watch(() => inst.expired, (expired) => {
       </div>
       <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" :class="nativeSegments && 'pt-(--native-segments-height)'">
         <main
-          class="mx-auto w-full max-w-7xl px-gutter pt-6 [--gutter:1.25rem] md:pt-7 md:[--gutter:1.5rem] xl:pt-[30px] xl:[--gutter:2rem]"
+          class="mx-auto w-full max-w-7xl px-gutter pt-6 [--gutter:1.25rem] md:pt-7 md:[--gutter:1.5rem] xl:pt-7.5 xl:[--gutter:2rem]"
           :class="nativeTabs ? 'pb-[calc(var(--native-tabbar-height)+1.5rem)]' : 'pb-[calc(7.5rem+var(--sab))] md:pb-[calc(2.5rem+var(--sab))]'"
           :style="nativeTabs ? SIDE_BAR_PADDING : undefined"
         >

@@ -10,6 +10,6 @@ defineEmits<{ submit: [] }>()
     <form class="mt-6 flex flex-col gap-4" @submit.prevent="$emit('submit')">
       <slot />
     </form>
-    <p v-if="hint" class="mt-3 text-[10px] leading-[15px] text-muted">{{ hint }}</p>
+    <p v-if="hint" class="mt-3 text-[10px] leading-3.75 text-muted">{{ hint }}</p>
   </UCard>
 </template>

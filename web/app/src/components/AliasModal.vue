@@ -29,7 +29,7 @@ async function submit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :description="t('aliasModal.description')" :ui="{ content: 'sm:max-w-[420px]', footer: 'justify-end gap-2' }">
+  <UModal v-model:open="open" :description="t('aliasModal.description')" :ui="{ content: 'sm:max-w-105', footer: 'justify-end gap-2' }">
     <template #title>
       <span class="block text-[10px] font-semibold tracking-wide text-muted uppercase">{{ t('aliasModal.eyebrow') }}</span>
       <span class="mt-4 block text-lg">{{ t('aliasModal.title') }}</span>

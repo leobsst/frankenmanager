@@ -205,7 +205,7 @@ async function submitUpload() {
     </SideForm>
   </div>
 
-  <UModal v-model:open="link.open" :title="linkFor?.public ? t('s3Objects.publicUrl') : t('s3Objects.temporaryLink')" :description="link.key" :ui="{ content: 'sm:max-w-[480px]', description: 'font-mono text-[11px] truncate' }">
+  <UModal v-model:open="link.open" :title="linkFor?.public ? t('s3Objects.publicUrl') : t('s3Objects.temporaryLink')" :description="link.key" :ui="{ content: 'sm:max-w-120', description: 'font-mono text-[11px] truncate' }">
     <template #body>
       <div v-if="linkFor" class="flex flex-col gap-4">
         <UFormField v-if="!linkFor.public" :label="t('s3Objects.validFor')">

@@ -20,7 +20,7 @@ const custom = computed(() => !props.presets.includes(selected.value))
       :style="{ background: c, '--tw-ring-color': c }"
       @click="model = c"
     >
-      <UIcon v-if="selected === c" name="i-lucide-check" class="size-[18px]" />
+      <UIcon v-if="selected === c" name="i-lucide-check" class="size-4.5" />
     </button>
 
     <UPopover :content="{ side: 'bottom', align: 'start' }">
@@ -33,7 +33,7 @@ const custom = computed(() => !props.presets.includes(selected.value))
             ? { background: model, '--tw-ring-color': model }
             : { background: 'conic-gradient(from 90deg, #ef4444, #f59e0b, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)' }"
         >
-          <UIcon :name="custom ? 'i-lucide-check' : 'i-lucide-pipette'" class="size-[18px] drop-shadow-sm" />
+          <UIcon :name="custom ? 'i-lucide-check' : 'i-lucide-pipette'" class="size-4.5 drop-shadow-sm" />
         </button>
       </UTooltip>
       <template #content>

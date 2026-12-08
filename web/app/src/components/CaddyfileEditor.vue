@@ -102,7 +102,7 @@ async function reset() {
 <template>
   <USlideover
     v-model:open="open" side="right" :title="`Caddyfile · ${domain}`" :description="path"
-    :ui="{ content: 'w-full sm:max-w-[760px]', body: 'flex flex-col gap-4 sm:p-5', description: 'font-mono text-[11px] truncate', footer: 'flex-wrap gap-2' }"
+    :ui="{ content: 'w-full sm:max-w-190', body: 'flex flex-col gap-4 sm:p-5', description: 'font-mono text-[11px] truncate', footer: 'flex-wrap gap-2' }"
   >
     <template #body>
       <!-- shrink-0: the editor takes the height left, never the banners (they were squeezed and cut off). -->
@@ -124,11 +124,11 @@ async function reset() {
         :description="isStatic ? t('caddyfileEditor.checkedStatic') : t('caddyfileEditor.checkedPhp', { server })"
       />
 
-      <div class="relative min-h-[420px] flex-1 overflow-hidden rounded-lg bg-sage-950 ring-1 ring-default">
+      <div class="relative min-h-105 flex-1 overflow-hidden rounded-lg bg-sage-950 ring-1 ring-default">
         <textarea
           ref="editor" v-model="text" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"
           :aria-label="t('caddyfileEditor.content')"
-          class="absolute inset-0 size-full resize-none bg-transparent p-4 font-mono text-xs leading-[19px] text-sage-200 outline-none [tab-size:4]"
+          class="absolute inset-0 size-full resize-none bg-transparent p-4 font-mono text-xs leading-4.75 text-sage-200 outline-none [tab-size:4]"
           @input="onInput" @keydown.tab.exact.prevent="onTab" @keydown.meta.s.prevent="save" @keydown.ctrl.s.prevent="save"
         />
       </div>

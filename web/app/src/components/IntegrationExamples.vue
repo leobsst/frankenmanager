@@ -78,7 +78,7 @@ function copy() {
     </div>
     <template v-if="example">
       <p class="mt-3.5 truncate font-mono text-[10px] text-dimmed">{{ example.file }}</p>
-      <pre class="mt-1.5 max-h-[420px] overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-[19px] text-sage-200">{{ example.code(mask) }}</pre>
+      <pre class="mt-1.5 max-h-105 overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-4.75 text-sage-200">{{ example.code(mask) }}</pre>
       <slot name="notes" :example="example" />
     </template>
   </UCard>

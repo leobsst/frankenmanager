@@ -89,12 +89,12 @@ const fadeMask = computed(() => {
 const fade = computed(() => ['transition-opacity duration-200 motion-reduce:transition-none', props.collapsed && 'opacity-0'])
 const navUi = computed(() => ({
   list: 'gap-1.5',
-  link: 'h-[38px] px-[14.5px] gap-3 text-[13px]',
+  link: 'h-9.5 px-[14.5px] gap-3 text-[13px]',
   linkLeadingIcon: 'size-4.75',
   linkLabel: ['block', ...fade.value].filter(Boolean).join(' '),
 }))
 /** The items at the foot of the bar, drawn like the links of the menu. */
-const footItem = 'relative flex h-[38px] w-full items-center gap-3 overflow-hidden rounded-md px-[14.5px] text-left text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-primary'
+const footItem = 'relative flex h-9.5 w-full items-center gap-3 overflow-hidden rounded-md px-[14.5px] text-left text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-primary'
 </script>
 
 <template>

@@ -151,7 +151,7 @@ const columns = computed<TableColumn<Domain>[]>(() => [
       <UCard>
         <h2 class="fm-card-title">{{ t('proxy.main.title') }}</h2>
         <p class="mt-1 fm-hint">{{ t('proxy.main.description') }}</p>
-        <pre class="mt-3.5 max-h-[420px] overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-[19px] text-sage-200">{{ caddyfile }}</pre>
+        <pre class="mt-3.5 max-h-105 overflow-auto rounded-lg bg-sage-950 p-4 font-mono text-xs leading-4.75 text-sage-200">{{ caddyfile }}</pre>
       </UCard>
     </div>
 

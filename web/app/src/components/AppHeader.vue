@@ -66,7 +66,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
       <UButton color="neutral" variant="ghost" icon="i-lucide-search" class="md:hidden" :aria-label="t('common.search')" @click="searchOpen = true" />
     </div>
 
-    <USlideover v-model:open="menuOpen" side="left" :title="t('header.navigation')" :description="t('header.navigationDescription')" :ui="{ content: 'w-[280px] max-w-[85vw]' }">
+    <USlideover v-model:open="menuOpen" side="left" :title="t('header.navigation')" :description="t('header.navigationDescription')" :ui="{ content: 'w-70 max-w-[85vw]' }">
       <!-- The slideover itself keeps out of the safe areas (shared theme). -->
       <template #content>
         <nav class="flex h-full flex-col overflow-y-auto px-3 pt-5">
@@ -81,7 +81,7 @@ const groups = computed<CommandPaletteGroup<CommandPaletteItem>[]>(() => {
 
     <UModal v-model:open="searchOpen" :ui="{ content: 'sm:max-w-xl' }" :title="t('header.searchTitle')" :description="t('header.searchDescription')">
       <template #content>
-        <UCommandPalette :groups="groups" :placeholder="t('header.searchPlaceholder')" class="h-[420px]" close @update:open="searchOpen = $event" />
+        <UCommandPalette :groups="groups" :placeholder="t('header.searchPlaceholder')" class="h-105" close @update:open="searchOpen = $event" />
       </template>
     </UModal>
   </header>

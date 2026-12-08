@@ -59,7 +59,7 @@ function copy() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="t('pairingModal.title')" :description="t('pairingModal.description')" :ui="{ content: 'sm:max-w-[440px]', footer: 'justify-end gap-2' }">
+  <UModal v-model:open="open" :title="t('pairingModal.title')" :description="t('pairingModal.description')" :ui="{ content: 'sm:max-w-110', footer: 'justify-end gap-2' }">
     <template #body>
       <div v-if="pairing.paired" class="flex flex-col items-center gap-3 py-6 text-center">
         <UIcon name="i-lucide-circle-check" class="size-10 text-primary" />

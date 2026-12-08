@@ -109,8 +109,8 @@ const clientColumns = computed<TableColumn<DnsClient>[]>(() => [
         </template>
         <template #seen-cell="{ row }">{{ ago(row.original.lastSeen) }}</template>
         <template #state-cell="{ row }">
-          <UBadge v-if="isConnected(row.original)" :label="t('dns.clients.connected')" variant="soft" class="min-w-[57px] justify-center" />
-          <UBadge v-else :label="t('dns.clients.idle')" color="neutral" variant="soft" class="min-w-[57px] justify-center" />
+          <UBadge v-if="isConnected(row.original)" :label="t('dns.clients.connected')" variant="soft" class="min-w-14.25 justify-center" />
+          <UBadge v-else :label="t('dns.clients.idle')" color="neutral" variant="soft" class="min-w-14.25 justify-center" />
         </template>
       </ResourceTable>
 

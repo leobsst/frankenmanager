@@ -104,7 +104,7 @@ async function exportTxt() {
   <PageTabs v-model="tab" :items="tabs" />
 
   <TwoColumns>
-    <UCard :ui="{ body: 'px-[18px] py-4 sm:px-[18px] sm:py-4' }">
+    <UCard :ui="{ body: 'px-4.5 py-4 sm:px-4.5 sm:py-4' }">
       <div class="flex items-center gap-2">
         <h2 class="text-sm font-semibold text-highlighted">{{ tab === 'live' ? t('logs.tabs.live') : t('logs.tabs.history') }}</h2>
         <UButton
@@ -119,7 +119,7 @@ async function exportTxt() {
         </UButton>
       </div>
       <p class="mt-3 fm-caption">{{ applied.service === 'all' ? t('logs.allServices') : applied.service }} · {{ live ? t('logs.autoRefresh') : t('logs.paused') }}</p>
-      <div class="mt-4 flex max-h-[410px] flex-col gap-2.5 overflow-auto pr-1">
+      <div class="mt-4 flex max-h-102.5 flex-col gap-2.5 overflow-auto pr-1">
         <!-- Waiting for the first lines of the stream: skeleton rather than "no logs". -->
         <template v-if="!state.logsReady && !state.logs.length">
           <div v-for="i in 5" :key="i" class="grid grid-cols-[65px_52px_minmax(0,1fr)] items-center gap-y-1.5 text-xs" :aria-busy="true">

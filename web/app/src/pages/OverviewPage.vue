@@ -53,7 +53,7 @@ const columns = computed<TableColumn<Domain>[]>(() => [
   { id: 'env', header: t('overview.columns.env'), meta: { class: { th: 'max-md:hidden', td: 'max-md:hidden' } } },
   { id: 'status', header: t('overview.columns.status') },
   { id: 'https', header: 'HTTPS', meta: { class: { th: 'max-md:hidden', td: 'max-md:hidden' } } },
-  { id: 'actions', header: t('common.actions'), meta: { class: { th: 'w-[110px] text-left max-md:w-12', td: 'py-1' } } },
+  { id: 'actions', header: t('common.actions'), meta: { class: { th: 'w-27.5 text-left max-md:w-12', td: 'py-1' } } },
 ])
 
 /** Plural count message, the number formatted in the active language. */
@@ -93,7 +93,7 @@ const infra = computed(() => [
   }),
 ])
 
-const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] sm:py-[13px] flex flex-col relative' }
+const statCard = { body: 'p-0 sm:p-0 h-28 px-3.75 py-3.25 sm:px-3.75 sm:py-3.25 flex flex-col relative' }
 </script>
 
 <template>
@@ -109,11 +109,11 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
   <DockerAlert />
 
   <!-- Indicators -->
-  <div class="mt-6 grid grid-cols-2 gap-2.5 md:gap-4 xl:mt-[30px] xl:grid-cols-4 *:min-w-0">
+  <div class="mt-6 grid grid-cols-2 gap-2.5 md:gap-4 xl:mt-7.5 xl:grid-cols-4 *:min-w-0">
     <UCard :ui="statCard">
       <span class="text-xs font-medium text-muted">{{ t('overview.stats.containers') }}</span>
-      <UIcon name="i-lucide-box" class="absolute top-3.5 right-5 size-[18px] text-muted" />
-      <span class="mt-1.5 flex items-center gap-4 text-[28px] leading-[41px] font-semibold text-highlighted max-md:text-2xl">
+      <UIcon name="i-lucide-box" class="absolute top-3.5 right-5 size-4.5 text-muted" />
+      <span class="mt-1.5 flex items-center gap-4 text-[28px] leading-10.25 font-semibold text-highlighted max-md:text-2xl">
         {{ running.length }} / {{ total }}
         <UBadge v-if="allUp" :label="t('overview.stats.online')" variant="soft" class="max-md:hidden" />
         <UBadge v-else-if="running.length === 0" :label="t('overview.stats.stopped')" color="error" variant="soft" class="max-md:hidden" />
@@ -123,22 +123,22 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
     </UCard>
     <UCard :ui="statCard">
       <span class="text-xs font-medium text-muted">{{ t('overview.stats.domains') }}</span>
-      <UIcon name="i-lucide-globe" class="absolute top-3.5 right-5 size-[18px] text-muted" />
-      <span class="mt-1.5 text-[28px] leading-[41px] font-semibold text-highlighted max-md:text-2xl">{{ active.length }}</span>
+      <UIcon name="i-lucide-globe" class="absolute top-3.5 right-5 size-4.5 text-muted" />
+      <span class="mt-1.5 text-[28px] leading-10.25 font-semibold text-highlighted max-md:text-2xl">{{ active.length }}</span>
       <span class="mt-auto truncate fm-hint">{{ domainBreakdown }}</span>
     </UCard>
     <UCard :ui="statCard">
       <span class="text-xs font-medium text-muted">{{ t('overview.stats.certificates') }}</span>
-      <UIcon name="i-lucide-lock" class="absolute top-3.5 right-5 size-[18px] text-muted" />
-      <span class="mt-1.5 text-[28px] leading-[41px] font-semibold text-highlighted max-md:text-2xl">{{ active.length }} / {{ active.length }}</span>
+      <UIcon name="i-lucide-lock" class="absolute top-3.5 right-5 size-4.5 text-muted" />
+      <span class="mt-1.5 text-[28px] leading-10.25 font-semibold text-highlighted max-md:text-2xl">{{ active.length }} / {{ active.length }}</span>
       <span class="mt-auto fm-hint">{{ t('overview.stats.certificatesTrusted') }}</span>
     </UCard>
     <UCard :ui="statCard">
       <span class="text-xs font-medium text-muted">{{ t('overview.stats.cpu') }}</span>
-      <UIcon name="i-lucide-activity" class="absolute top-3.5 right-5 size-[18px] text-muted" />
-      <span class="mt-1.5 flex items-center text-[28px] leading-[41px] font-semibold text-highlighted max-md:text-2xl">
+      <UIcon name="i-lucide-activity" class="absolute top-3.5 right-5 size-4.5 text-muted" />
+      <span class="mt-1.5 flex items-center text-[28px] leading-10.25 font-semibold text-highlighted max-md:text-2xl">
         {{ formatPercent(cpu) }}
-        <span class="mr-1 ml-auto flex h-[30px] items-end gap-1 max-md:hidden" aria-hidden="true">
+        <span class="mr-1 ml-auto flex h-7.5 items-end gap-1 max-md:hidden" aria-hidden="true">
           <span
             v-for="(v, i) in state.cpuHistory" :key="i"
             class="w-1 rounded-xs transition-[height] duration-400"
@@ -159,7 +159,7 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
       <UButton icon="i-lucide-plus" :label="t('overview.addProject')" class="ml-auto" :to="projectsPath" />
     </div>
     <div class="mt-3.5 flex flex-wrap gap-3">
-      <UInput v-model="q" icon="i-lucide-search" :placeholder="t('overview.filterPlaceholder')" class="w-full md:w-[300px]" :ui="{ base: 'bg-muted' }" />
+      <UInput v-model="q" icon="i-lucide-search" :placeholder="t('overview.filterPlaceholder')" class="w-full md:w-75" :ui="{ base: 'bg-muted' }" />
       <USelect v-model="type" :items="typeItems" class="w-40" />
     </div>
     <UTable
@@ -168,10 +168,10 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
     >
       <template #name-cell="{ row }">
         <div class="flex min-w-0 items-center gap-3 max-md:max-w-[44vw]">
-          <UIcon :name="domainIcon(row.original)" class="size-[18px] shrink-0 text-muted" />
+          <UIcon :name="domainIcon(row.original)" class="size-4.5 shrink-0 text-muted" />
           <div class="min-w-0">
-            <p class="truncate text-[13px] leading-[19px] font-medium text-highlighted">{{ row.original.name }}</p>
-            <p class="truncate text-[10px] leading-[15px] text-muted">
+            <p class="truncate text-[13px] leading-4.75 font-medium text-highlighted">{{ row.original.name }}</p>
+            <p class="truncate text-[10px] leading-3.75 text-muted">
               {{ row.original.kind === 'proxy' ? row.original.target : row.original.kind === 'alias' ? t('overview.aliasOf', { name: row.original.aliasOf }) : servedPath(row.original) }}
             </p>
           </div>
@@ -183,7 +183,7 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
       </template>
       <template #status-cell="{ row }"><StatusDot :value="domainStatus(row.original)" /></template>
       <template #https-cell>
-        <span class="inline-flex items-center gap-2 text-muted"><UIcon name="i-lucide-lock" class="size-[15px] text-primary" />{{ t('overview.valid') }}</span>
+        <span class="inline-flex items-center gap-2 text-muted"><UIcon name="i-lucide-lock" class="size-3.75 text-primary" />{{ t('overview.valid') }}</span>
       </template>
       <template #actions-cell="{ row }">
         <div class="flex items-center gap-5">
@@ -209,10 +209,10 @@ const statCard = { body: 'p-0 sm:p-0 h-[112px] px-[15px] py-[13px] sm:px-[15px] 
     </div>
     <div class="grid gap-x-4 gap-y-3 md:grid-cols-2 xl:grid-cols-3 *:min-w-0">
       <RouterLink v-for="s in infra" :key="s.name" :to="s.to" class="group">
-        <UCard class="h-[82px] transition-colors group-hover:border-accented" :ui="{ body: 'p-0 sm:p-0 relative flex gap-3 px-3.5 pt-3.5 sm:px-3.5 sm:pt-3.5' }">
-          <span class="grid size-[34px] shrink-0 place-items-center rounded-lg bg-muted text-muted"><UIcon :name="s.icon" class="size-[18px]" /></span>
+        <UCard class="h-20.5 transition-colors group-hover:border-accented" :ui="{ body: 'p-0 sm:p-0 relative flex gap-3 px-3.5 pt-3.5 sm:px-3.5 sm:pt-3.5' }">
+          <span class="grid size-8.5 shrink-0 place-items-center rounded-lg bg-muted text-muted"><UIcon :name="s.icon" class="size-4.5" /></span>
           <div class="min-w-0">
-            <p class="-mt-0.5 text-[13px] leading-[19px] font-semibold text-highlighted">{{ s.name }}</p>
+            <p class="-mt-0.5 text-[13px] leading-4.75 font-semibold text-highlighted">{{ s.name }}</p>
             <p class="mt-0.5 truncate fm-hint">{{ s.desc }}</p>
             <p class="mt-1.5 truncate text-[11px] font-medium" :class="!s.up ? 'text-error' : s.warn ? 'text-warning' : 'text-primary'">{{ s.up ? s.meta : t('overview.infra.stopped') }}</p>
           </div>
