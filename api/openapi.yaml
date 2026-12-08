@@ -132,6 +132,87 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
 
+  /api/v1/push:
+    get:
+      tags: [daemon]
+      summary: Public key of the update notifications (Web Push)
+      description: |
+        The VAPID public key of this daemon, the `applicationServerKey` a browser subscribes with
+        (`PushManager.subscribe`). Generated at the first request, then kept. The installed dashboard
+        subscribes to the notifications of a new release of the daemon: the daemon looks up the releases
+        every hour and announces a new one once, through the push service of each browser.
+      responses:
+        "200":
+          description: The public key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PushInfo" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503":
+          description: This daemon sends no notifications (it does not look up the releases, or keeps no sessions).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/push/subscribe:
+    post:
+      tags: [daemon]
+      summary: Subscribe this browser to the update notifications
+      description: |
+        Stores the push subscription of the browser of the session, replacing an earlier one of the same
+        session. The subscription goes with its session: revoked or expired, the browser is no longer
+        notified. Only the push services of the browsers are accepted (Chrome, Firefox, Safari, Edge).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PushSubscription" }
+      responses:
+        "200":
+          description: Subscribed.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/Error" }
+        "403":
+          description: The request carries no session of the dashboard.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503":
+          description: This daemon sends no notifications.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /api/v1/push/unsubscribe:
+    post:
+      tags: [daemon]
+      summary: Unsubscribe a browser from the update notifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint]
+              properties:
+                endpoint: { type: string, description: The endpoint of the subscription. }
+      responses:
+        "200":
+          description: Unsubscribed (also when it was not subscribed).
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503":
+          description: This daemon sends no notifications.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /api/v1/status:
     get:
       tags: [stack]
@@ -1466,7 +1547,8 @@ components:
           items: { type: string }
           description: >-
             The capabilities of this daemon, to test before using them: `dashboard` (it serves the pages),
-            `update` (GET /api/v1/update looks up the releases), `docker` (it drives the stack and its
+            `update` (GET /api/v1/update looks up the releases), `push` (it sends the update notifications of
+            the installed dashboard, /api/v1/push), `docker` (it drives the stack and its
             containers), `pairing` (POST /api/v1/auth/pairing and POST /api/v1/auth/pair). Unknown values are to
             be ignored.
 
@@ -2288,6 +2370,23 @@ components:
         error:
           type: string
           description: The failure of the last lookup, when this answer comes from an earlier one.
+
+    PushInfo:
+      type: object
+      required: [public_key]
+      properties:
+        public_key:
+          type: string
+          description: The VAPID public key (uncompressed P-256 point, base64url), the `applicationServerKey`.
+
+    PushSubscription:
+      type: object
+      required: [endpoint, p256dh, auth]
+      description: The `PushSubscription` of a browser (`toJSON()`), its keys flattened.
+      properties:
+        endpoint: { type: string, description: The address of the push service for this browser. }
+        p256dh: { type: string, description: The public key of the browser (base64url). }
+        auth: { type: string, description: The authentication secret (base64url). }
 
     ReleaseNotes:
       type: object

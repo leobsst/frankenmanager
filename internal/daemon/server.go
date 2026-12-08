@@ -80,6 +80,7 @@ type Server struct {
 	streams   streamSet
 	remote    remoteListener
 	updates   updateCache
+	push      pushState
 }
 
 // accessRefresh is how often the access settings are read again.
@@ -126,6 +127,9 @@ func (s *Server) Serve(ctx context.Context, socket, local, dashboard net.Listene
 	go s.Queue.Run(ctx)
 	if s.Backend != nil {
 		go s.watchContainers(ctx)
+	}
+	if s.pushAvailable() {
+		go s.watchReleases(ctx)
 	}
 	s.mu.Lock()
 	s.serveCtx = ctx

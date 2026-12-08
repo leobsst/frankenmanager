@@ -106,5 +106,11 @@
   "Deny": "Refuser",
   "This sign-in request is over: ask again.": "Cette demande de connexion est terminée : redemandez.",
   "The sign-in request was denied on this machine.": "La demande de connexion a été refusée sur cette machine.",
-  "The sign-in request could not be shown on this machine: sign in with the password, or run 'frankenmanager dashboard'.": "La demande de connexion n'a pas pu être affichée sur cette machine : connectez-vous avec le mot de passe, ou lancez 'frankenmanager dashboard'."
+  "The sign-in request could not be shown on this machine: sign in with the password, or run 'frankenmanager dashboard'.": "La demande de connexion n'a pas pu être affichée sur cette machine : connectez-vous avec le mot de passe, ou lancez 'frankenmanager dashboard'.",
+  "Update notifications are not available here.": "Les notifications de mise à jour ne sont pas disponibles ici.",
+  "Sign in to the dashboard to receive its notifications.": "Connectez-vous au dashboard pour recevoir ses notifications.",
+  "This browser's push subscription is not supported.": "L'abonnement aux notifications de ce navigateur n'est pas pris en charge.",
+  "FrankenManager %s is available": "FrankenManager %s est disponible",
+  "This machine runs version %s: open the dashboard to see what is new.": "Cette machine utilise la version %s : ouvrez le dashboard pour voir les nouveautés.",
+  "%s runs version %s: open the dashboard to see what is new.": "%s utilise la version %s : ouvrez le dashboard pour voir les nouveautés."
 }

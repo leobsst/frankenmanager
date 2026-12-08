@@ -165,6 +165,16 @@ var schema = []string{
 		value TEXT NOT NULL,
 		updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 	)`,
+	// The browsers subscribed to the update notifications (Web Push), each
+	// by the session that subscribed it: they go with it. Times in Unix
+	// seconds. Unknown to earlier releases
+	`CREATE TABLE IF NOT EXISTS push_subscriptions (
+		endpoint TEXT PRIMARY KEY,
+		p256dh TEXT NOT NULL,
+		auth TEXT NOT NULL,
+		session_id TEXT NOT NULL,
+		created INTEGER NOT NULL
+	)`,
 }
 
 // Open opens path, creating the file and the missing tables.
@@ -788,4 +798,55 @@ func (s *Store) AccessLog(limit int) ([]AccessEntry, error) {
 		e.At = time.Unix(at, 0).UTC()
 		return e, err
 	})
+}
+
+// --- Push subscriptions ------------------------------------------------------
+
+// Settings of the update notifications (Web Push): the VAPID key of the
+// daemon, and the last version announced.
+const (
+	SettingPushKey      = "push_vapid_key"
+	SettingPushNotified = "push_notified_version"
+)
+
+// PushSubscription is a browser subscribed to the update notifications.
+type PushSubscription struct {
+	Endpoint  string
+	P256dh    string
+	Auth      string
+	SessionID string
+}
+
+// AddPushSubscription stores a subscription, or gives an existing one its
+// new keys and session. A session is one browser, which has one
+// subscription: the earlier ones of the session are replaced.
+func (s *Store) AddPushSubscription(sub PushSubscription, at time.Time) error {
+	return s.inTx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec("DELETE FROM push_subscriptions WHERE session_id = ? AND endpoint <> ?", sub.SessionID, sub.Endpoint); err != nil {
+			return err
+		}
+		_, err := tx.Exec("INSERT INTO push_subscriptions (endpoint, p256dh, auth, session_id, created) VALUES (?, ?, ?, ?, ?) "+
+			"ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, session_id = excluded.session_id",
+			sub.Endpoint, sub.P256dh, sub.Auth, sub.SessionID, at.Unix())
+		return err
+	})
+}
+
+// RemovePushSubscription forgets a subscription.
+func (s *Store) RemovePushSubscription(endpoint string) error {
+	_, err := s.db.Exec("DELETE FROM push_subscriptions WHERE endpoint = ?", endpoint)
+	return err
+}
+
+// PushSubscriptions returns the subscriptions whose session is still valid,
+// once those of the revoked or expired sessions are removed.
+func (s *Store) PushSubscriptions() ([]PushSubscription, error) {
+	if _, err := s.db.Exec("DELETE FROM push_subscriptions WHERE session_id NOT IN (SELECT id FROM dashboard_sessions)"); err != nil {
+		return nil, err
+	}
+	return queryList(s.db, "SELECT endpoint, p256dh, auth, session_id FROM push_subscriptions",
+		func(r *sql.Rows) (PushSubscription, error) {
+			var sub PushSubscription
+			return sub, r.Scan(&sub.Endpoint, &sub.P256dh, &sub.Auth, &sub.SessionID)
+		})
 }

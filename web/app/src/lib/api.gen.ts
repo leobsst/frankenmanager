@@ -153,6 +153,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public key of the update notifications (Web Push)
+         * @description The VAPID public key of this daemon, the `applicationServerKey` a browser subscribes with
+         *     (`PushManager.subscribe`). Generated at the first request, then kept. The installed dashboard
+         *     subscribes to the notifications of a new release of the daemon: the daemon looks up the releases
+         *     every hour and announces a new one once, through the push service of each browser.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The public key. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushInfo"];
+                    };
+                };
+                500: components["responses"]["Error"];
+                /** @description This daemon sends no notifications (it does not look up the releases, or keeps no sessions). */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Subscribe this browser to the update notifications
+         * @description Stores the push subscription of the browser of the session, replacing an earlier one of the same
+         *     session. The subscription goes with its session: revoked or expired, the browser is no longer
+         *     notified. Only the push services of the browsers are accepted (Chrome, Firefox, Safari, Edge).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PushSubscription"];
+                };
+            };
+            responses: {
+                /** @description Subscribed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                400: components["responses"]["Error"];
+                /** @description The request carries no session of the dashboard. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                500: components["responses"]["Error"];
+                /** @description This daemon sends no notifications. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unsubscribe a browser from the update notifications */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description The endpoint of the subscription. */
+                        endpoint: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Unsubscribed (also when it was not subscribed). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                400: components["responses"]["Error"];
+                500: components["responses"]["Error"];
+                /** @description This daemon sends no notifications. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/status": {
         parameters: {
             query?: never;
@@ -3042,7 +3213,7 @@ export interface components {
              * @enum {string}
              */
             api: "v1";
-            /** @description The capabilities of this daemon, to test before using them: `dashboard` (it serves the pages), `update` (GET /api/v1/update looks up the releases), `docker` (it drives the stack and its containers), `pairing` (POST /api/v1/auth/pairing and POST /api/v1/auth/pair). Unknown values are to be ignored. */
+            /** @description The capabilities of this daemon, to test before using them: `dashboard` (it serves the pages), `update` (GET /api/v1/update looks up the releases), `push` (it sends the update notifications of the installed dashboard, /api/v1/push), `docker` (it drives the stack and its containers), `pairing` (POST /api/v1/auth/pairing and POST /api/v1/auth/pair). Unknown values are to be ignored. */
             features: string[];
         };
         Operation: {
@@ -3685,6 +3856,19 @@ export interface components {
             checked_at: string;
             /** @description The failure of the last lookup, when this answer comes from an earlier one. */
             error?: string;
+        };
+        PushInfo: {
+            /** @description The VAPID public key (uncompressed P-256 point, base64url), the `applicationServerKey`. */
+            public_key: string;
+        };
+        /** @description The `PushSubscription` of a browser (`toJSON()`), its keys flattened. */
+        PushSubscription: {
+            /** @description The address of the push service for this browser. */
+            endpoint: string;
+            /** @description The public key of the browser (base64url). */
+            p256dh: string;
+            /** @description The authentication secret (base64url). */
+            auth: string;
         };
         ReleaseNotes: {
             /** @example 0.13.1 */
