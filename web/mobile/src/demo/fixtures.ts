@@ -48,6 +48,8 @@ const ROWS: Row[] = [
   ['MYSQL_MAX_ALLOWED_PACKET', '512M', '512M', 'Maximum packet size of MariaDB and MySQL', undefined, false, 'recreate'],
   ['POSTGRES_VERSION', '16', '16', 'PostgreSQL image version', undefined, false, 'recreate'],
   ['POSTGRES_PORT', '5432', '5432', 'PostgreSQL port', undefined, false, 'recreate'],
+  ['PMA_ENABLED', 'true', 'true', 'Run phpMyAdmin when MariaDB or MySQL is enabled (dev only)', B, false, 'live'],
+  ['PGADMIN_ENABLED', 'false', 'true', 'Run pgAdmin when PostgreSQL is enabled (dev only)', B, false, 'live'],
   ['PMA_PORT', '8080', '8080', 'phpMyAdmin port (dev only)', undefined, false, 'recreate'],
   ['DASHBOARD_PORT', '9081', '9081', 'Port of the dashboard API (frankenmanager daemon), on 127.0.0.1', undefined, false, 'now'],
   ['DASHBOARD_ACCESS', 'lan', 'local', 'Who reaches the dashboard: local (this machine), lan (also the local networks) or internet (also any address); lan and internet need DASHBOARD_PASSWORD', ['local', 'lan', 'internet'], false, 'daemon'],

@@ -19,7 +19,9 @@ type Host = Schema<'Host'>
 type Operation = Schema<'Operation'>
 type ServiceName = Schema<'Service'>['name']
 
-const SERVICE_KEYS: Record<ServiceName, string> = { dns: 'DNS_SERVER', redis: 'REDIS_ENABLED', s3: 'S3_ENABLED', soketi: 'SOKETI_ENABLED' }
+const SERVICE_KEYS: Record<ServiceName, string> = {
+  dns: 'DNS_SERVER', redis: 'REDIS_ENABLED', s3: 'S3_ENABLED', soketi: 'SOKETI_ENABLED', phpmyadmin: 'PMA_ENABLED', pgadmin: 'PGADMIN_ENABLED',
+}
 
 function createWorld() {
   return {
@@ -305,7 +307,7 @@ function get(path: string, q: URLSearchParams): unknown {
       const re = glob(q.get('pattern') ?? '*')
       return { cursor: '0', keys: world.redisKeys.filter((k) => re.test(k.name)) }
     }
-    case '/api/v1/databases': return { servers: world.servers.map((s) => ({ ...s, running: isUp(s.container) })), admin_url: '' }
+    case '/api/v1/databases': return { servers: world.servers.map((s) => ({ ...s, running: isUp(s.container) })), admin_urls: {} }
     case '/api/v1/s3': return { enabled: enabled('s3'), domain: 's3.frankenmanager.test', app_endpoint: 'http://franken_s3_gateway:3900', region: world.settings.S3_REGION ?? 'us-east-1', access_key_id: world.settings.S3_ACCESS_KEY_ID ?? '' }
     case '/api/v1/s3/buckets': return world.buckets.map(bucketInfo)
     case '/api/v1/s3/keys': return world.keys.map(({ secret: _secret, ...k }) => k)

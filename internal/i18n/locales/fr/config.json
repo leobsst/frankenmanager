@@ -29,7 +29,7 @@
   "'%s' runs %s, found first in PATH.": "« %s » lance %s, trouvé en premier dans le PATH.",
   "Shell completion: reload it (see 'frankenmanager completion --help') to complete '%s' too.": "Complétion du shell : rechargez-la (voir « frankenmanager completion --help ») pour compléter aussi « %s ».",
   "Alias '%s' not installed: %v": "Alias « %s » non installé : %v",
-  "Turn an optional service (dns, redis, s3, soketi) on or off, live.": "Activer ou désactiver un service optionnel (dns, redis, s3, soketi), à chaud.",
+  "Turn an optional service (dns, pgadmin, phpmyadmin, redis, s3, soketi) on or off, live.": "Activer ou désactiver un service optionnel (dns, pgadmin, phpmyadmin, redis, s3, soketi), à chaud.",
   "Turn an optional service on or off, live.\n\nWhen the server runs, the service is started or stopped at once, without\nrestarting anything else. Otherwise, the change applies on the next start.\n\nACTION: enable, disable, or status.\nNAME:   %s (status: all when omitted).\n\nExamples:\n    frankenmanager service enable redis    # Start a Redis server\n    frankenmanager service enable s3       # Start a Garage S3 server\n    frankenmanager service disable dns     # Stop the LAN DNS server\n    frankenmanager service status          # Show every optional service": "Activer ou désactiver un service optionnel, à chaud.\n\nQuand le serveur tourne, le service est démarré ou arrêté immédiatement, sans\nrien redémarrer d'autre. Sinon, la modification s'applique au prochain démarrage.\n\nACTION : enable, disable ou status.\nNAME :   %s (status : tous s'il est omis).\n\nExemples :\n    frankenmanager service enable redis    # Démarrer un serveur Redis\n    frankenmanager service enable s3       # Démarrer un serveur S3 Garage\n    frankenmanager service disable dns     # Arrêter le serveur DNS du réseau local\n    frankenmanager service status          # Afficher tous les services optionnels",
   "Missing argument 'ACTION'.": "Argument « ACTION » manquant.",
   "Missing argument 'NAME'.": "Argument « NAME » manquant.",
@@ -133,5 +133,9 @@
   "Certificate (PEM file) of the remote access; generated with mkcert when empty": "Certificat (fichier PEM) de l'accès distant ; généré avec mkcert s'il est vide",
   "Private key (PEM file) of DASHBOARD_TLS_CERT": "Clé privée (fichier PEM) de DASHBOARD_TLS_CERT",
   "Domain of the pairing QR code link, the one the mobile app was built for (PAIR_HOST)": "Domaine du lien du QR code d'appairage, celui pour lequel l'app mobile a été compilée (PAIR_HOST)",
-  "not a domain name (without https://, port or path)": "ce n'est pas un nom de domaine (sans https://, port ni chemin)"
+  "not a domain name (without https://, port or path)": "ce n'est pas un nom de domaine (sans https://, port ni chemin)",
+  "Run phpMyAdmin when MariaDB or MySQL is enabled (dev only)": "Lancer phpMyAdmin quand MariaDB ou MySQL est activé (dev uniquement)",
+  "Run pgAdmin when PostgreSQL is enabled (dev only)": "Lancer pgAdmin quand PostgreSQL est activé (dev uniquement)",
+  "pgAdmin only runs in development, with PostgreSQL in DB_ENGINES.": "pgAdmin ne tourne qu'en développement, avec PostgreSQL dans DB_ENGINES.",
+  "phpMyAdmin only runs in development, with MariaDB or MySQL in DB_ENGINES.": "phpMyAdmin ne tourne qu'en développement, avec MariaDB ou MySQL dans DB_ENGINES."
 }

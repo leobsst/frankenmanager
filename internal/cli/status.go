@@ -138,6 +138,8 @@ func (a *app) status(ctx context.Context) (err error) {
 	for _, name := range docker.AllContainers(docker.Containers{
 		DBEngines:  e.DBEngines(),
 		Production: e.IsProduction(),
+		PHPMyAdmin: e.PHPMyAdminEnabled(),
+		PGAdmin:    e.PGAdminEnabled(),
 		Redis:      e.RedisEnabled(),
 		Websocket:  e.SoketiEnabled(),
 		S3:         e.S3Enabled(),

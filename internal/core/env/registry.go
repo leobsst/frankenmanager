@@ -142,11 +142,21 @@ func (d Definition) canonical(value string) string {
 // Services are the optional services that can be turned on and off live,
 // with their key.
 var Services = map[string]string{
-	"dns":    "DNS_SERVER",
-	"redis":  "REDIS_ENABLED",
-	"soketi": "SOKETI_ENABLED",
-	"s3":     s3.EnabledKey,
+	"dns":        "DNS_SERVER",
+	"redis":      "REDIS_ENABLED",
+	"soketi":     "SOKETI_ENABLED",
+	"s3":         s3.EnabledKey,
+	"phpmyadmin": PMAEnabledKey,
+	"pgadmin":    PGAdminEnabledKey,
 }
+
+// PMAEnabledKey and PGAdminEnabledKey turn phpMyAdmin and pgAdmin on or
+// off. On by default; each also needs its database engine in DB_ENGINES,
+// and neither runs in production.
+const (
+	PMAEnabledKey     = "PMA_ENABLED"
+	PGAdminEnabledKey = "PGADMIN_ENABLED"
+)
 
 // LanguageKey is the key of the language of the CLI messages.
 const LanguageKey = "CLI_LANGUAGE"
@@ -360,6 +370,10 @@ func buildDefinitions() []Definition {
 		{Key: "POSTGRES_PASSWORD", Description: i18n.N("PostgreSQL password (generated on start when empty)"),
 			Secret: true, Apply: ApplyRecreate},
 		{Key: "POSTGRES_PORT", Description: i18n.N("PostgreSQL port"), Default: static("5432"), Validate: validatePort, Apply: ApplyRecreate},
+		{Key: PMAEnabledKey, Description: i18n.N("Run phpMyAdmin when MariaDB or MySQL is enabled (dev only)"),
+			Default: static("true"), Values: booleans, Apply: ApplyLive, Service: "phpmyadmin"},
+		{Key: PGAdminEnabledKey, Description: i18n.N("Run pgAdmin when PostgreSQL is enabled (dev only)"),
+			Default: static("true"), Values: booleans, Apply: ApplyLive, Service: "pgadmin"},
 		{Key: "PMA_PORT", Description: i18n.N("phpMyAdmin port (dev only)"), Default: static("8080"), Validate: validatePort, Apply: ApplyRecreate},
 		{Key: "PGADMIN_PORT", Description: i18n.N("pgAdmin port (dev only)"), Default: static("8081"), Validate: validatePort, Apply: ApplyRecreate},
 		{Key: DashboardPortKey, Description: i18n.N("Port of the dashboard API (frankenmanager daemon), on 127.0.0.1"),

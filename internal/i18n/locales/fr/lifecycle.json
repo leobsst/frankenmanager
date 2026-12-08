@@ -132,5 +132,6 @@
   "  Static: %s": "  Statique : %s",
   "The default projects directory does not exist: %s (create it or run frankenmanager configuration set DEFAULT_PROJECT_PATH <path>)": "Le dossier de projets par défaut n'existe pas : %s (créez-le ou lancez frankenmanager configuration set DEFAULT_PROJECT_PATH <path>)",
   "Giving the files of the reverse proxy back to the user...": "Restitution des fichiers du proxy inverse à l'utilisateur...",
-  "The reverse proxy now runs as the user and cannot write files that belong to root (%v). Fix it with: sudo chown -R %s %s": "Le proxy inverse tourne désormais avec les droits de l'utilisateur et ne peut pas écrire dans des fichiers appartenant à root (%v). Corrigez avec : sudo chown -R %s %s"
+  "The reverse proxy now runs as the user and cannot write files that belong to root (%v). Fix it with: sudo chown -R %s %s": "Le proxy inverse tourne désormais avec les droits de l'utilisateur et ne peut pas écrire dans des fichiers appartenant à root (%v). Corrigez avec : sudo chown -R %s %s",
+  "phpMyAdmin is not running: it needs PMA_ENABLED=true and MariaDB or MySQL in DB_ENGINES (development only).": "phpMyAdmin ne tourne pas : il faut PMA_ENABLED=true et MariaDB ou MySQL dans DB_ENGINES (développement uniquement)."
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/leobsst/frankenmanager/internal/core/compose"
 	"github.com/leobsst/frankenmanager/internal/core/databases"
+	"github.com/leobsst/frankenmanager/internal/core/dbadmin"
 	"github.com/leobsst/frankenmanager/internal/core/events"
 	"github.com/leobsst/frankenmanager/internal/core/redis"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -147,8 +148,12 @@ func databaseService(ws *Workspace, log events.Log) *databases.Service {
 // answers.
 type DatabasesState struct {
 	Servers []databases.Server `json:"servers"`
-	// AdminURL is phpMyAdmin or pgAdmin (development) as the requester
-	// reaches it, "" without or when out of its reach (see dbAdminURL)
+	// AdminURLs are phpMyAdmin and pgAdmin (development, when they run) as
+	// the requester reaches them, by service (phpmyadmin, pgadmin); those
+	// out of its reach are left out (see dbAdminURL)
+	AdminURLs map[string]string `json:"admin_urls,omitempty"`
+	// AdminURL is the first of AdminURLs, phpMyAdmin first (kept for the
+	// clients reading it)
 	AdminURL string `json:"admin_url,omitempty"`
 }
 
@@ -162,33 +167,39 @@ func (s *Server) databases(w http.ResponseWriter, r *http.Request) {
 		if host == "" && s.LANIP != nil {
 			host = s.LANIP()
 		}
-		return DatabasesState{
-			Servers:  servers,
-			AdminURL: dbAdminURL(ws.Env.DBAdminPort(), ws.Env.ServicesExposed(), requesterOf(r).remote, host),
-		}, nil
+		res := DatabasesState{Servers: servers}
+		for _, a := range dbadmin.Sites(ws.Env) {
+			u := dbAdminURL(a, ws.Env.ServicesExposed(), requesterOf(r).remote, host)
+			if u == "" {
+				continue
+			}
+			if res.AdminURLs == nil {
+				res.AdminURLs = map[string]string{}
+				res.AdminURL = u
+			}
+			res.AdminURLs[a.Service] = u
+		}
+		return res, nil
 	})
 }
 
-// dbAdminURL is the address of the database admin UI listening on port
-// (see env.DBAdminPort, "" for none) for a requester of this machine or,
-// when remote, of another device that reached it at host.
+// dbAdminURL is the address of the database admin UI a for a requester of
+// this machine or, when remote, of another device that reached it at host.
 //
-// On this machine, the reverse proxy serves it at https://localhost. That
-// name is the device itself anywhere else, and phpMyAdmin and pgAdmin have
-// no name of their own behind the reverse proxy (nor in the LAN DNS
-// server): another device reaches them on their port only, at the address
-// it reaches this machine at, and only when EXPOSE_SERVICES publishes that
-// port beyond 127.0.0.1. Otherwise there is no address to give: "".
-func dbAdminURL(port string, exposed, remote bool, host string) string {
+// On this machine, the reverse proxy serves it at its own name
+// (https://phpmyadmin.frankenmanager.test, https://pgadmin.frankenmanager.test),
+// to loopback clients only and without a record of the LAN DNS server:
+// another device reaches it on its port only, at the address it reaches
+// this machine at, and only when EXPOSE_SERVICES publishes that port beyond
+// 127.0.0.1. Otherwise there is no address to give: "".
+func dbAdminURL(a dbadmin.Site, exposed, remote bool, host string) string {
 	switch {
-	case port == "":
-		return ""
 	case !remote:
-		return "https://localhost"
+		return a.URL()
 	case !exposed || host == "":
 		return ""
 	}
-	return "http://" + net.JoinHostPort(host, port)
+	return "http://" + net.JoinHostPort(host, a.Port)
 }
 
 func (s *Server) createDatabase(w http.ResponseWriter, r *http.Request) {

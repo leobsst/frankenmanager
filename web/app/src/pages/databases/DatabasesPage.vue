@@ -37,8 +37,18 @@ const dropUser = ref<DbUser | null>(null)
 // Container and port of each engine (the daemon's defaults when unset).
 const CONTAINERS: Record<Db['engine'], string> = { MariaDB: 'franken_mariadb', MySQL: 'franken_mysql', PostgreSQL: 'franken_postgresql' }
 const port = (e: Db['engine']) => ({ MariaDB: state.config.DB_PORT || '3306', MySQL: state.config.MYSQL_PORT || '3307', PostgreSQL: state.config.POSTGRES_PORT || '5432' })[e]
-/** Administration apps of the engines of the machine: phpMyAdmin (MariaDB, MySQL), pgAdmin (PostgreSQL). */
-const adminApps = computed(() => [...new Set(dbEngines.value.map((e) => (e === 'PostgreSQL' ? 'pgAdmin' : 'phpMyAdmin')))].join(' · '))
+/** Administration app of an engine: phpMyAdmin (MariaDB, MySQL), pgAdmin (PostgreSQL). */
+const adminService = (e: Db['engine']) => (e === 'PostgreSQL' ? 'pgadmin' : 'phpmyadmin')
+const ADMIN_APPS = { phpmyadmin: 'phpMyAdmin', pgadmin: 'pgAdmin' } as const
+/**
+ * Its URL provided by the daemon (dev only, when it runs: PMA_ENABLED, PGADMIN_ENABLED), empty: no admin interface to
+ * open. Never in the mobile app (shell.dbAdmin), even when the daemon publishes its port (EXPOSE_SERVICES).
+ */
+const adminUrl = (e: Db['engine']) => (shell.dbAdmin ? state.adminUrls[adminService(e)] ?? '' : '')
+/** Administration apps of the engines of the machine, with their URL. */
+const admins = computed(() => [...new Set(dbEngines.value.map(adminService))]
+  .map((s) => ({ app: ADMIN_APPS[s], url: shell.dbAdmin ? state.adminUrls[s] ?? '' : '' }))
+  .filter((a) => a.url))
 const up = (e?: Db['engine']) => !!e && state.containers.find((c) => c.id === CONTAINERS[e])?.status === 'running'
 /** Databases per engine of the machine: « 3 MariaDB · 1 PostgreSQL » (MySQL counted as such, not as PostgreSQL). */
 const perEngine = computed(() => dbEngines.value.map((e) => `${state.databases.filter((d) => d.engine === e).length} ${e}`).join(' · '))
@@ -165,17 +175,14 @@ const EXAMPLES = computed<IntegrationExample[]>(() => {
   ]
 })
 
-// phpMyAdmin or pgAdmin URL provided by the daemon (dev only); empty: no admin interface to open. Never in the mobile
-// app (shell.dbAdmin), even when the daemon publishes its port (EXPOSE_SERVICES).
-const adminUrl = computed(() => (shell.dbAdmin ? state.adminUrl : ''))
-const openAdmin = (_e: Db['engine']) => { const url = httpUrl(adminUrl.value); if (url) window.open(url, '_blank', 'noopener') }
+const openAdmin = (e: Db['engine']) => { const url = httpUrl(adminUrl(e)); if (url) window.open(url, '_blank', 'noopener') }
 
 function menuFor(d: Db): DropdownMenuItem[][] {
   const user = d.user || 'root'
   const url = `${d.engine === 'PostgreSQL' ? 'pgsql' : 'mysql'}://${user}@127.0.0.1:${port(d.engine)}/${d.name}`
   return [
     [
-      ...(adminUrl.value ? [{ label: t('databases.menu.openAdmin', { app: d.engine === 'MariaDB' ? 'phpMyAdmin' : 'pgAdmin' }), icon: 'i-lucide-external-link', onSelect: () => openAdmin(d.engine) }] : []),
+      ...(adminUrl(d.engine) ? [{ label: t('databases.menu.openAdmin', { app: ADMIN_APPS[adminService(d.engine)] }), icon: 'i-lucide-external-link', onSelect: () => openAdmin(d.engine) }] : []),
       { label: t('databases.menu.copyUrl'), icon: 'i-lucide-copy', onSelect: () => { navigator.clipboard?.writeText(url); toast('info', t('databases.copied'), url) } },
     ],
     [{ label: t('databases.dropDb.confirm'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => { drop.value = d } }],
@@ -240,7 +247,7 @@ const userColumns = computed<TableColumn<DbUser>[]>(() => [
           <p class="font-medium text-highlighted">{{ e }}</p>
           <p>{{ t('databases.conn.host') }} · <span class="font-mono">127.0.0.1:{{ port(e) }}</span></p>
         </div>
-        <p v-if="adminUrl && adminApps">{{ t('databases.conn.admin', { apps: adminApps, url: adminUrl }) }}</p>
+        <p v-for="a in admins" :key="a.app">{{ t('databases.conn.admin', { apps: a.app, url: a.url }) }}</p>
       </UCard>
       <IntegrationExamples
         v-if="EXAMPLES.length" :title="t('databases.integration.title')" :subtitle="t('databases.integration.subtitle')"
@@ -301,7 +308,7 @@ const userColumns = computed<TableColumn<DbUser>[]>(() => [
     </SideForm>
   </TwoColumns>
 
-  <InfoBanner>{{ t('databases.banner.system') }}<template v-if="adminUrl"> {{ t('databases.banner.admin', { url: adminUrl }) }}</template></InfoBanner>
+  <InfoBanner>{{ t('databases.banner.system') }}<template v-if="admins.length"> {{ t('databases.banner.admin', { admins: admins.map((a) => `${a.app} (${a.url})`).join(' · ') }) }}</template></InfoBanner>
   <ConfirmModal
     :open="!!drop"
     :eyebrow="t('databases.destructive')"

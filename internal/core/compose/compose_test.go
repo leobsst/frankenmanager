@@ -24,6 +24,8 @@ func TestBuildMatchesReference(t *testing.T) {
 		"dev_no_db_redis":  {PHPVersions: []string{"8.3"}, DBEngines: []string{}, Redis: true},
 	}
 	for name, o := range cases {
+		// The references predate PMA_ENABLED and PGADMIN_ENABLED: both on
+		o.PHPMyAdmin, o.PGAdmin = true, true
 		t.Run(name, func(t *testing.T) {
 			want, err := os.ReadFile(filepath.Join("testdata", name+".yml"))
 			if err != nil {
@@ -42,9 +44,10 @@ func TestWritePHPMyAdminConfigInDevelopmentOnly(t *testing.T) {
 		o    Options
 		want bool
 	}{
-		{"dev mariadb", Options{}, true},
-		{"dev postgresql only", Options{DBEngines: []string{"postgresql"}}, false},
-		{"prod mariadb", Options{Production: true}, false},
+		{"dev mariadb", Options{PHPMyAdmin: true}, true},
+		{"dev mariadb, phpMyAdmin disabled", Options{}, false},
+		{"dev postgresql only", Options{DBEngines: []string{"postgresql"}, PHPMyAdmin: true}, false},
+		{"prod mariadb", Options{Production: true, PHPMyAdmin: true}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -110,5 +113,29 @@ func TestCaddyServiceStaticSites(t *testing.T) {
 		if strings.Contains(without, m) {
 			t.Errorf("unexpected %q without static sites", m)
 		}
+	}
+}
+
+func TestBuildLeavesOutDisabledAdminUIs(t *testing.T) {
+	all := []string{"postgresql", "mysql", "mariadb"}
+	for _, tc := range []struct {
+		name         string
+		o            Options
+		pma, pgadmin bool
+	}{
+		{"both", Options{DBEngines: all, PHPMyAdmin: true, PGAdmin: true}, true, true},
+		{"phpMyAdmin only", Options{DBEngines: all, PHPMyAdmin: true}, true, false},
+		{"pgAdmin only", Options{DBEngines: all, PGAdmin: true}, false, true},
+		{"none", Options{DBEngines: all}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := Build(tc.o)
+			if strings.Contains(got, "\n  phpmyadmin:\n") != tc.pma {
+				t.Errorf("phpmyadmin service: want %v", tc.pma)
+			}
+			if strings.Contains(got, "\n  pgadmin:\n") != tc.pgadmin {
+				t.Errorf("pgadmin service: want %v", tc.pgadmin)
+			}
+		})
 	}
 }

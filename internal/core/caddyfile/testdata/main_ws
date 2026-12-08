@@ -75,13 +75,13 @@ ext.test {
 	}
 }
 
-localhost {
-	tls /certs/localhost.pem /certs/localhost-key.pem
+pgadmin.frankenmanager.test {
+	tls /certs/pgadmin.frankenmanager.test.pem /certs/pgadmin.frankenmanager.test-key.pem
 	@notloopback not remote_ip 127.0.0.0/8 ::1
 	abort @notloopback
 	reverse_proxy 127.0.0.1:8081
 	log {
-		output file /var/log/caddy/localhost_access.log {
+		output file /var/log/caddy/pgadmin.frankenmanager_access.log {
 			roll_size 10mb
 			roll_keep 5
 			roll_keep_for 720h

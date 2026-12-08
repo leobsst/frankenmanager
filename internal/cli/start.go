@@ -160,6 +160,7 @@ func (a *app) start(ctx context.Context, domains []string, o startOptions) error
 	if s3.Enabled(e) {
 		a.logS3Endpoints(e)
 	}
+	a.logDBAdmins(e)
 	if dashboard != "" {
 		a.log.Info(i18n.Tf("Dashboard: %s", dashboard))
 	}

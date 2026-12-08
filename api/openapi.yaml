@@ -594,7 +594,7 @@ paths:
         - name: name
           in: path
           required: true
-          schema: { type: string, enum: [dns, redis, s3, soketi] }
+          schema: { type: string, enum: [dns, pgadmin, phpmyadmin, redis, s3, soketi] }
       requestBody:
         required: true
         content:
@@ -1702,7 +1702,7 @@ components:
       type: object
       required: [name, setting, enabled, state]
       properties:
-        name: { type: string, enum: [dns, redis, s3, soketi] }
+        name: { type: string, enum: [dns, pgadmin, phpmyadmin, redis, s3, soketi] }
         setting: { type: string, description: Its setting, e.g. `REDIS_ENABLED`. }
         enabled: { type: boolean }
         state:
@@ -1969,6 +1969,7 @@ components:
         enabled: { type: boolean }
         changed: { type: boolean, description: False when it was already in that state. }
         live: { type: boolean, description: Applied to the running stack; otherwise on the next start. }
+        idle: { type: boolean, description: "Enabled but not running: a database admin UI (pgadmin, phpmyadmin) without its engine in `DB_ENGINES`, or in production." }
 
     Setting:
       type: object
@@ -2209,14 +2210,22 @@ components:
                   properties:
                     name: { type: string }
                     host: { type: string, description: "MariaDB and MySQL: '%', localhost..." }
+        admin_urls:
+          type: object
+          description: >-
+            phpMyAdmin and pgAdmin (development only, when they run: `PMA_ENABLED`, `PGADMIN_ENABLED` and their engine
+            in `DB_ENGINES`), by service, as the caller can open them: `https://phpmyadmin.frankenmanager.test` and
+            `https://pgadmin.frankenmanager.test` on this machine (served by the reverse proxy to loopback clients
+            only); through the remote access, `http://<address of this machine>:<PMA_PORT or PGADMIN_PORT>`, the
+            address being the one the request was sent to, and only with `EXPOSE_SERVICES=true` (the ports are
+            otherwise bound to 127.0.0.1). An admin UI the caller cannot reach is left out; missing when none is.
+          properties:
+            phpmyadmin: { type: string }
+            pgadmin: { type: string }
         admin_url:
           type: string
-          description: >-
-            phpMyAdmin, or pgAdmin when PostgreSQL is the only engine (development only), as the caller can open it:
-            `https://localhost` on this machine (served by the reverse proxy); through the remote access,
-            `http://<address of this machine>:<PMA_PORT or PGADMIN_PORT>`, the address being the one the request was
-            sent to, and only with `EXPOSE_SERVICES=true` (the ports are otherwise bound to 127.0.0.1). Missing when
-            there is no admin UI (production, no database engine) or the caller cannot reach it.
+          deprecated: true
+          description: The first of `admin_urls`, phpMyAdmin first. Missing when `admin_urls` is.
 
     NamesRequest:
       type: object

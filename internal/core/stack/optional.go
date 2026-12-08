@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/leobsst/frankenmanager/internal/core/compose"
+	"github.com/leobsst/frankenmanager/internal/core/dbadmin"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
@@ -12,8 +13,8 @@ import (
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
-// OptionalServices are the optional services (dns, redis, s3, soketi), in
-// display order.
+// OptionalServices are the optional services (dns, pgadmin, phpmyadmin,
+// redis, s3, soketi), in display order.
 var OptionalServices = slices.Sorted(func(yield func(string) bool) {
 	for name := range env.Services {
 		if !yield(name) {
@@ -26,13 +27,31 @@ var OptionalServices = slices.Sorted(func(yield func(string) bool) {
 // services. The LAN DNS server is the background process, not a container.
 var composeServices = map[string][]string{
 	"redis": {"cache"}, "soketi": {"soketi"}, "s3": {s3.ComposeService, s3.GatewayService},
+	"phpmyadmin": {"phpmyadmin"}, "pgadmin": {"pgadmin"},
 }
 
 // serviceContainers maps a containerized optional service to its
 // containers, in stop order.
 var serviceContainers = map[string][]string{
 	"redis": {compose.RedisContainer}, "soketi": {soketi.ContainerName}, "s3": {s3.GatewayContainer, s3.ContainerName},
+	"phpmyadmin": {compose.PHPMyAdminContainer}, "pgadmin": {compose.PGAdminContainer},
 }
+
+// adminRuns reports whether the stack runs the database admin UI name
+// (phpmyadmin, pgadmin): enabled, in development, with its engine.
+// Always true for the other optional services.
+func adminRuns(e *env.Env, name string) bool {
+	switch name {
+	case "phpmyadmin":
+		return e.PHPMyAdminRuns()
+	case "pgadmin":
+		return e.PGAdminRuns()
+	}
+	return true
+}
+
+// isDBAdmin reports whether name is a database admin UI.
+func isDBAdmin(name string) bool { return name == "phpmyadmin" || name == "pgadmin" }
 
 // OptionalResult is what SetOptional or ApplyOptional did.
 type OptionalResult struct {
@@ -43,6 +62,9 @@ type OptionalResult struct {
 	// Live reports that the server runs and the change was applied; when
 	// false, it applies on the next start
 	Live bool `json:"live"`
+	// Idle reports a service enabled that does not run: a database admin
+	// UI without its engine, or in production
+	Idle bool `json:"idle,omitempty"`
 }
 
 // SetOptional turns an optional service on or off in the configuration,
@@ -68,7 +90,7 @@ func (s *Service) SetOptional(ctx context.Context, name string, on bool) (Option
 func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResult, error) {
 	e, st, d := s.Env, s.Store, s.Docker
 	on := e.Get(env.Services[name]) == "true"
-	res := OptionalResult{Name: name, On: on, Changed: true}
+	res := OptionalResult{Name: name, On: on, Changed: true, Idle: on && !adminRuns(e, name)}
 
 	running, err := IsRunning(ctx, d, st)
 	if err != nil || !running {
@@ -106,7 +128,9 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 	}
 
 	// The certificate, hosts entry and route of the services with a domain
-	domain := map[string]string{"soketi": soketi.Domain, "s3": s3.Domain}[name]
+	// (the admin UIs: no record of the LAN DNS server, see dbadmin)
+	domain := map[string]string{"soketi": soketi.Domain, "s3": s3.Domain,
+		"phpmyadmin": dbadmin.PHPMyAdminDomain, "pgadmin": dbadmin.PGAdminDomain}[name]
 	switch {
 	case name == "dns" && on:
 		if err := dns.Sync(s.Dir, e, st); err != nil {
@@ -116,7 +140,7 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 	case domain != "":
 		h := s.Hosts
 		switch {
-		case on:
+		case on && !res.Idle:
 			certs, err := s.Certs(e.CertsDir(s.Dir))
 			if err != nil {
 				return OptionalResult{}, err
@@ -137,7 +161,7 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 		if err := WriteMain(e.ResolveDir("CADDY_DIR", "./caddy", s.Dir), e, st); err != nil {
 			return OptionalResult{}, err
 		}
-		if dns.Enabled(e) {
+		if dns.Enabled(e) && !isDBAdmin(name) {
 			if err := dns.Sync(s.Dir, e, st); err != nil {
 				return OptionalResult{}, err
 			}
@@ -150,6 +174,8 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 		s.Log.Step(i18n.Tf("Starting %s...", name))
 	case name == "dns":
 		s.Log.Step(i18n.Tf("Stopping %s...", name))
+	case res.Idle:
+		// Nothing to start: the compose file does not run it
 	case on:
 		s.Log.Step(i18n.Tf("Starting %s...", name))
 		if name == "s3" {

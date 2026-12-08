@@ -72,3 +72,11 @@ func TestRoot(t *testing.T) {
 		}
 	}
 }
+
+func TestHostRefusesLocalhost(t *testing.T) {
+	for name, ok := range map[string]bool{"myapp.test": true, "localhost": false, "LOCALHOST": false, "localhost.": false, "localhost.test": true} {
+		if err := Host(name); (err == nil) != ok {
+			t.Errorf("Host(%q) = %v", name, err)
+		}
+	}
+}

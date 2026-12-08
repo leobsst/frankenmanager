@@ -104,9 +104,14 @@ type Options struct {
 	PHPVersions []string // one FrankenPHP container each, in any order
 	Production  bool
 	DBEngines   []string // nil means ["mariadb"]
-	Redis       bool
-	Websocket   bool // Soketi
-	S3          bool // Garage
+	// PHPMyAdmin and PGAdmin run the admin UIs, in development only and
+	// with their engines: phpMyAdmin with MariaDB or MySQL, pgAdmin with
+	// PostgreSQL
+	PHPMyAdmin bool
+	PGAdmin    bool
+	Redis      bool
+	Websocket  bool // Soketi
+	S3         bool // Garage
 	// StaticSites makes the reverse proxy serve the static hosts: it
 	// mounts their site files and, read-only, the projects root
 	StaticSites bool
@@ -116,7 +121,7 @@ type Options struct {
 // with phpMyAdmin, its config override. It returns the compose file path.
 func Write(dataDir string, o Options) (string, error) {
 	o = o.withDefaults()
-	if !o.Production && len(PMAServers(o.DBEngines)) > 0 {
+	if o.phpMyAdminRuns() {
 		pma := filepath.Join(dataDir, PHPMyAdminConfigPath)
 		if err := os.MkdirAll(filepath.Dir(pma), 0o755); err != nil {
 			return "", err
@@ -127,6 +132,11 @@ func Write(dataDir string, o Options) (string, error) {
 	}
 	path := filepath.Join(dataDir, FileName)
 	return path, os.WriteFile(path, []byte(Build(o)), fileMode)
+}
+
+// phpMyAdminRuns reports whether the stack runs phpMyAdmin.
+func (o Options) phpMyAdminRuns() bool {
+	return o.PHPMyAdmin && !o.Production && len(PMAServers(o.DBEngines)) > 0
 }
 
 func (o Options) withDefaults() Options {
@@ -142,7 +152,7 @@ func Build(o Options) string {
 	versions := slices.Sorted(slices.Values(o.PHPVersions))
 
 	lines := []string{"services:"}
-	lines = append(lines, dbServices(o.DBEngines, o.Production)...)
+	lines = append(lines, dbServices(o)...)
 	if o.Redis {
 		lines = append(lines, redisService(o.Production)...)
 	}
@@ -271,8 +281,10 @@ var dbEngines = map[string]dbEngine{
 }
 
 // dbServices returns the database services in DB_ENGINES order, pgAdmin
-// right after PostgreSQL and phpMyAdmin last (both in development only).
-func dbServices(engines []string, production bool) []string {
+// right after PostgreSQL and phpMyAdmin last (both when enabled, in
+// development only).
+func dbServices(o Options) []string {
+	engines, production := o.DBEngines, o.Production
 	var lines []string
 	for _, engine := range engines {
 		e, ok := dbEngines[engine]
@@ -324,11 +336,11 @@ func dbServices(engines []string, production bool) []string {
 		lines = append(lines, healthcheck(e.test, "30s")...)
 		lines = append(lines, "")
 
-		if engine == "postgresql" && !production {
+		if engine == "postgresql" && o.PGAdmin && !production {
 			lines = append(lines, pgAdminService()...)
 		}
 	}
-	if !production {
+	if o.phpMyAdminRuns() {
 		lines = append(lines, phpMyAdminService(engines)...)
 	}
 	return lines

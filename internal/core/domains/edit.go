@@ -422,7 +422,7 @@ func (s *Service) restoredHosts(names []string) (kept, rejected []string, err er
 		return nil, nil, err
 	}
 	for _, name := range names {
-		switch err := validate.Domain(name); {
+		switch err := validate.Host(name); {
 		case err != nil:
 			s.Log.Warning(i18n.Tf("Cannot restore '%s': %v", name, err))
 		case slices.Contains(taken, name):

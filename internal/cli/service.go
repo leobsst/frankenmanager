@@ -2,11 +2,13 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/leobsst/frankenmanager/internal/core/dbadmin"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
@@ -21,7 +23,7 @@ var serviceNames = stack.OptionalServices
 func newServiceCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "service ACTION [NAME]",
-		Short: i18n.T("Turn an optional service (dns, redis, s3, soketi) on or off, live."),
+		Short: i18n.T("Turn an optional service (dns, pgadmin, phpmyadmin, redis, s3, soketi) on or off, live."),
 		Long: i18n.Tf(`Turn an optional service on or off, live.
 
 When the server runs, the service is started or stopped at once, without
@@ -106,6 +108,10 @@ func (a *app) reportService(e *env.Env, res stack.OptionalResult) error {
 	case !res.Changed:
 		a.log.Info(i18n.Tf("Service %s is already disabled.", name))
 		return nil
+	case res.On && res.Idle:
+		a.log.Success(i18n.Tf("Service %s enabled.", name))
+		a.log.Warning(dbAdminIdle(name))
+		return nil
 	case !res.Live && res.On:
 		a.log.Success(i18n.Tf("Service %s enabled. It applies on the next start.", name))
 		return nil
@@ -135,8 +141,27 @@ func (a *app) reportService(e *env.Env, res stack.OptionalResult) error {
 		a.logS3Endpoints(e)
 	case "redis":
 		a.log.Info(i18n.Tf("Redis listening on 127.0.0.1:%s", e.Get("REDIS_PORT")))
+	case "phpmyadmin", "pgadmin":
+		a.logDBAdmins(e)
 	}
 	return nil
+}
+
+// logDBAdmins shows the address of the database admin UIs that run.
+func (a *app) logDBAdmins(e *env.Env) {
+	for _, s := range dbadmin.Sites(e) {
+		label := map[string]string{"phpmyadmin": "phpMyAdmin", "pgadmin": "pgAdmin"}[s.Service]
+		a.log.Info(fmt.Sprintf("%s: %s (127.0.0.1:%s)", label, s.URL(), s.Port))
+	}
+}
+
+// dbAdminIdle explains why the database admin UI name is enabled but does
+// not run.
+func dbAdminIdle(name string) string {
+	if name == "pgadmin" {
+		return i18n.T("pgAdmin only runs in development, with PostgreSQL in DB_ENGINES.")
+	}
+	return i18n.T("phpMyAdmin only runs in development, with MariaDB or MySQL in DB_ENGINES.")
 }
 
 // serviceStatus shows whether the services are enabled and running.

@@ -12,6 +12,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
 	"github.com/leobsst/frankenmanager/internal/core/compose"
 	"github.com/leobsst/frankenmanager/internal/core/dashboard"
+	"github.com/leobsst/frankenmanager/internal/core/dbadmin"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
 	"github.com/leobsst/frankenmanager/internal/core/env"
@@ -191,11 +192,20 @@ func WriteMain(caddyDir string, e *env.Env, s *store.Store) error {
 	}
 	return caddyfile.WriteMain(caddyDir, caddyfile.Main{
 		Domains: domains, Aliases: aliases, Proxies: proxies, Statics: statics,
-		DBAdminTarget: e.DBAdminTarget(), WebsocketTarget: soketi.Target(e),
+		DBAdmins: dbAdminUpstreams(e), WebsocketTarget: soketi.Target(e),
 		S3Target:         s3.ProxyTarget(e),
 		DashboardDomains: dashboard.Domains(e),
 		DashboardTarget:  net.JoinHostPort("127.0.0.1", e.Get(env.DashboardPortKey)),
 	})
+}
+
+// dbAdminUpstreams returns the database admin UIs the reverse proxy serves.
+func dbAdminUpstreams(e *env.Env) []caddyfile.Upstream {
+	var ups []caddyfile.Upstream
+	for _, a := range dbadmin.Sites(e) {
+		ups = append(ups, caddyfile.Upstream{Domain: a.Domain, Target: a.Target()})
+	}
+	return ups
 }
 
 // --- S3 ----------------------------------------------------------------------
@@ -378,6 +388,9 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 		var added []string
 		for _, name := range o.Domains {
 			if !slices.Contains(names, name) {
+				if err := validate.Host(name); err != nil {
+					return StartResult{}, err
+				}
 				added = append(added, name)
 				merged = append(merged, store.Domain{Name: name, PHPVersion: php})
 			}
@@ -475,9 +488,9 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 	if s3.Enabled(e) && !slices.Contains(all, s3.Domain) {
 		served = append(served, s3.Domain)
 	}
-	// The dashboard on this machine: a certificate and a hosts entry, never
-	// a record of the LAN DNS server
-	for _, d := range dashboard.Domains(e) {
+	// The dashboard and the database admin UIs on this machine: a
+	// certificate and a hosts entry, never a record of the LAN DNS server
+	for _, d := range slices.Concat(dashboard.Domains(e), dbadmin.Domains(e)) {
 		if !slices.Contains(served, d) {
 			served = append(served, d)
 		}
@@ -506,7 +519,7 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 	}
 	if err := caddyfile.WriteMain(caddyDir, caddyfile.Main{
 		Domains: merged, Aliases: aliasEntries, Proxies: proxies, Statics: statics,
-		DBAdminTarget: e.DBAdminTarget(), WebsocketTarget: soketi.Target(e),
+		DBAdmins: dbAdminUpstreams(e), WebsocketTarget: soketi.Target(e),
 		S3Target:         s3.ProxyTarget(e),
 		DashboardDomains: dashboard.Domains(e),
 		DashboardTarget:  net.JoinHostPort("127.0.0.1", e.Get(env.DashboardPortKey)),
@@ -618,6 +631,12 @@ func (s *Service) Stop(ctx context.Context) error {
 	}
 	// The S3 hosts, also when S3_ENABLED was turned off while running
 	RemoveS3Hosts(ctx, h, st)
+	// The admin UI hosts, also when turned off while running
+	for _, name := range dbadmin.AllDomains {
+		if found, err := h.HasEntry("127.0.0.1", name); err == nil && found {
+			_, _ = h.RemoveEntry(ctx, "127.0.0.1", name)
+		}
+	}
 	return nil
 }
 
@@ -670,7 +689,8 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 		if s3.Enabled(e) {
 			domains = append(domains, s3.Domain)
 		}
-		domains = append(domains, dashboard.Domains(e)...)
+		local := slices.Concat(dashboard.Domains(e), dbadmin.Domains(e))
+		domains = append(domains, local...)
 		s.Log.Break()
 		s.Log.Step(i18n.T("Generating SSL certificates..."))
 		// <CADDY_DIR>/certs, like the other commands, not CERTS_DIR
@@ -681,9 +701,10 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 		if err := certs.GenerateAll(ctx, domains, forceSSL, e.IsProduction()); err != nil {
 			return err
 		}
-		// The dashboard names, for a server started by a release without
-		// them: their hosts entries and their routes in the main Caddyfile
-		for _, name := range dashboard.Domains(e) {
+		// The dashboard and admin UI names, for a server started by a
+		// release without them: their hosts entries and their routes in the
+		// main Caddyfile
+		for _, name := range local {
 			if _, err := s.Hosts.AddEntry(ctx, "127.0.0.1", name); err != nil {
 				return err
 			}
@@ -731,6 +752,7 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 	if all {
 		d.RestartAll(ctx, docker.Containers{
 			PHPVersions: active, DBEngines: engines, Production: e.IsProduction(),
+			PHPMyAdmin: e.PHPMyAdminEnabled(), PGAdmin: e.PGAdminEnabled(),
 			Redis: redis, Websocket: websocket, S3: s3.Enabled(e),
 		})
 	} else {
@@ -752,6 +774,8 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 				s.Log.Warning(i18n.T("Redis is disabled: run 'frankenmanager service enable redis' to use it."))
 			case t == "soketi" && !websocket:
 				s.Log.Warning(i18n.T("Soketi is disabled: run 'frankenmanager service enable soketi' to use it."))
+			case t == "phpmyadmin" && !e.PHPMyAdminRuns():
+				s.Log.Warning(i18n.T("phpMyAdmin is not running: it needs PMA_ENABLED=true and MariaDB or MySQL in DB_ENGINES (development only)."))
 			case t == "s3" && !s3.Enabled(e):
 				s.Log.Warning(i18n.T("S3 is disabled: run 'frankenmanager service enable s3' to use it."))
 			case t == "s3":

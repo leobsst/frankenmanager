@@ -239,7 +239,7 @@ func TestStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, e.hostsFile, "127.0.0.1\tlocalhost\n127.0.0.1\tapp.test\n::1\t\tapp.test\n"+
-		"127.0.0.1\tvite.test\n127.0.0.1\tws.frankenmanager.test\n")
+		"127.0.0.1\tvite.test\n127.0.0.1\tws.frankenmanager.test\n127.0.0.1\tpgadmin.frankenmanager.test\n")
 	e.dns.running = true
 	e.docker.ps = running
 

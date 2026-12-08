@@ -236,22 +236,6 @@ func TestDBEngines(t *testing.T) {
 	}
 }
 
-func TestDBAdminTarget(t *testing.T) {
-	cases := map[string]string{
-		"":                                       "127.0.0.1:8080",
-		"PMA_PORT=9000\nDB_ENGINES=mysql":        "127.0.0.1:9000",
-		"DB_ENGINES=postgresql,mariadb":          "127.0.0.1:8080",
-		"DB_ENGINES=postgresql\nPGADMIN_PORT=82": "127.0.0.1:82",
-		"DB_ENGINES=postgresql":                  "127.0.0.1:8081",
-		"APP_ENV=prod":                           "",
-	}
-	for content, want := range cases {
-		if got := newEnv(t, content).DBAdminTarget(); got != want {
-			t.Errorf("%q: %q, want %q", content, got, want)
-		}
-	}
-}
-
 func TestResolveDirAndCertsDir(t *testing.T) {
 	project := filepath.Join(t.TempDir(), "data")
 	abs := filepath.Join(t.TempDir(), "caddy-elsewhere")

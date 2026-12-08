@@ -31,6 +31,16 @@ func Domain(domain string) error {
 	return &Error{i18n.Tf("Invalid domain name: %s", domain)}
 }
 
+// Host checks the name of a host to register (PHP domain, proxy, static
+// host, alias): a valid domain, never localhost, which FrankenManager
+// leaves to the system.
+func Host(name string) error {
+	if strings.EqualFold(strings.TrimSuffix(name, "."), "localhost") {
+		return &Error{i18n.T("localhost is reserved: FrankenManager does not serve it.")}
+	}
+	return Domain(name)
+}
+
 // simpleNameRe: a single label, as a domain without its TLD ("blog").
 var simpleNameRe = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 

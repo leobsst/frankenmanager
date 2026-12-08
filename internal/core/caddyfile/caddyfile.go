@@ -678,9 +678,9 @@ type Main struct {
 	// Statics are imported from their site file, skipped when it is
 	// missing: Caddy would refuse to start
 	Statics []store.StaticHost
-	// DBAdminTarget is the database admin UI https://localhost forwards
-	// to, "" for none (see env.DBAdminTarget).
-	DBAdminTarget string
+	// DBAdmins are the database admin UIs that run (see dbadmin.Sites),
+	// served to loopback clients only, once their certificate exists
+	DBAdmins []Upstream
 	// WebsocketTarget is the Soketi upstream of ws.frankenmanager.test, ""
 	// when disabled (see soketi.Target).
 	WebsocketTarget string
@@ -694,11 +694,17 @@ type Main struct {
 	DashboardTarget  string
 }
 
+// Upstream is a name the reverse proxy forwards to an upstream.
+type Upstream struct {
+	Domain string
+	Target string // host:port
+}
+
 // WriteMain rewrites <caddyDir>/Caddyfile: domains, aliases, proxies, static
-// hosts, then
-// localhost and ws.frankenmanager.test unless already registered. The
-// WebSocket block also waits for its certificate, so that Caddy never loads
-// a block whose certificate is missing (Soketi turned on while running).
+// hosts, then the database admin UIs, ws.frankenmanager.test, the S3 hosts
+// and the dashboard unless already registered. localhost is never served.
+// These blocks also wait for their certificate, so that Caddy never loads
+// a block whose certificate is missing (a service turned on while running).
 func WriteMain(caddyDir string, m Main) error {
 	lines := []string{
 		"{",
@@ -751,16 +757,19 @@ func WriteMain(caddyDir string, m Main) error {
 		registered[h.Domain] = true
 	}
 
-	if m.DBAdminTarget != "" && !registered["localhost"] {
-		// Certificate generated on start by the SSL manager. The admin UI
-		// logs in as root and is published on 127.0.0.1 only, while the proxy
-		// listens on every interface and any client can send SNI/Host
-		// "localhost": only loopback clients may reach it.
-		lines = append(lines, siteBlock("localhost",
+	for _, a := range m.DBAdmins {
+		if registered[a.Domain] || !exists(filepath.Join(caddyDir, "certs", a.Domain+".pem")) {
+			continue
+		}
+		// The admin UI logs in as root and is published on 127.0.0.1 only,
+		// while the proxy listens on every interface and any client can send
+		// its name as SNI/Host: only loopback clients may reach it.
+		lines = append(lines, siteBlock(a.Domain,
 			"\t@notloopback not remote_ip 127.0.0.0/8 ::1",
 			"\tabort @notloopback",
-			"\treverse_proxy "+m.DBAdminTarget,
+			"\treverse_proxy "+a.Target,
 		)...)
+		registered[a.Domain] = true
 	}
 	wsCert := filepath.Join(caddyDir, "certs", soketi.Domain+".pem")
 	if m.WebsocketTarget != "" && !registered[soketi.Domain] && exists(wsCert) {

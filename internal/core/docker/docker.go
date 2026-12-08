@@ -150,14 +150,19 @@ type Containers struct {
 	PHPVersions []string
 	DBEngines   []string // nil means ["mariadb"]
 	Production  bool
-	Redis       bool
-	Websocket   bool
-	S3          bool
+	// PHPMyAdmin and PGAdmin are the admin UIs when enabled (they also
+	// need development and their engine)
+	PHPMyAdmin bool
+	PGAdmin    bool
+	Redis      bool
+	Websocket  bool
+	S3         bool
 }
 
 // AllContainers returns the container names of the stack: PHP versions
 // (sorted), reverse proxy, Redis, Soketi, S3, databases in DB_ENGINES order,
-// then phpMyAdmin and pgAdmin (development only) and the DNS server.
+// then phpMyAdmin and pgAdmin (when enabled, development only) and the DNS
+// server.
 func AllContainers(c Containers) []string {
 	engines := c.DBEngines
 	if engines == nil {
@@ -183,10 +188,10 @@ func AllContainers(c Containers) []string {
 		}
 	}
 	if !c.Production {
-		if len(compose.PMAServers(engines)) > 0 {
+		if c.PHPMyAdmin && len(compose.PMAServers(engines)) > 0 {
 			names = append(names, compose.PHPMyAdminContainer)
 		}
-		if slices.Contains(engines, "postgresql") {
+		if c.PGAdmin && slices.Contains(engines, "postgresql") {
 			names = append(names, compose.PGAdminContainer)
 		}
 	}

@@ -44,6 +44,8 @@ func ComposeOptions(e *env.Env, phpVersions []string, staticSites bool) compose.
 		PHPVersions: phpVersions,
 		Production:  e.IsProduction(),
 		DBEngines:   e.DBEngines(),
+		PHPMyAdmin:  e.PHPMyAdminEnabled(),
+		PGAdmin:     e.PGAdminEnabled(),
 		Redis:       e.RedisEnabled(),
 		Websocket:   e.SoketiEnabled(),
 		S3:          e.S3Enabled(),

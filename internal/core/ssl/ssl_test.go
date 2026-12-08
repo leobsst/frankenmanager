@@ -74,11 +74,11 @@ func TestGenerateAll(t *testing.T) {
 	cert := func(d string) string {
 		return "mkcert -cert-file " + filepath.Join("TMP", d+".pem") + " -key-file " + filepath.Join("TMP", d+"-key.pem") + " -- " + d
 	}
-	want := []string{"mkcert -CAROOT", cert("localhost"), cert("b.test"), cert("c.test")}
+	want := []string{"mkcert -CAROOT", cert("b.test"), cert("c.test")}
 	if !slices.Equal(lines, want) {
 		t.Errorf("calls = %v", r.Lines())
 	}
-	for _, d := range []string{"localhost", "b.test", "c.test"} {
+	for _, d := range []string{"b.test", "c.test"} {
 		if data, _ := os.ReadFile(filepath.Join(m.Dir, d+"-key.pem")); string(data) != "cert" {
 			t.Errorf("%s: certificate not moved into the certs directory", d)
 		}
@@ -112,14 +112,14 @@ func TestGenerateAll(t *testing.T) {
 	if err := m.GenerateAll(context.Background(), []string{"a.test"}, true, false); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Calls) != 3 {
+	if len(r.Calls) != 2 { // CAROOT, a.test
 		t.Errorf("force: %v", r.Lines())
 	}
 	r.Calls = nil
 	if err := m.GenerateAll(context.Background(), []string{"a.test"}, true, true); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Calls) != 2 {
+	if len(r.Calls) != 1 { // CAROOT only
 		t.Errorf("production: %v", r.Lines())
 	}
 }
@@ -143,8 +143,8 @@ func TestInstallCAErrors(t *testing.T) {
 	if err := m.InstallCA(ctx); err == nil || !strings.HasPrefix(err.Error(), "Could not determine mkcert's CA root.") {
 		t.Errorf("no CAROOT: %v", err)
 	}
-	if err := m.GenerateLocalhost(ctx); err == nil || !strings.HasPrefix(err.Error(), "Failed to generate localhost certificate") {
-		t.Errorf("localhost: %v", err)
+	if _, err := m.GenerateDomain(ctx, "a.test", true); err == nil || !strings.HasPrefix(err.Error(), "Failed to generate certificate for a.test") {
+		t.Errorf("a.test: %v", err)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestGenerateAllIgnoresPlantedLinks(t *testing.T) {
 	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"rootCA.pem", "localhost-key.pem"} {
+	for _, f := range []string{"rootCA.pem", "a.test-key.pem"} {
 		if err := os.Symlink(victim, filepath.Join(m.Dir, f)); err != nil {
 			t.Fatal(err)
 		}
@@ -180,7 +180,7 @@ func TestGenerateAllIgnoresPlantedLinks(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(outside, "created")); err == nil {
 		t.Error("file created outside the certs directory")
 	}
-	for _, f := range []string{"rootCA.pem", "localhost-key.pem", "a.test.pem"} {
+	for _, f := range []string{"rootCA.pem", "a.test-key.pem", "a.test.pem"} {
 		if info, err := os.Lstat(filepath.Join(m.Dir, f)); err != nil || !info.Mode().IsRegular() {
 			t.Errorf("%s: link not replaced: %v", f, err)
 		}

@@ -1235,7 +1235,7 @@
     },
     "banner": {
       "system": "System databases and accounts (mysql, postgres, root…) are neither listed nor deletable.",
-      "admin": "For everything else, phpMyAdmin and pgAdmin are still at {url}."
+      "admin": "For everything else, use {admins}."
     },
     "destructive": "Destructive action",
     "dropDb": {
@@ -1901,6 +1901,14 @@
     "soketi": {
       "label": "WebSocket (Soketi)",
       "desc": "franken_soketi container · {url}"
+    },
+    "phpmyadmin": {
+      "label": "phpMyAdmin",
+      "desc": "franken_phpmyadmin container · with MariaDB or MySQL, development only"
+    },
+    "pgadmin": {
+      "label": "pgAdmin",
+      "desc": "franken_pgadmin container · with PostgreSQL, development only"
     }
   },
   "labels": {

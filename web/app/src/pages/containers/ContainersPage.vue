@@ -13,7 +13,7 @@ import SideForm from '../../components/shared/SideForm.vue'
 import InfoBanner from '../../components/shared/InfoBanner.vue'
 import StopStackModal from '../../components/containers/StopStackModal.vue'
 import DockerAlert from '../../components/containers/DockerAlert.vue'
-import { DEPRECATED_PHP, SERVICES, actions, active, isServiceBusy, running, serviceEnabled, state, toast, type Container, type ServiceName } from '../../composables/useFm'
+import { DEPRECATED_PHP, SERVICES, SERVICE_CONTAINERS, actions, active, isServiceBusy, running, serviceEnabled, state, toast, type Container, type ServiceName } from '../../composables/useFm'
 import { formatMegabytes, formatNumber, formatPercent } from '../../i18n'
 import { useI18n } from 'vue-i18n'
 
@@ -95,13 +95,14 @@ const imageColumns = computed<TableColumn<Container>[]>(() => [
   { id: 'state', header: t('common.status'), meta: { class: { th: 'w-28' } } },
   { id: 'actions', header: '', meta: { class: { th: 'w-10', td: 'pr-0' } } },
 ])
-// Optional services: `frankenmanager service enable|disable|status <dns|redis|s3|soketi>`.
+// Optional services: `frankenmanager service enable|disable|status <dns|pgadmin|phpmyadmin|redis|s3|soketi>`.
 interface ServiceRow { name: ServiceName; label: string; desc: string; icon: string; to: string }
 const services = computed<ServiceRow[]>(() => (Object.keys(SERVICES) as ServiceName[]).map((name) => ({ name, ...SERVICES[name] })))
 function serviceState(s: ServiceName): 'online' | 'offline' | 'restarting' | 'disabled' {
   if (isServiceBusy(s)) return 'restarting'
   if (!serviceEnabled(s)) return 'disabled'
-  const up = s === 'dns' ? state.dns.status === 'running' : state.containers.some((c) => c.kind === s && c.status === 'running')
+  const id = SERVICE_CONTAINERS[s]
+  const up = s === 'dns' ? state.dns.status === 'running' : state.containers.some((c) => (id ? c.id === id : c.kind === s) && c.status === 'running')
   return up ? 'online' : 'offline'
 }
 const serviceColumns = computed<TableColumn<ServiceRow>[]>(() => [

@@ -56,14 +56,19 @@ export interface Container {
 export type LogLevel = 'INFO' | 'WARN' | 'ERROR'
 export interface LogEntry { id: number; time: string; level: LogLevel; source: string; msg: string }
 
-export type ServiceName = 'dns' | 'redis' | 's3' | 'soketi'
+export type ServiceName = 'dns' | 'redis' | 's3' | 'soketi' | 'phpmyadmin' | 'pgadmin'
 /** `label` and `desc` are getters: they follow the interface language (a spread copies their current value). */
 export const SERVICES: Record<ServiceName, { key: string; readonly label: string; readonly desc: string; icon: string; to: string }> = {
   dns: { key: 'DNS_SERVER', get label() { return t('services.dns.label') }, get desc() { return t('services.dns.desc') }, icon: 'i-lucide-globe', to: '/dns' },
   redis: { key: 'REDIS_ENABLED', get label() { return t('services.redis.label') }, get desc() { return t('services.redis.desc') }, icon: 'i-lucide-zap', to: '/redis' },
   s3: { key: 'S3_ENABLED', get label() { return t('services.s3.label') }, get desc() { return t('services.s3.desc', { url: 'https://s3.frankenmanager.test' }) }, icon: 'i-lucide-hard-drive', to: '/s3' },
   soketi: { key: 'SOKETI_ENABLED', get label() { return t('services.soketi.label') }, get desc() { return t('services.soketi.desc', { url: 'wss://ws.frankenmanager.test' }) }, icon: 'i-lucide-radio', to: '/websocket' },
+  // Database admin UIs: they also need their engine in DB_ENGINES, and never run in production.
+  phpmyadmin: { key: 'PMA_ENABLED', get label() { return t('services.phpmyadmin.label') }, get desc() { return t('services.phpmyadmin.desc') }, icon: 'i-lucide-database', to: '/bases-de-donnees' },
+  pgadmin: { key: 'PGADMIN_ENABLED', get label() { return t('services.pgadmin.label') }, get desc() { return t('services.pgadmin.desc') }, icon: 'i-lucide-database', to: '/bases-de-donnees' },
 }
+/** Container of the services whose container kind is not their name (the database admin UIs). */
+export const SERVICE_CONTAINERS: Partial<Record<ServiceName, string>> = { phpmyadmin: 'franken_phpmyadmin', pgadmin: 'franken_pgadmin' }
 
 export function versionAtLeast(v: string, min: string) {
   const a = v.split('.').map(Number)
@@ -133,7 +138,8 @@ const blank = () => ({
   redis: { keys: 0, memMB: 0, maxMB: 0, hit: 0, hits: 0, misses: 0, port: 6379, version: '', uptime: 0, clients: 0, sample: [] as RedisKey[] },
   databases: [] as Db[],
   dbUsers: [] as DbUser[],
-  adminUrl: '',
+  /** phpMyAdmin and pgAdmin as this device reaches them, those that run and are in its reach only. */
+  adminUrls: {} as Partial<Record<'phpmyadmin' | 'pgadmin', string>>,
   s3: { buckets: [] as S3Bucket[], keys: [] as S3Key[], objects: {} as Record<string, S3Object[]>, folders: {} as Record<string, string[]> },
   access: { sessions: [] as Session[], log: [] as AccessEvent[], passwordSet: false, remoteActive: false, remoteUrl: '', remoteUrls: [] as string[] },
   /** Site Caddyfiles read by the editor (`GET /api/v1/hosts/{name}/caddyfile`). */
@@ -825,7 +831,7 @@ export const CONFIG_SECTIONS = [
 export type ConfigSection = (typeof CONFIG_SECTIONS)[number]['id']
 /** Setting → section. The switches of the optional services come first: they are only turned on and off here. */
 const GROUPS: [RegExp, ConfigSection][] = [
-  [/^(REDIS_ENABLED|SOKETI_ENABLED|S3_ENABLED|DNS_SERVER)$/, 'services'],
+  [/^(REDIS_ENABLED|SOKETI_ENABLED|S3_ENABLED|DNS_SERVER|PMA_ENABLED|PGADMIN_ENABLED)$/, 'services'],
   [/^(DB_|MARIADB_|MYSQL_|POSTGRES_|PMA_|PGADMIN_)/, 'databases'], [/^REDIS_/, 'redis'], [/^SOKETI_/, 'websocket'],
   [/^S3_/, 's3'], [/^DNS_/, 'dns'], [/^(DASHBOARD_|DAEMON_)/, 'dashboard'], [/^WEB_/, 'web'],
   [/^(PHP_IMAGE|INSTALL_|EXTRA_)/, 'phpImages'],
@@ -913,7 +919,7 @@ async function loadDatabases() {
   const r = await api.get<ApiResponse<'/api/v1/databases'>>('/api/v1/databases')
   state.databases = (r.servers ?? []).flatMap((s) => (s.databases ?? []).map((name) => ({ name, engine: ENGINE_LABEL[s.engine] ?? 'MariaDB', size: 0, user: '' })))
   state.dbUsers = (r.servers ?? []).flatMap((s) => (s.users ?? []).map((u) => ({ name: u.name, engine: ENGINE_LABEL[s.engine] ?? 'MariaDB', host: u.host ?? '' })))
-  state.adminUrl = r.admin_url ?? ''
+  state.adminUrls = r.admin_urls ?? {}
 }
 
 export const BUCKET_RE = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/

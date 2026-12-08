@@ -26,6 +26,7 @@ func (s *Service) containerNames() ([]string, error) {
 	e := s.Env
 	return docker.AllContainers(docker.Containers{
 		PHPVersions: active, DBEngines: e.DBEngines(), Production: e.IsProduction(),
+		PHPMyAdmin: e.PHPMyAdminEnabled(), PGAdmin: e.PGAdminEnabled(),
 		Redis: e.RedisEnabled(), Websocket: soketi.Enabled(e), S3: s3.Enabled(e),
 	}), nil
 }

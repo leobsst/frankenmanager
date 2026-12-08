@@ -66,12 +66,13 @@ func TestProjectPath(t *testing.T) {
 }
 
 func TestComposeOptionsFromEnv(t *testing.T) {
-	e := newEnv("APP_ENV=production\nDB_ENGINES=postgresql\nREDIS_ENABLED=true\nSOKETI_ENABLED=true\n")
+	e := newEnv("APP_ENV=production\nDB_ENGINES=postgresql\nREDIS_ENABLED=true\nSOKETI_ENABLED=true\nPGADMIN_ENABLED=false\n")
 	got := ComposeOptions(e, []string{"8.4"}, false)
 	want := compose.Options{PHPVersions: []string{"8.4"}, Production: true, DBEngines: []string{"postgresql"},
 		Redis: true, Websocket: true}
 	if !slices.Equal(got.DBEngines, want.DBEngines) || got.Production != want.Production ||
 		got.Redis != want.Redis || got.Websocket != want.Websocket ||
+		!got.PHPMyAdmin || got.PGAdmin || // PMA_ENABLED is on by default
 		!slices.Equal(got.PHPVersions, want.PHPVersions) {
 		t.Errorf("got %+v", got)
 	}
@@ -90,7 +91,7 @@ func TestComposeUpWritesFileThenStarts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != compose.Build(compose.Options{PHPVersions: []string{"8.3"}}) {
+	if string(data) != compose.Build(compose.Options{PHPVersions: []string{"8.3"}, PHPMyAdmin: true, PGAdmin: true}) {
 		t.Error("compose file differs from compose.Build")
 	}
 	if len(r.args) != 1 || !slices.Contains(r.args[0], "--remove-orphans") {

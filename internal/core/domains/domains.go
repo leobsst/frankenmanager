@@ -186,7 +186,7 @@ func (s *Service) newHosts(domains []string) ([]string, error) {
 	}
 	var added []string
 	for _, domain := range domains {
-		if err := validate.Domain(domain); err != nil {
+		if err := validate.Host(domain); err != nil {
 			return nil, err
 		}
 		switch {
@@ -543,7 +543,7 @@ func (s *Service) AddAlias(ctx context.Context, target string, aliases []string,
 
 	var added []string
 	for _, domain := range aliases {
-		if err := validate.Domain(domain); err != nil {
+		if err := validate.Host(domain); err != nil {
 			return AliasResult{}, err
 		}
 		switch {

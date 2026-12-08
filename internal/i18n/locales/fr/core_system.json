@@ -89,8 +89,8 @@
   "Could not determine mkcert's CA root. Run `sudo frankenmanager setup --install-mkcert` first.": "Impossible de déterminer le répertoire de la CA de mkcert. Lancez d'abord `sudo frankenmanager setup --install-mkcert`.",
   "Creating SSL certificates for: %s": "Création des certificats SSL pour : %s",
   "Failed to generate certificate for %s: %s": "Échec de la génération du certificat de %s : %s",
-  "Failed to generate localhost certificate: %s": "Échec de la génération du certificat localhost : %s",
   "No root CA installed yet. Run `sudo frankenmanager setup --install-mkcert` first.": "Aucune autorité de certification (CA) racine installée pour l'instant. Lancez d'abord `sudo frankenmanager setup --install-mkcert`.",
   "SSL certificates generated!": "Certificats SSL générés !",
-  "mkcert not found. Please install mkcert first.": "mkcert introuvable. Installez d'abord mkcert."
+  "mkcert not found. Please install mkcert first.": "mkcert introuvable. Installez d'abord mkcert.",
+  "localhost is reserved: FrankenManager does not serve it.": "localhost est réservé : FrankenManager ne le sert pas."
 }

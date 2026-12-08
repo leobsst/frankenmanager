@@ -257,31 +257,37 @@ func (e *Env) DBEngines() []string {
 	return []string{"mariadb"}
 }
 
-// DBAdminTarget returns the upstream https://localhost proxies to in
-// development: phpMyAdmin whenever MariaDB or MySQL runs, pgAdmin when
-// PostgreSQL is the only engine. "" in production or without admin UI.
-func (e *Env) DBAdminTarget() string {
-	if port := e.DBAdminPort(); port != "" {
-		return "127.0.0.1:" + port
-	}
-	return ""
+// PHPMyAdminEnabled reports whether PMA_ENABLED is "true" (trimmed, any
+// case). phpMyAdmin also needs MariaDB or MySQL: see PHPMyAdminRuns.
+func (e *Env) PHPMyAdminEnabled() bool {
+	return strings.ToLower(strings.TrimSpace(e.Get(PMAEnabledKey))) == "true"
 }
 
-// DBAdminPort returns the host port of the admin UI DBAdminTarget points
-// to (PMA_PORT or PGADMIN_PORT), "" in production or without admin UI.
-func (e *Env) DBAdminPort() string {
-	if e.IsProduction() {
-		return ""
-	}
-	engines := e.DBEngines()
-	if slices.Contains(engines, "mariadb") || slices.Contains(engines, "mysql") {
-		return e.getOr("PMA_PORT", "8080")
-	}
-	if slices.Contains(engines, "postgresql") {
-		return e.getOr("PGADMIN_PORT", "8081")
-	}
-	return ""
+// PGAdminEnabled reports whether PGADMIN_ENABLED is "true" (trimmed, any
+// case). pgAdmin also needs PostgreSQL: see PGAdminRuns.
+func (e *Env) PGAdminEnabled() bool {
+	return strings.ToLower(strings.TrimSpace(e.Get(PGAdminEnabledKey))) == "true"
 }
+
+// PHPMyAdminRuns reports whether the stack runs phpMyAdmin: enabled, in
+// development, with MariaDB or MySQL.
+func (e *Env) PHPMyAdminRuns() bool {
+	engines := e.DBEngines()
+	return e.PHPMyAdminEnabled() && !e.IsProduction() &&
+		(slices.Contains(engines, "mariadb") || slices.Contains(engines, "mysql"))
+}
+
+// PGAdminRuns reports whether the stack runs pgAdmin: enabled, in
+// development, with PostgreSQL.
+func (e *Env) PGAdminRuns() bool {
+	return e.PGAdminEnabled() && !e.IsProduction() && slices.Contains(e.DBEngines(), "postgresql")
+}
+
+// PHPMyAdminPort returns the host port of phpMyAdmin (PMA_PORT).
+func (e *Env) PHPMyAdminPort() string { return e.getOr("PMA_PORT", "8080") }
+
+// PGAdminPort returns the host port of pgAdmin (PGADMIN_PORT).
+func (e *Env) PGAdminPort() string { return e.getOr("PGADMIN_PORT", "8081") }
 
 // ServicesExposed reports whether EXPOSE_SERVICES is "true": the service
 // ports are published on every interface instead of 127.0.0.1 only.
@@ -335,7 +341,7 @@ func (e *Env) ComposeEnvVars(projectDir, customPath string, dbEngines []string) 
 		"BIND_ADDRESS":             bind,
 		"DB_PORT":                  localhost + e.getOr("DB_PORT", "3306") + ":3306",
 		"DB_LISTEN_PORT":           e.getOr("DB_PORT", "3306"),
-		"PMA_PORT":                 localhost + e.getOr("PMA_PORT", "8080") + ":80",
+		"PMA_PORT":                 localhost + e.PHPMyAdminPort() + ":80",
 		"PMA_AUTOLOGIN":            strconv.FormatBool(!e.ServicesExposed()), // root auto-login only on 127.0.0.1
 		"REDIS_PORT":               redisLocalhost + e.getOr("REDIS_PORT", "6379") + ":6379",
 		"REDIS_LISTEN_PORT":        e.getOr("REDIS_PORT", "6379"),
@@ -397,7 +403,7 @@ func (e *Env) dbEnvVars(dbEngines []string, localhost string) (map[string]string
 		vars["POSTGRES_VERSION"] = e.getOr("POSTGRES_VERSION", "16")
 		vars["POSTGRES_PORT"] = localhost + e.getOr("POSTGRES_PORT", "5432") + ":5432"
 		vars["POSTGRES_LISTEN_PORT"] = e.getOr("POSTGRES_PORT", "5432")
-		vars["PGADMIN_PORT"] = localhost + e.getOr("PGADMIN_PORT", "8081") + ":80"
+		vars["PGADMIN_PORT"] = localhost + e.PGAdminPort() + ":80"
 	}
 	return vars, nil
 }

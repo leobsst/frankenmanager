@@ -169,19 +169,6 @@ func install(src, dst string) error {
 	return safefile.WriteFile(dst, data, info.Mode().Perm())
 }
 
-// GenerateLocalhost (re)generates the localhost certificate.
-func (m *Manager) GenerateLocalhost(ctx context.Context) error {
-	mkcert, err := m.mkcert()
-	if err != nil {
-		return err
-	}
-	res, err := m.generate(ctx, mkcert, "localhost")
-	if err != nil || !res.OK() {
-		return &Error{i18n.Tf("Failed to generate localhost certificate: %s", failure(res, err))}
-	}
-	return nil
-}
-
 // GenerateDomain generates the certificate of domain, unless one younger
 // than 30 days exists and force is off, or the domain is served with a
 // certificate of one's own. It reports whether it generated.
@@ -230,15 +217,12 @@ func (m *Manager) age(domain string) (time.Duration, bool) {
 	return m.Now().Sub(info.ModTime()), true
 }
 
-// GenerateAll syncs the CA, regenerates the localhost certificate and, in
-// development, generates the certificates of domains. Those served with a
+// GenerateAll syncs the CA and, in development, generates the certificates
+// of domains. localhost never gets one: FrankenManager does not serve it. Those served with a
 // certificate of one's own keep it in every mode, read again from its files
 // when it has some. Every file of the certs directory then gets mode 0750.
 func (m *Manager) GenerateAll(ctx context.Context, domains []string, force, production bool) error {
 	if err := m.InstallCA(ctx); err != nil {
-		return err
-	}
-	if err := m.GenerateLocalhost(ctx); err != nil {
 		return err
 	}
 	provided, err := m.provided()
@@ -254,7 +238,7 @@ func (m *Manager) GenerateAll(ctx context.Context, domains []string, force, prod
 			local = append(local, d)
 		}
 	}
-	if !production && (len(local) > 0 || len(domains) == 0) {
+	if !production && len(local) > 0 {
 		domains = local
 		m.Log.Info(i18n.Tf("Creating SSL certificates for: %s", strings.Join(domains, ", ")))
 		for _, d := range domains {

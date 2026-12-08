@@ -66,9 +66,11 @@ func TestWriteMainMatchesReference(t *testing.T) {
 	proxies := []store.Proxy{{Domain: "api.test", Target: "127.0.0.1:8006"}, {Domain: "ext.test", Target: "http://host:9000"}}
 	main := filepath.Join(caddyDir, MainName)
 
-	// localhost registered: no admin block; no ws certificate: no ws block
+	// A localhost registered by an earlier release is still served; no
+	// admin UI or ws certificate: no admin or ws block
 	err := WriteMain(caddyDir, Main{Domains: domains, Aliases: aliases, Proxies: proxies,
-		DBAdminTarget: "127.0.0.1:8080", WebsocketTarget: "127.0.0.1:6001"})
+		DBAdmins:        []Upstream{{Domain: "pgadmin.frankenmanager.test", Target: "127.0.0.1:8081"}},
+		WebsocketTarget: "127.0.0.1:6001"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,8 +79,10 @@ func TestWriteMainMatchesReference(t *testing.T) {
 	}
 
 	write(t, filepath.Join(caddyDir, "certs", soketi.Domain+".pem"), "")
+	write(t, filepath.Join(caddyDir, "certs", "pgadmin.frankenmanager.test.pem"), "")
 	err = WriteMain(caddyDir, Main{Domains: domains[:2], Aliases: aliases, Proxies: proxies,
-		DBAdminTarget: "127.0.0.1:8081", WebsocketTarget: "127.0.0.1:6002"})
+		DBAdmins:        []Upstream{{Domain: "pgadmin.frankenmanager.test", Target: "127.0.0.1:8081"}},
+		WebsocketTarget: "127.0.0.1:6002"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,25 +147,34 @@ func TestWriteMainProxyAlias(t *testing.T) {
 	}
 }
 
-// https://localhost forwards to the database admin UI, unless there is none
-// or the user registered localhost.
-func TestWriteMainLocalhostBlock(t *testing.T) {
+// The admin UIs are served at their own name once their certificate
+// exists, to loopback clients only, unless the user registered that name;
+// localhost never gets a block of its own.
+func TestWriteMainDBAdminBlocks(t *testing.T) {
+	pma := Upstream{Domain: "phpmyadmin.frankenmanager.test", Target: "127.0.0.1:8080"}
+	pg := Upstream{Domain: "pgadmin.frankenmanager.test", Target: "127.0.0.1:8081"}
 	for name, tc := range map[string]struct {
-		m      Main
-		blocks int
-		admin  bool
+		m         Main
+		certs     bool
+		pma, pg   bool
+		loopbacks int
 	}{
-		"no admin UI":           {Main{}, 0, false},
-		"admin UI":              {Main{DBAdminTarget: "127.0.0.1:8080"}, 1, true},
-		"localhost as a proxy":  {Main{DBAdminTarget: "127.0.0.1:8080", Proxies: []store.Proxy{{Domain: "localhost", Target: "127.0.0.1:3000"}}}, 1, false},
-		"localhost as a domain": {Main{DBAdminTarget: "127.0.0.1:8080", Domains: []store.Domain{{Name: "localhost", PHPVersion: "8.3"}}}, 1, false},
+		"no admin UI":           {Main{}, true, false, false, 0},
+		"both":                  {Main{DBAdmins: []Upstream{pma, pg}}, true, true, true, 2},
+		"no certificate yet":    {Main{DBAdmins: []Upstream{pma, pg}}, false, false, false, 0},
+		"name taken by a proxy": {Main{DBAdmins: []Upstream{pma}, Proxies: []store.Proxy{{Domain: pma.Domain, Target: "127.0.0.1:3000"}}}, true, false, false, 0},
 	} {
 		caddyDir := t.TempDir()
+		if tc.certs {
+			write(t, filepath.Join(caddyDir, "certs", pma.Domain+".pem"), "")
+			write(t, filepath.Join(caddyDir, "certs", pg.Domain+".pem"), "")
+		}
 		if err := WriteMain(caddyDir, tc.m); err != nil {
 			t.Fatal(err)
 		}
 		got := read(t, filepath.Join(caddyDir, MainName))
-		if strings.Count(got, "localhost {") != tc.blocks || strings.Contains(got, "127.0.0.1:8080") != tc.admin {
+		if strings.Contains(got, "reverse_proxy 127.0.0.1:8080") != tc.pma || strings.Contains(got, "reverse_proxy 127.0.0.1:8081") != tc.pg ||
+			strings.Count(got, "abort @notloopback") != tc.loopbacks || strings.Contains(got, "localhost {") {
 			t.Errorf("%s:\n%s", name, got)
 		}
 	}

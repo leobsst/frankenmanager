@@ -113,7 +113,8 @@ func TestAllContainers(t *testing.T) {
 	got := AllContainers(Containers{
 		PHPVersions: []string{"8.5", "8.3"},
 		DBEngines:   []string{"postgresql", "mysql"},
-		Redis:       true, Websocket: true,
+		PHPMyAdmin:  true, PGAdmin: true,
+		Redis: true, Websocket: true,
 	})
 	want := []string{
 		"frankenphp-8.3", "frankenphp-8.5", "franken-caddy-proxy", "franken_redis", "franken_soketi",
@@ -122,7 +123,11 @@ func TestAllContainers(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v", got)
 	}
-	got = AllContainers(Containers{Production: true})
+	got = AllContainers(Containers{DBEngines: []string{"postgresql", "mysql"}, PGAdmin: true})
+	if want := []string{"franken-caddy-proxy", "franken_postgresql", "franken_mysql", "franken_pgadmin"}; !slices.Equal(got, want) {
+		t.Errorf("phpMyAdmin disabled = %v", got)
+	}
+	got = AllContainers(Containers{Production: true, PHPMyAdmin: true, PGAdmin: true})
 	if want := []string{"franken-caddy-proxy", "franken_mariadb"}; !slices.Equal(got, want) {
 		t.Errorf("production default = %v", got)
 	}

@@ -1235,7 +1235,7 @@
     },
     "banner": {
       "system": "Les bases et comptes système (mysql, postgres, root…) ne sont ni listés ni supprimables.",
-      "admin": "Pour le reste, phpMyAdmin et pgAdmin restent sur {url}."
+      "admin": "Pour le reste, utilisez {admins}."
     },
     "destructive": "Action destructive",
     "dropDb": {
@@ -1901,6 +1901,14 @@
     "soketi": {
       "label": "WebSocket (Soketi)",
       "desc": "Conteneur franken_soketi · {url}"
+    },
+    "phpmyadmin": {
+      "label": "phpMyAdmin",
+      "desc": "Conteneur franken_phpmyadmin · avec MariaDB ou MySQL, en développement uniquement"
+    },
+    "pgadmin": {
+      "label": "pgAdmin",
+      "desc": "Conteneur franken_pgadmin · avec PostgreSQL, en développement uniquement"
     }
   },
   "labels": {

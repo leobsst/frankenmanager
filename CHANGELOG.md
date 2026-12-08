@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- phpMyAdmin and pgAdmin are optional services: `frankenmanager service enable|disable phpmyadmin|pgadmin`, or their switch in the Optional services of the dashboard Configuration (`PMA_ENABLED`, `PGADMIN_ENABLED`). Both stay on by default, and each one still only runs in development with its engine in `DB_ENGINES` (MariaDB or MySQL for phpMyAdmin, PostgreSQL for pgAdmin). The change applies live: the container, its certificate, its hosts entry and its route start or stop. The result of `PUT /api/v1/services/{name}` tells with `idle` that an enabled admin UI does not run for want of its engine
+- `GET /api/v1/databases` gives the link of each admin UI in `admin_urls` (`phpmyadmin`, `pgadmin`): the dashboard opens the one of the engine of each database
+
+### Changed
+
+- phpMyAdmin is served at `https://phpmyadmin.frankenmanager.test` and pgAdmin at `https://pgadmin.frankenmanager.test`, both at once when MariaDB or MySQL and PostgreSQL run. Like the dashboard names, each gets a certificate and a hosts entry on this machine, never a record of the LAN DNS server, and only loopback clients reach them. `start` and `service enable` show their address
+- FrankenManager no longer serves `localhost`: no route forwards it to an admin UI any more, and no certificate is made for it. The `localhost` entries of the hosts file are left as they are. A host, alias or restored host named `localhost` is refused; one registered by an earlier release is still served until removed
+- `admin_url` of `GET /api/v1/databases` is deprecated: it is the first of `admin_urls`
+
 ## [1.2.0] - 2026-12-08
 
 ### Added
