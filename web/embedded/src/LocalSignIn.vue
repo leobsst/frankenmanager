@@ -59,7 +59,7 @@ async function submit() {
           <div v-if="code" class="space-y-3 text-center" role="status">
             <p class="text-sm text-muted">{{ t('app.launch.approval.waiting') }}</p>
             <p class="font-mono text-4xl font-semibold tracking-[0.3em] text-highlighted">{{ code }}</p>
-            <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin text-muted" :aria-label="t('common.loading')" />
+            <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin text-muted mx-auto" :aria-label="t('common.loading')" />
           </div>
           <template v-else>
             <p class="text-sm text-muted">{{ t('app.launch.approval.help') }}</p>
