@@ -7,14 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
 ### Added
 
+- The daemon looks up the releases every hour and announces a new one, once, to the browsers subscribed with Web Push (VAPID, through the push service of each browser). A subscription goes with the session that made it. The API has `GET /api/v1/push`, `POST /api/v1/push/subscribe` and `POST /api/v1/push/unsubscribe`, and the `push` feature of `GET /api/health` tells that a daemon sends them
+- The installed dashboard (PWA) shows these notifications, a tap opening the dashboard. After the first sign-in on the remote access, a toast offers them once; Settings keeps a toggle, like the mobile app
 - Hosts can be served with a certificate of your own instead of the mkcert one: `frankenmanager certificate set <host> --cert <file> --key <file>`, or "Provide a certificate" on the SSL certificates page of the dashboard and the mobile app. The certificate is given by the path of its files on the machine, read again on every start and restart so that a renewed certificate is picked up, or uploaded (`--copy` from the command line), stored once. It must match its private key, cover the host and not be expired; mkcert never makes the certificate of that host again, `--force-ssl` included. `certificate reset <host>` goes back to mkcert, `certificate` lists them. It works before the first start, which is when a production server needs its certificates. A removed host forgets its certificate
 - The API has `PUT` and `DELETE /api/v1/hosts/{name}/certificate`, `GET /api/v1/certificates` and `PUT /api/v1/access/certificate`
 - The certificate of the remote access can be uploaded from the Remote access page, next to the fields naming its files: it is stored in the data directory, readable by the user only, and `DASHBOARD_TLS_CERT` and `DASHBOARD_TLS_KEY` point to it. From the remote access, it asks for the password again
 
 ### Changed
 
+- The release workflow can release the iOS and the Android apps independently (`ios`, `android`, `core+ios`, `core+android`, besides `mobile` and `core+mobile`). With both, the Android tag and release are only made once the iOS app is uploaded, so that a failed iOS build leaves the mobile version free for another run; a lightweight `mobile-vX.Y.Z` tag already made by a release is accepted, to release the other platform later from the same commit
 - The first start after the update gives back to the user, on Linux with Docker Engine, the state and the logs the reverse proxy wrote as root in `caddy/data`, `caddy/config` and `caddy/log`
 
 ### Security
@@ -354,6 +359,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.2.0]: https://git.frankenmanager.dev/releases/tag/v1.2.0
 [1.1.0]: https://git.frankenmanager.dev/releases/tag/v1.1.0
 [1.0.2]: https://git.frankenmanager.dev/releases/tag/v1.0.2
 [1.0.1]: https://git.frankenmanager.dev/releases/tag/v1.0.1
