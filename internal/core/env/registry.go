@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/leobsst/frankenmanager/internal/core/access"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -148,6 +149,7 @@ var Services = map[string]string{
 	"s3":         s3.EnabledKey,
 	"phpmyadmin": PMAEnabledKey,
 	"pgadmin":    PGAdminEnabledKey,
+	"mail":       mail.EnabledKey,
 }
 
 // PMAEnabledKey and PGAdminEnabledKey turn phpMyAdmin and pgAdmin on or
@@ -433,6 +435,17 @@ func buildDefinitions() []Definition {
 			Secret: true, Apply: ApplyRecreate},
 		{Key: s3.RPCSecretKey, Description: i18n.N("S3 internal RPC secret (generated on start when empty)"),
 			Validate: s3.ValidateHexSecret, Secret: true, Apply: ApplyRecreate},
+
+		{Key: mail.EnabledKey, Description: i18n.N("Run a local SMTP server at smtp.frankenmanager.test that keeps every message it receives and relays none"),
+			Default: static("false"), Values: booleans, Apply: ApplyLive, Service: "mail"},
+		{Key: mail.PortKey, Description: i18n.N("Port of the local SMTP server"),
+			Default: static(mail.DefaultPort), Validate: validatePort, Apply: ApplyLive, Service: "mail"},
+		{Key: mail.ListenIPKey, Description: i18n.N("Address the local SMTP server listens on (0.0.0.0: every interface, the local network included)"),
+			Default: static(mail.DefaultListenIP), Validate: validateIP, Apply: ApplyLive, Service: "mail"},
+		{Key: mail.MaxSizeKey, Description: i18n.N("Largest message the local SMTP server accepts, attachments included, in megabytes"),
+			Default: static(mail.DefaultMaxSize), Validate: mail.ValidateMaxSize, Apply: ApplyLive, Service: "mail"},
+		{Key: mail.DirKey, Description: i18n.N("Messages directory of the local SMTP server (relative to the data directory, or absolute)"),
+			Default: static(mail.DefaultDir), Apply: ApplyLive, Service: "mail"},
 
 		{Key: "DNS_SERVER", Description: i18n.N("Run a LAN DNS server resolving every domain to this machine"),
 			Default: static("false"), Values: booleans, Apply: ApplyLive, Service: "dns"},

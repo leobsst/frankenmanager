@@ -15,6 +15,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/domains"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/settings"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
@@ -33,6 +34,8 @@ type Workspace struct {
 	// Buckets returns the S3 service, an error when S3 is disabled or does
 	// not answer
 	Buckets func(ctx context.Context) (*buckets.Service, error)
+	// OpenMail opens the messages of the mail server (MAIL_DIR)
+	OpenMail func() (*mail.Store, error)
 	// CA shares the root CA on the LAN
 	CA    caserver.Sharing
 	Close func() error
@@ -146,6 +149,20 @@ func (s *Server) routeTable() []route {
 		{"GET /api/v1/s3/buckets/{bucket}/object/link", s.objectLink},
 		{"POST /api/v1/s3/buckets/{bucket}/objects/delete", s.deleteObjects},
 		{"POST /api/v1/s3/buckets/{bucket}/objects/public", s.setObjectsPublic},
+		{"GET /api/v1/mail", s.mailInfo},
+		{"GET /api/v1/mail/server", s.mailServer},
+		{"POST /api/v1/mail/apply", s.applyMail},
+		{"POST /api/v1/mail/mailboxes", s.createMailbox},
+		{"PUT /api/v1/mail/mailboxes/{id}", s.updateMailbox},
+		{"POST /api/v1/mail/mailboxes/delete", s.deleteMailboxes},
+		{"GET /api/v1/mail/messages", s.listMessages},
+		{"POST /api/v1/mail/messages/seen", s.setSeen},
+		{"POST /api/v1/mail/messages/delete", s.deleteMessages},
+		{"GET /api/v1/mail/messages/{id}", s.message},
+		{"GET /api/v1/mail/messages/{id}/raw", s.rawMessage},
+		{"GET /api/v1/mail/messages/{id}/attachments/{index}", s.attachment},
+		{"POST /api/v1/mail/messages/{id}/resend", s.resendMessage},
+		{"POST /api/v1/mail/send", s.sendMessage},
 		{"GET /api/v1/s3/keys", s.listKeys},
 		{"POST /api/v1/s3/keys", s.createKey},
 		{"GET /api/v1/s3/keys/{id}", s.showKey},
@@ -198,6 +215,7 @@ var destructive = map[string]func(*http.Request) bool{
 	"POST /api/v1/s3/buckets/{bucket}/objects/delete": always,
 	"POST /api/v1/redis/keys/delete":                  always,
 	"POST /api/v1/redis/flush":                        always,
+	"POST /api/v1/mail/messages/delete":               always,
 	"POST /api/v1/databases/{engine}/delete":          always,
 	"POST /api/v1/databases/{engine}/users/delete":    always,
 	// A pairing code opens a session without the password

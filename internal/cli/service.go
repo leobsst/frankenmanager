@@ -11,6 +11,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/dbadmin"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -23,7 +24,7 @@ var serviceNames = stack.OptionalServices
 func newServiceCmd(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:   "service ACTION [NAME]",
-		Short: i18n.T("Turn an optional service (dns, pgadmin, phpmyadmin, redis, s3, soketi) on or off, live."),
+		Short: i18n.T("Turn an optional service (dns, mail, pgadmin, phpmyadmin, redis, s3, soketi) on or off, live."),
 		Long: i18n.Tf(`Turn an optional service on or off, live.
 
 When the server runs, the service is started or stopped at once, without
@@ -143,8 +144,16 @@ func (a *app) reportService(e *env.Env, res stack.OptionalResult) error {
 		a.log.Info(i18n.Tf("Redis listening on 127.0.0.1:%s", e.Get("REDIS_PORT")))
 	case "phpmyadmin", "pgadmin":
 		a.logDBAdmins(e)
+	case "mail":
+		a.logMail(e)
 	}
 	return nil
+}
+
+// logMail shows where applications send their messages.
+func (a *app) logMail(e *env.Env) {
+	a.log.Info(i18n.Tf("Mail server: smtp://%s:%s (also 127.0.0.1:%s), messages in the dashboard",
+		mail.Domain, mail.Port(e), mail.Port(e)))
 }
 
 // logDBAdmins shows the address of the database admin UIs that run.

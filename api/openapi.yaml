@@ -60,6 +60,7 @@ tags:
   - name: settings
   - name: network
   - name: s3
+  - name: mail
   - name: data
   - name: auth
 
@@ -594,7 +595,7 @@ paths:
         - name: name
           in: path
           required: true
-          schema: { type: string, enum: [dns, pgadmin, phpmyadmin, redis, s3, soketi] }
+          schema: { type: string, enum: [dns, mail, pgadmin, phpmyadmin, redis, s3, soketi] }
       requestBody:
         required: true
         content:
@@ -1541,6 +1542,252 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/AccessEntry" }
 
+  /api/v1/mail:
+    get:
+      tags: [mail]
+      summary: The mail server, its totals and its addresses
+      responses:
+        "200":
+          description: The state and settings of the server (MAIL_*), the totals of the messages, the addresses.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailInfo" }
+
+  /api/v1/mail/server:
+    get:
+      tags: [mail]
+      summary: Whether the daemon serves the mail server
+      responses:
+        "200":
+          description: The state of the server.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailServerState" }
+
+  /api/v1/mail/apply:
+    post:
+      tags: [mail]
+      summary: Serve or stop the mail server as MAIL_ENABLED says, reading the MAIL_* settings again
+      description: Operation `mail.apply`, result `MailServerState`.
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+
+  /api/v1/mail/mailboxes:
+    post:
+      tags: [mail]
+      summary: Create an address
+      description: >-
+        Operation `mail.mailboxes.create`, result `Mailbox`. The messages sent to the address or to one of its
+        aliases are its inbox; an alias may be a whole domain (`*@example.test`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailboxRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+
+  /api/v1/mail/mailboxes/{id}:
+    put:
+      tags: [mail]
+      summary: Change an address, its name and its aliases
+      description: Operation `mail.mailboxes.update`, result `Mailbox`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailboxRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+
+  /api/v1/mail/mailboxes/delete:
+    post:
+      tags: [mail]
+      summary: Delete addresses
+      description: Operation `mail.mailboxes.delete`, result `{deleted}`. Their messages stay.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: integer, format: int64 } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+
+  /api/v1/mail/messages:
+    get:
+      tags: [mail]
+      summary: A page of messages, filtered and sorted
+      parameters:
+        - name: folder
+          in: query
+          description: "`all` by default; `inbox` and `sent` need `mailbox`; `unassigned`: sent to no address."
+          schema: { type: string, enum: [all, inbox, sent, unassigned] }
+        - { name: mailbox, in: query, schema: { type: integer, format: int64 } }
+        - { name: q, in: query, description: "In the subject, the addresses and the start of the text.", schema: { type: string } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, description: "To, Cc and the recipients of the envelope.", schema: { type: string } }
+        - { name: attachments, in: query, schema: { type: boolean } }
+        - { name: unread, in: query, schema: { type: boolean } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: until, in: query, schema: { type: string, format: date-time } }
+        - { name: sort, in: query, schema: { type: string, enum: [date, from, to, subject, size], default: date } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc], default: desc } }
+        - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 500 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200":
+          description: The page and the count of every message selected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailPage" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/mail/messages/seen:
+    post:
+      tags: [mail]
+      summary: Mark messages read or unread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, seen]
+              properties:
+                ids: { type: array, items: { type: string } }
+                seen: { type: boolean }
+      responses:
+        "200":
+          description: How many changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [changed]
+                properties:
+                  changed: { type: integer }
+
+  /api/v1/mail/messages/delete:
+    post:
+      tags: [mail]
+      summary: Delete messages
+      description: >-
+        **Destructive.** Operation `mail.messages.delete`, result `{deleted}`. By ID, or with `all` every message of
+        a folder (`folder`, `mailbox`; none: every message).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ids: { type: array, items: { type: string } }
+                all: { type: boolean }
+                folder: { type: string, enum: [all, inbox, sent, unassigned] }
+                mailbox: { type: integer, format: int64 }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "428": { $ref: "#/components/responses/Confirm" }
+
+  /api/v1/mail/messages/{id}:
+    get:
+      tags: [mail]
+      summary: A message as the reader shows it
+      description: Its headers, addresses, text, HTML (its `cid:` images inlined as `data:` URIs) and files.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The message.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MailDetail" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/mail/messages/{id}/raw:
+    get:
+      tags: [mail]
+      summary: The source of a message
+      description: As text, or an `.eml` file with `download=true`. Like the streams, the token may be passed as `access_token`.
+      security:
+        - token: []
+        - tokenQuery: []
+        - session: []
+        - sessionBearer: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: download, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: The source.
+          content:
+            text/plain:
+              schema: { type: string }
+            message/rfc822:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/mail/messages/{id}/attachments/{index}:
+    get:
+      tags: [mail]
+      summary: A file of a message
+      description: >-
+        By its index in `files`. An attachment, or shown with `inline=true` for the images, PDF and plain text. Like
+        the streams, the token may be passed as `access_token`.
+      security:
+        - token: []
+        - tokenQuery: []
+        - session: []
+        - sessionBearer: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: index, in: path, required: true, schema: { type: integer } }
+        - { name: inline, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/mail/messages/{id}/resend:
+    post:
+      tags: [mail]
+      summary: Send a message again through the server
+      description: Operation `mail.messages.resend`, result `{recipients}`. To its recipients, or to `to`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                to: { type: array, items: { type: string } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+
+  /api/v1/mail/send:
+    post:
+      tags: [mail]
+      summary: Write a message and send it through the server
+      description: Operation `mail.send`, result `{recipients}`. MAIL_MAX_SIZE bounds the message, its files included.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MailSendRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
 components:
   securitySchemes:
     token:
@@ -1702,7 +1949,7 @@ components:
       type: object
       required: [name, setting, enabled, state]
       properties:
-        name: { type: string, enum: [dns, pgadmin, phpmyadmin, redis, s3, soketi] }
+        name: { type: string, enum: [dns, mail, pgadmin, phpmyadmin, redis, s3, soketi] }
         setting: { type: string, description: Its setting, e.g. `REDIS_ENABLED`. }
         enabled: { type: boolean }
         state:
@@ -2512,3 +2759,152 @@ components:
         published_at: { type: string, format: date-time }
         url: { type: string, description: The page of the release on GitHub. }
         notes: { type: string, description: The body of the GitHub release (Markdown). }
+
+    MailServerState:
+      type: object
+      required: [enabled, running]
+      properties:
+        enabled: { type: boolean, description: MAIL_ENABLED. }
+        running: { type: boolean, description: The daemon serves it. }
+        error: { type: string, description: Why it does not serve while it waits to serve again. }
+
+    MailInfo:
+      allOf:
+        - $ref: "#/components/schemas/MailServerState"
+        - type: object
+          required: [domain, port, listen_ip, max_size_mb, dir, tls, counts, mailboxes]
+          properties:
+            domain: { type: string, examples: [smtp.frankenmanager.test] }
+            port: { type: integer, description: MAIL_SMTP_PORT. }
+            listen_ip: { type: string, description: MAIL_LISTEN_IP. }
+            max_size_mb: { type: integer, description: MAIL_MAX_SIZE. }
+            dir: { type: string, description: MAIL_DIR, resolved. }
+            tls: { type: boolean, description: STARTTLS is offered (the certificate of the host exists). }
+            counts:
+              type: object
+              required: [total, unread, unassigned, bytes]
+              properties:
+                total: { type: integer }
+                unread: { type: integer }
+                unassigned: { type: integer, description: Messages sent to no address. }
+                bytes: { type: integer, format: int64 }
+            mailboxes: { type: array, items: { $ref: "#/components/schemas/Mailbox" } }
+
+    Mailbox:
+      type: object
+      required: [id, address, name, aliases, inbox, unread, sent]
+      properties:
+        id: { type: integer, format: int64 }
+        address: { type: string }
+        name: { type: string }
+        aliases: { type: array, items: { type: string }, description: "Addresses, or whole domains (`*@example.test`)." }
+        inbox: { type: integer }
+        unread: { type: integer }
+        sent: { type: integer }
+
+    MailboxRequest:
+      type: object
+      required: [address]
+      properties:
+        address: { type: string }
+        name: { type: string }
+        aliases: { type: array, items: { type: string } }
+
+    MailAddress:
+      type: object
+      required: [name, address]
+      properties:
+        name: { type: string }
+        address: { type: string }
+
+    MailSummary:
+      type: object
+      required: [id, received_at, mail_from, from, to, cc, recipients, subject, snippet, size, attachments, has_html, seen]
+      properties:
+        id: { type: string }
+        received_at: { type: string, format: date-time }
+        mail_from: { type: string, description: The sender of the envelope (MAIL FROM). }
+        from: { $ref: "#/components/schemas/MailAddress" }
+        to: { type: string, description: The To header, on one line. }
+        cc: { type: string }
+        recipients: { type: array, items: { type: string }, description: The recipients of the envelope (RCPT TO), Bcc included. }
+        subject: { type: string }
+        snippet: { type: string }
+        size: { type: integer, format: int64 }
+        attachments: { type: integer }
+        has_html: { type: boolean }
+        seen: { type: boolean }
+
+    MailPage:
+      type: object
+      required: [messages, total]
+      properties:
+        messages: { type: array, items: { $ref: "#/components/schemas/MailSummary" } }
+        total: { type: integer }
+
+    MailFile:
+      type: object
+      required: [index, filename, content_type, size, inline]
+      properties:
+        index: { type: integer }
+        filename: { type: string }
+        content_type: { type: string }
+        size: { type: integer, format: int64 }
+        inline: { type: boolean, description: An inline part (an image of the HTML). }
+        content_id: { type: string }
+
+    MailDetail:
+      allOf:
+        - $ref: "#/components/schemas/MailSummary"
+        - type: object
+          required: [envelope, message_id, from_list, to_list, cc_list, bcc_list, reply_to, headers, text, html, files]
+          properties:
+            envelope:
+              type: object
+              required: [remote, helo, auth_user, tls]
+              properties:
+                remote: { type: string }
+                helo: { type: string }
+                auth_user: { type: string }
+                tls: { type: boolean }
+            date: { type: string, format: date-time }
+            message_id: { type: string }
+            from_list: { type: array, items: { $ref: "#/components/schemas/MailAddress" } }
+            to_list: { type: array, items: { $ref: "#/components/schemas/MailAddress" } }
+            cc_list: { type: array, items: { $ref: "#/components/schemas/MailAddress" } }
+            bcc_list: { type: array, items: { $ref: "#/components/schemas/MailAddress" }, description: Recipients of the envelope named by no To or Cc. }
+            reply_to: { type: array, items: { $ref: "#/components/schemas/MailAddress" } }
+            headers:
+              type: array
+              items:
+                type: object
+                required: [name, value]
+                properties:
+                  name: { type: string }
+                  value: { type: string }
+            text: { type: string }
+            html: { type: string }
+            files: { type: array, items: { $ref: "#/components/schemas/MailFile" } }
+
+    MailSendRequest:
+      type: object
+      required: [from]
+      properties:
+        from: { type: string, description: "`address` or `Name <address>`." }
+        to: { type: array, items: { type: string } }
+        cc: { type: array, items: { type: string } }
+        bcc: { type: array, items: { type: string } }
+        reply_to: { type: array, items: { type: string } }
+        subject: { type: string }
+        text: { type: string }
+        html: { type: string }
+        in_reply_to: { type: string }
+        files:
+          type: array
+          items:
+            type: object
+            required: [filename, data]
+            properties:
+              filename: { type: string }
+              content_type: { type: string }
+              data: { type: string, format: byte, description: The content, in base64. }

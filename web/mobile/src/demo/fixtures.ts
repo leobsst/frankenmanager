@@ -74,6 +74,11 @@ const ROWS: Row[] = [
   ['S3_REGION', 'us-east-1', 'us-east-1', 'S3 region', undefined, false, 'recreate'],
   ['S3_ACCESS_KEY_ID', 'GK3c9e0a7d51f24b86e1a0c7d2', '', 'Global S3 access key ID, allowed on every bucket (generated on start when empty)', undefined, false, 'recreate'],
   ['S3_SECRET_ACCESS_KEY', '9f2c4e6a8b0d1f3e5a7c9b1d3f5e7a9c0b2d4f6e8a1c3e5b7d9f0a2c4e6b8d0f', '', 'Global S3 secret access key (generated on start when empty)', undefined, true, 'recreate'],
+  ['MAIL_ENABLED', 'true', 'false', 'Run a local SMTP server at smtp.frankenmanager.test that keeps every message it receives and relays none', B, false, 'live'],
+  ['MAIL_SMTP_PORT', '1025', '1025', 'Port of the local SMTP server', undefined, false, 'live'],
+  ['MAIL_LISTEN_IP', '127.0.0.1', '127.0.0.1', 'Address the local SMTP server listens on (0.0.0.0: every interface, the local network included)', undefined, false, 'live'],
+  ['MAIL_MAX_SIZE', '25', '25', 'Largest message the local SMTP server accepts, attachments included, in megabytes', undefined, false, 'live'],
+  ['MAIL_DIR', './mail', './mail', 'Messages directory of the local SMTP server (relative to the data directory, or absolute)', undefined, false, 'live'],
   ['DNS_SERVER', 'true', 'false', 'Run a LAN DNS server resolving every domain to this machine', B, false, 'live'],
   ['DNS_IP', '', '', "IP the domains resolve to (empty: this machine's LAN IP, followed)", undefined, false, 'restart_dns'],
   ['DNS_LISTEN_IP', '', '', 'Address the DNS server listens on (empty: every interface)', undefined, false, 'restart_dns'],
@@ -94,6 +99,33 @@ const ago = (ms: number) => new Date(Date.now() - ms).toISOString()
 const MIN = 60_000
 const HOUR = 60 * MIN
 const DAY = 24 * HOUR
+
+/** Local addresses of the mail server, and messages an app sent (minutes ago). */
+export const MAILBOXES = (): Schema<'Mailbox'>[] => [
+  { id: 1, address: 'alice@shop.test', name: 'Alice', aliases: ['contact@shop.test'], inbox: 0, unread: 0, sent: 0 },
+  { id: 2, address: 'orders@shop.test', name: 'Shop', aliases: [], inbox: 0, unread: 0, sent: 0 },
+]
+export type DemoMail = Schema<'MailDetail'>
+const minutesAgo = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+const demoMail = (id: string, min: number, from: [string, string], to: string, subject: string, text: string, html: string, seen: boolean): DemoMail => ({
+  id, received_at: minutesAgo(min), mail_from: from[1], from: { name: from[0], address: from[1] }, to, cc: '', recipients: [to],
+  subject, snippet: text.slice(0, 120), size: 1200 + html.length, attachments: 0, has_html: !!html, seen,
+  envelope: { remote: '127.0.0.1:52144', helo: 'shop.test', auth_user: '', tls: false }, date: minutesAgo(min), message_id: `${id}@shop.test`,
+  from_list: [{ name: from[0], address: from[1] }], to_list: [{ name: '', address: to }], cc_list: [], bcc_list: [], reply_to: [],
+  headers: [
+    { name: 'Received', value: `from shop.test ([127.0.0.1]) by smtp.frankenmanager.test (FrankenManager) with ESMTP; ${minutesAgo(min)}` },
+    { name: 'From', value: `${from[0]} <${from[1]}>` }, { name: 'To', value: to }, { name: 'Subject', value: subject },
+    { name: 'Message-Id', value: `<${id}@shop.test>` }, { name: 'Content-Type', value: 'multipart/alternative' },
+  ],
+  text, html, files: [],
+})
+export const MAILS = (): DemoMail[] => [
+  demoMail('m3', 4, ['Shop', 'orders@shop.test'], 'alice@shop.test', 'Your order #1042 is confirmed', 'Hello Alice, thank you for your order #1042. It ships tomorrow.',
+    '<div style="font-family:sans-serif;max-width:560px;margin:auto"><h1 style="color:#2563eb">Order confirmed</h1><p>Hello Alice,</p><p>Thank you for your order <b>#1042</b>. It ships tomorrow.</p><a href="https://shop.test/orders/1042" style="display:inline-block;padding:10px 16px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none">Follow my order</a></div>', false),
+  demoMail('m2', 42, ['Shop', 'orders@shop.test'], 'bob@example.test', 'Reset your password', 'Hello Bob, use this link to choose a new password.',
+    '<div style="font-family:sans-serif"><p>Hello Bob,</p><p><a href="https://shop.test/reset/abc">Choose a new password</a></p></div>', true),
+  demoMail('m1', 180, ['Laravel', 'hello@shop.test'], 'alice@shop.test', 'Welcome to Shop', 'Welcome Alice! Your account is ready.', '', true),
+]
 
 export const DNS_CLIENTS = (): Schema<'DNSClient'>[] => [
   { ip: '192.168.1.23', name: 'iPhone', mac: 'a6:3f:12:9c:e0:41', randomized_mac: true, first_seen: ago(9 * DAY), last_seen: ago(20_000), queries: 1284, status: 'connected' },

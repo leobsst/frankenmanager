@@ -64,6 +64,9 @@ type Server struct {
 	HTTPSPort int
 	// Logf reports what the remote access does (the daemon log)
 	Logf func(format string, args ...any)
+	// MailError tells why the mail server of the daemon does not serve, ""
+	// when it serves; nil outside the daemon
+	MailError func() string
 	// Updater looks up the releases on GitHub (GET /api/v1/update), nil
 	// when the daemon does not check for updates
 	Updater *updater.Updater

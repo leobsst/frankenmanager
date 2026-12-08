@@ -95,14 +95,16 @@ const imageColumns = computed<TableColumn<Container>[]>(() => [
   { id: 'state', header: t('common.status'), meta: { class: { th: 'w-28' } } },
   { id: 'actions', header: '', meta: { class: { th: 'w-10', td: 'pr-0' } } },
 ])
-// Optional services: `frankenmanager service enable|disable|status <dns|pgadmin|phpmyadmin|redis|s3|soketi>`.
+// Optional services: `frankenmanager service enable|disable|status <dns|mail|pgadmin|phpmyadmin|redis|s3|soketi>`.
 interface ServiceRow { name: ServiceName; label: string; desc: string; icon: string; to: string }
 const services = computed<ServiceRow[]>(() => (Object.keys(SERVICES) as ServiceName[]).map((name) => ({ name, ...SERVICES[name] })))
 function serviceState(s: ServiceName): 'online' | 'offline' | 'restarting' | 'disabled' {
   if (isServiceBusy(s)) return 'restarting'
   if (!serviceEnabled(s)) return 'disabled'
   const id = SERVICE_CONTAINERS[s]
-  const up = s === 'dns' ? state.dns.status === 'running' : state.containers.some((c) => (id ? c.id === id : c.kind === s) && c.status === 'running')
+  // The LAN DNS and mail servers run in the daemon, not in a container.
+  const up = s === 'dns' ? state.dns.status === 'running' : s === 'mail' ? state.mail.running && !state.mail.error
+    : state.containers.some((c) => (id ? c.id === id : c.kind === s) && c.status === 'running')
   return up ? 'online' : 'offline'
 }
 const serviceColumns = computed<TableColumn<ServiceRow>[]>(() => [

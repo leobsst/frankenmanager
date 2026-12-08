@@ -18,6 +18,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
 	"github.com/leobsst/frankenmanager/internal/core/hosts"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/password"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/resources"
@@ -72,7 +73,19 @@ type Service struct {
 	Certs func(certsDir string) (Certs, error)
 	// DNS runs the LAN DNS server
 	DNS DNS
-	Log events.Log
+	// Mail runs the local SMTP server; nil leaves it as it is
+	Mail Mail
+	Log  events.Log
+}
+
+// Mail runs the local SMTP server: in the daemon, or reached through it.
+// It runs with the daemon, whether the stack runs or not.
+type Mail interface {
+	// Apply serves when MAIL_ENABLED=true, stops otherwise, reading the
+	// MAIL_* settings again, and reports whether it serves.
+	Apply(ctx context.Context) (bool, error)
+	// Running reports whether it serves.
+	Running(ctx context.Context) bool
 }
 
 // DNS runs the LAN DNS server: in the daemon, or reached through it.
@@ -479,7 +492,7 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 	for _, sh := range statics {
 		served = append(served, sh.Domain)
 	}
-	for _, ws := range soketi.Domains(e) {
+	for _, ws := range slices.Concat(soketi.Domains(e), mail.Domains(e)) {
 		if !slices.Contains(all, ws) {
 			served = append(served, ws)
 		}
@@ -576,6 +589,12 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 	if err != nil {
 		return fail(err)
 	}
+	// Served again: STARTTLS once the certificate of its host exists
+	if mail.Enabled(e) {
+		if err := s.applyMail(ctx, true); err != nil {
+			return fail(err)
+		}
+	}
 	return StartResult{Domains: merged, Versions: versions, Statics: statics, DNSListen: listen, Watched: watched}, nil
 }
 
@@ -628,6 +647,10 @@ func (s *Service) Stop(ctx context.Context) error {
 	// The Soketi host, also when SOKETI_ENABLED was turned off while running
 	if found, err := h.HasEntry("127.0.0.1", soketi.Domain); err == nil && found {
 		_, _ = h.RemoveEntry(ctx, "127.0.0.1", soketi.Domain)
+	}
+	// The mail host, also when MAIL_ENABLED was turned off while running
+	if found, err := h.HasEntry("127.0.0.1", mail.Domain); err == nil && found {
+		_, _ = h.RemoveEntry(ctx, "127.0.0.1", mail.Domain)
 	}
 	// The S3 hosts, also when S3_ENABLED was turned off while running
 	RemoveS3Hosts(ctx, h, st)
@@ -686,6 +709,7 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 			return err
 		}
 		domains = append(domains, soketi.Domains(e)...)
+		domains = append(domains, mail.Domains(e)...)
 		if s3.Enabled(e) {
 			domains = append(domains, s3.Domain)
 		}

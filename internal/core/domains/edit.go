@@ -8,6 +8,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/resources"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
@@ -570,7 +571,7 @@ func (s *Service) servedHost(host string) (php string, isDomain bool, err error)
 
 // services returns the hosts of the optional services that are on.
 func services(e *env.Env) []string {
-	hosts := soketi.Domains(e)
+	hosts := append(soketi.Domains(e), mail.Domains(e)...)
 	if s3.Enabled(e) {
 		hosts = append(hosts, s3.Domain)
 	}

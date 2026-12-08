@@ -50,7 +50,8 @@
     "machine": "Machine",
     "access": "Remote access",
     "logs": "Logs",
-    "settings": "Settings"
+    "settings": "Settings",
+    "mail": "Mail"
   },
   "tabs": {
     "overview": "Overview",
@@ -1841,6 +1842,20 @@
       "title": "Remote access certificate",
       "action": "Replace the certificate of the remote access",
       "saved": "Remote access certificate installed."
+    },
+    "mail": {
+      "createMailbox": "Creating the address",
+      "mailboxCreated": "{address} receives its messages.",
+      "saveMailbox": "Saving the address",
+      "mailboxSaved": "{address} saved.",
+      "deleteMailbox": "Deleting the address",
+      "send": "Sending the message",
+      "sent": "Kept for {to}.",
+      "resend": "Sending the message again",
+      "delete": "Deleting messages",
+      "deleteAction": "Delete messages",
+      "deleted": "{n} message deleted. | {n} messages deleted.",
+      "emptied": "The folder is empty."
     }
   },
   "errors": {
@@ -1909,6 +1924,10 @@
     "pgadmin": {
       "label": "pgAdmin",
       "desc": "franken_pgadmin container · with PostgreSQL, development only"
+    },
+    "mail": {
+      "label": "Mail server (SMTP)",
+      "desc": "Built into FrankenManager · {host}, keeps every message, relays none"
     }
   },
   "labels": {
@@ -1940,7 +1959,189 @@
       "web": "Web server",
       "phpImages": "PHP images",
       "general": "General",
-      "services": "Optional services"
+      "services": "Optional services",
+      "mail": "Mail server"
+    }
+  },
+  "mail": {
+    "subtitle": "Messages sent by your applications, kept on this machine and never relayed: read them, check their rendering, send some.",
+    "tabs": {
+      "messages": "Messages",
+      "addresses": "Addresses",
+      "integration": "Integration"
+    },
+    "stats": {
+      "online": "Online",
+      "stopped": "Stopped",
+      "disabled": "Disabled",
+      "onlineSub": "Served by the daemon, no container",
+      "stoppedSub": "The daemon does not serve it",
+      "messages": "Messages",
+      "messagesSub": "{unread} unread · {size}",
+      "addressesSub": "{n} message sent to no address | {n} messages sent to no address",
+      "endpoint": "SMTP server",
+      "endpointSub": "Also 127.0.0.1:{port}, no authentication needed"
+    },
+    "compose": {
+      "open": "Write",
+      "title": "New message",
+      "description": "Sent through the local server like an application would: kept, never relayed, whatever the recipients.",
+      "from": "From",
+      "to": "To",
+      "toHelp": "Addresses separated by commas: local or not, every message is kept.",
+      "copies": "Cc, Bcc",
+      "subject": "Subject",
+      "text": "Text",
+      "bodiesHelp": "Fill both to send them as alternatives.",
+      "textPlaceholder": "Hello…",
+      "attach": "Attach files",
+      "size": "{size} of {max} MB",
+      "send": "Send",
+      "quote": "On {date}, {from} wrote:"
+    },
+    "columns": {
+      "address": "Address",
+      "aliases": "Aliases",
+      "inbox": "Inbox",
+      "sent": "Sent"
+    },
+    "form": {
+      "title": "New address",
+      "editTitle": "Edit {address}",
+      "description": "An inbox for the messages sent to this address and its aliases, and the messages sent from them.",
+      "hint": "Every message is kept, sent to one of these addresses or not: the others are in “Sent to no address”.",
+      "address": "Address",
+      "nameHelp": "Shown beside the address, optional.",
+      "aliasesHelp": "Other addresses of this inbox, separated by commas. *{'@'}domain.test takes a whole domain.",
+      "submit": "Create the address"
+    },
+    "menu": {
+      "inbox": "Inbox",
+      "sent": "Sent messages",
+      "write": "Write from this address"
+    },
+    "copied": "Address copied",
+    "integration": {
+      "title": "Send from your applications",
+      "subtitle": "The configuration of the SMTP server, written for your framework or language.",
+      "use": "Used by",
+      "copied": "Configuration copied",
+      "copiedHelp": "Paste it in {file}.",
+      "groups": {
+        "frameworks": "Frameworks",
+        "other": "Other languages and tools"
+      },
+      "symfonyComment": "composer require symfony/mailer",
+      "terminal": "Terminal",
+      "note": "The PHP containers reach {host}:{port} like this machine. Any user and password are accepted; STARTTLS is offered when the certificate of the host exists, optional."
+    },
+    "settings": {
+      "title": "Server",
+      "subtitle": "Settings of the local SMTP server (MAIL_* in Configuration), applied at once.",
+      "host": "Host",
+      "local": "On this machine",
+      "auth": "Authentication",
+      "authValue": "Optional, anything accepted",
+      "tls": "Encryption",
+      "tlsOn": "STARTTLS available (optional)",
+      "tlsOff": "None (plain SMTP)",
+      "maxSize": "Largest message",
+      "mb": "{n} MB",
+      "listen": "Listens on",
+      "dir": "Messages directory",
+      "edit": "Edit in Configuration"
+    },
+    "banner": "Every message sent to {host} is kept here, whatever its recipients: nothing leaves this machine. The server runs with the daemon, also while the stack is stopped.",
+    "empty": {
+      "addresses": "No address yet: the messages are all in “Sent to no address”.",
+      "messages": "No message in this folder.",
+      "filtered": "No message matches these filters."
+    },
+    "folders": {
+      "label": "Folder",
+      "all": "Every message ({n})",
+      "unassigned": "Sent to no address ({n})",
+      "inbox": "Inbox ({n})",
+      "inboxUnread": "Inbox ({n}, {unread} unread)",
+      "sent": "Sent ({n})"
+    },
+    "sort": {
+      "label": "Sort by",
+      "date": "Date",
+      "from": "Sender",
+      "to": "Recipient",
+      "subject": "Subject",
+      "size": "Size",
+      "desc": "Descending order",
+      "asc": "Ascending order"
+    },
+    "filters": {
+      "title": "Filters",
+      "search": "Search the subject, addresses, text…",
+      "from": "Sender",
+      "to": "Recipient",
+      "since": "From",
+      "until": "To",
+      "state": "State",
+      "files": "Attachments",
+      "any": "Any",
+      "unread": "Unread",
+      "read": "Read",
+      "withFiles": "With attachments",
+      "withoutFiles": "Without attachments",
+      "clear": "Clear the filters"
+    },
+    "confirm": {
+      "destructive": "Destructive action",
+      "deleteTitle": "Delete the message? | Delete the messages?",
+      "deleteDescription": "{n} message will be deleted, its file included. | {n} messages will be deleted, their files included.",
+      "emptyTitle": "Empty the folder?",
+      "emptyDescription": "The {n} message of “{folder}” will be deleted, filters ignored. | The {n} messages of “{folder}” will be deleted, filters ignored.",
+      "empty": "Empty"
+    },
+    "selectAll": "Select every message of the page",
+    "select": "Select the message",
+    "selected": "{n} selected | {n} selected",
+    "actions": {
+      "markRead": "Mark read",
+      "markUnread": "Mark unread",
+      "empty": "Empty",
+      "refresh": "Refresh"
+    },
+    "count": "{n} message | {n} messages",
+    "unknownSender": "(no sender)",
+    "noSubject": "(no subject)",
+    "toPrefix": "To:",
+    "files": "{n} attachment | {n} attachments",
+    "pick": "Pick a message to read it.",
+    "reader": {
+      "text": "Text",
+      "source": "Source",
+      "headers": "Headers ({n})",
+      "from": "From",
+      "to": "To",
+      "bcc": "Bcc",
+      "bccHint": "Recipients of the envelope named in no To or Cc",
+      "replyTo": "Reply to",
+      "date": "Date",
+      "received": "Received on {date}",
+      "auth": "signed in as {user}",
+      "reply": "Reply",
+      "resend": "Send again",
+      "resendTo": "Recipients",
+      "resendHelp": "The message goes through the server again, unchanged.",
+      "downloadEml": "Download the .eml file",
+      "inline": "inline",
+      "openFile": "Open",
+      "downloadFile": "Download",
+      "blockRemote": "Block remote content",
+      "noText": "(no text part)",
+      "copied": "Copied",
+      "width": {
+        "desktop": "Desktop width",
+        "tablet": "Tablet width",
+        "phone": "Phone width"
+      }
     }
   }
 }

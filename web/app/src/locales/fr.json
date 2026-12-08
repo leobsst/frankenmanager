@@ -50,7 +50,8 @@
     "machine": "Machine",
     "access": "Accès distant",
     "logs": "Journaux",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "mail": "Mail"
   },
   "tabs": {
     "overview": "Aperçu",
@@ -1841,6 +1842,20 @@
       "title": "Certificat de l’accès distant",
       "action": "Remplacer le certificat de l’accès distant",
       "saved": "Certificat de l’accès distant installé."
+    },
+    "mail": {
+      "createMailbox": "Création de l’adresse",
+      "mailboxCreated": "{address} reçoit ses messages.",
+      "saveMailbox": "Enregistrement de l’adresse",
+      "mailboxSaved": "{address} enregistrée.",
+      "deleteMailbox": "Suppression de l’adresse",
+      "send": "Envoi du message",
+      "sent": "Gardé pour {to}.",
+      "resend": "Renvoi du message",
+      "delete": "Suppression des messages",
+      "deleteAction": "Supprimer des messages",
+      "deleted": "{n} message supprimé. | {n} messages supprimés.",
+      "emptied": "Le dossier est vide."
     }
   },
   "errors": {
@@ -1909,6 +1924,10 @@
     "pgadmin": {
       "label": "pgAdmin",
       "desc": "Conteneur franken_pgadmin · avec PostgreSQL, en développement uniquement"
+    },
+    "mail": {
+      "label": "Serveur mail (SMTP)",
+      "desc": "Intégré à FrankenManager · {host}, garde chaque message, n’en relaie aucun"
     }
   },
   "labels": {
@@ -1940,7 +1959,189 @@
       "web": "Serveur web",
       "phpImages": "Images PHP",
       "general": "Général",
-      "services": "Services optionnels"
+      "services": "Services optionnels",
+      "mail": "Serveur mail"
+    }
+  },
+  "mail": {
+    "subtitle": "Les messages envoyés par vos applications, gardés sur cette machine et jamais relayés : lisez-les, vérifiez leur rendu, envoyez-en.",
+    "tabs": {
+      "messages": "Messages",
+      "addresses": "Adresses",
+      "integration": "Intégration"
+    },
+    "stats": {
+      "online": "En ligne",
+      "stopped": "Arrêté",
+      "disabled": "Désactivé",
+      "onlineSub": "Servi par le daemon, sans conteneur",
+      "stoppedSub": "Le daemon ne le sert pas",
+      "messages": "Messages",
+      "messagesSub": "{unread} non lus · {size}",
+      "addressesSub": "{n} message envoyé à aucune adresse | {n} messages envoyés à aucune adresse",
+      "endpoint": "Serveur SMTP",
+      "endpointSub": "Aussi 127.0.0.1:{port}, sans authentification"
+    },
+    "compose": {
+      "open": "Écrire",
+      "title": "Nouveau message",
+      "description": "Envoyé par le serveur local comme le ferait une application : gardé, jamais relayé, quels que soient les destinataires.",
+      "from": "De",
+      "to": "À",
+      "toHelp": "Adresses séparées par des virgules : locales ou non, chaque message est gardé.",
+      "copies": "Cc, Cci",
+      "subject": "Objet",
+      "text": "Texte",
+      "bodiesHelp": "Remplissez les deux pour les envoyer en alternatives.",
+      "textPlaceholder": "Bonjour…",
+      "attach": "Joindre des fichiers",
+      "size": "{size} sur {max} Mo",
+      "send": "Envoyer",
+      "quote": "Le {date}, {from} a écrit :"
+    },
+    "columns": {
+      "address": "Adresse",
+      "aliases": "Alias",
+      "inbox": "Réception",
+      "sent": "Envoyés"
+    },
+    "form": {
+      "title": "Nouvelle adresse",
+      "editTitle": "Modifier {address}",
+      "description": "Une boîte de réception pour les messages envoyés à cette adresse et à ses alias, et les messages envoyés depuis elles.",
+      "hint": "Chaque message est gardé, envoyé à l’une de ces adresses ou non : les autres sont dans « Envoyés à aucune adresse ».",
+      "address": "Adresse",
+      "nameHelp": "Affiché à côté de l’adresse, facultatif.",
+      "aliasesHelp": "Autres adresses de cette boîte, séparées par des virgules. *{'@'}domaine.test prend tout un domaine.",
+      "submit": "Créer l’adresse"
+    },
+    "menu": {
+      "inbox": "Boîte de réception",
+      "sent": "Messages envoyés",
+      "write": "Écrire depuis cette adresse"
+    },
+    "copied": "Adresse copiée",
+    "integration": {
+      "title": "Envoyer depuis vos applications",
+      "subtitle": "La configuration du serveur SMTP, écrite pour votre framework ou votre langage.",
+      "use": "Utilisé par",
+      "copied": "Configuration copiée",
+      "copiedHelp": "Collez-la dans {file}.",
+      "groups": {
+        "frameworks": "Frameworks",
+        "other": "Autres langages et outils"
+      },
+      "symfonyComment": "composer require symfony/mailer",
+      "terminal": "Terminal",
+      "note": "Les conteneurs PHP joignent {host}:{port} comme cette machine. Tout utilisateur et mot de passe sont acceptés ; STARTTLS est proposé quand le certificat de l’hôte existe, facultatif."
+    },
+    "settings": {
+      "title": "Serveur",
+      "subtitle": "Réglages du serveur SMTP local (MAIL_* dans Configuration), appliqués immédiatement.",
+      "host": "Hôte",
+      "local": "Sur cette machine",
+      "auth": "Authentification",
+      "authValue": "Facultative, tout est accepté",
+      "tls": "Chiffrement",
+      "tlsOn": "STARTTLS disponible (facultatif)",
+      "tlsOff": "Aucun (SMTP en clair)",
+      "maxSize": "Message le plus grand",
+      "mb": "{n} Mo",
+      "listen": "Écoute sur",
+      "dir": "Dossier des messages",
+      "edit": "Modifier dans Configuration"
+    },
+    "banner": "Chaque message envoyé à {host} est gardé ici, quels que soient ses destinataires : rien ne sort de cette machine. Le serveur tourne avec le daemon, même quand la stack est arrêtée.",
+    "empty": {
+      "addresses": "Aucune adresse pour l’instant : les messages sont tous dans « Envoyés à aucune adresse ».",
+      "messages": "Aucun message dans ce dossier.",
+      "filtered": "Aucun message ne correspond à ces filtres."
+    },
+    "folders": {
+      "label": "Dossier",
+      "all": "Tous les messages ({n})",
+      "unassigned": "Envoyés à aucune adresse ({n})",
+      "inbox": "Réception ({n})",
+      "inboxUnread": "Réception ({n}, {unread} non lus)",
+      "sent": "Envoyés ({n})"
+    },
+    "sort": {
+      "label": "Trier par",
+      "date": "Date",
+      "from": "Expéditeur",
+      "to": "Destinataire",
+      "subject": "Objet",
+      "size": "Taille",
+      "desc": "Ordre décroissant",
+      "asc": "Ordre croissant"
+    },
+    "filters": {
+      "title": "Filtres",
+      "search": "Rechercher dans l’objet, les adresses, le texte…",
+      "from": "Expéditeur",
+      "to": "Destinataire",
+      "since": "Du",
+      "until": "Au",
+      "state": "État",
+      "files": "Pièces jointes",
+      "any": "Tous",
+      "unread": "Non lus",
+      "read": "Lus",
+      "withFiles": "Avec pièces jointes",
+      "withoutFiles": "Sans pièce jointe",
+      "clear": "Effacer les filtres"
+    },
+    "confirm": {
+      "destructive": "Action destructive",
+      "deleteTitle": "Supprimer le message ? | Supprimer les messages ?",
+      "deleteDescription": "{n} message sera supprimé, son fichier compris. | {n} messages seront supprimés, leurs fichiers compris.",
+      "emptyTitle": "Vider le dossier ?",
+      "emptyDescription": "Le message de « {folder} » sera supprimé, filtres ignorés. | Les {n} messages de « {folder} » seront supprimés, filtres ignorés.",
+      "empty": "Vider"
+    },
+    "selectAll": "Sélectionner tous les messages de la page",
+    "select": "Sélectionner le message",
+    "selected": "{n} sélectionné | {n} sélectionnés",
+    "actions": {
+      "markRead": "Marquer lu",
+      "markUnread": "Marquer non lu",
+      "empty": "Vider",
+      "refresh": "Actualiser"
+    },
+    "count": "{n} message | {n} messages",
+    "unknownSender": "(sans expéditeur)",
+    "noSubject": "(sans objet)",
+    "toPrefix": "À :",
+    "files": "{n} pièce jointe | {n} pièces jointes",
+    "pick": "Choisissez un message pour le lire.",
+    "reader": {
+      "text": "Texte",
+      "source": "Source",
+      "headers": "En-têtes ({n})",
+      "from": "De",
+      "to": "À",
+      "bcc": "Cci",
+      "bccHint": "Destinataires de l’enveloppe absents de À et Cc",
+      "replyTo": "Répondre à",
+      "date": "Date",
+      "received": "Reçu le {date}",
+      "auth": "connecté en tant que {user}",
+      "reply": "Répondre",
+      "resend": "Renvoyer",
+      "resendTo": "Destinataires",
+      "resendHelp": "Le message repasse par le serveur, inchangé.",
+      "downloadEml": "Télécharger le fichier .eml",
+      "inline": "intégré",
+      "openFile": "Ouvrir",
+      "downloadFile": "Télécharger",
+      "blockRemote": "Bloquer le contenu distant",
+      "noText": "(pas de partie texte)",
+      "copied": "Copié",
+      "width": {
+        "desktop": "Largeur bureau",
+        "tablet": "Largeur tablette",
+        "phone": "Largeur téléphone"
+      }
     }
   }
 }

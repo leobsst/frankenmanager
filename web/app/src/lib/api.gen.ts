@@ -1198,7 +1198,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    name: "dns" | "pgadmin" | "phpmyadmin" | "redis" | "s3" | "soketi";
+                    name: "dns" | "mail" | "pgadmin" | "phpmyadmin" | "redis" | "s3" | "soketi";
                 };
                 cookie?: never;
             };
@@ -3322,6 +3322,567 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The mail server, its totals and its addresses */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state and settings of the server (MAIL_*), the totals of the messages, the addresses. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailInfo"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/server": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the daemon serves the mail server */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state of the server. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailServerState"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Serve or stop the mail server as MAIL_ENABLED says, reading the MAIL_* settings again
+         * @description Operation `mail.apply`, result `MailServerState`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                202: components["responses"]["Queued"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an address
+         * @description Operation `mail.mailboxes.create`, result `Mailbox`. The messages sent to the address or to one of its aliases are its inbox; an alias may be a whole domain (`*@example.test`).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MailboxRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/mailboxes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an address, its name and its aliases
+         * @description Operation `mail.mailboxes.update`, result `Mailbox`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MailboxRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/mailboxes/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete addresses
+         * @description Operation `mail.mailboxes.delete`, result `{deleted}`. Their messages stay.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: number[];
+                    };
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of messages, filtered and sorted */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description `all` by default; `inbox` and `sent` need `mailbox`; `unassigned`: sent to no address. */
+                    folder?: "all" | "inbox" | "sent" | "unassigned";
+                    mailbox?: number;
+                    /** @description In the subject, the addresses and the start of the text. */
+                    q?: string;
+                    from?: string;
+                    /** @description To, Cc and the recipients of the envelope. */
+                    to?: string;
+                    attachments?: boolean;
+                    unread?: boolean;
+                    since?: string;
+                    until?: string;
+                    sort?: "date" | "from" | "to" | "subject" | "size";
+                    order?: "asc" | "desc";
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page and the count of every message selected. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailPage"];
+                    };
+                };
+                400: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark messages read or unread */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: string[];
+                        seen: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description How many changed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            changed: number;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete messages
+         * @description **Destructive.** Operation `mail.messages.delete`, result `{deleted}`. By ID, or with `all` every message of a folder (`folder`, `mailbox`; none: every message).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids?: string[];
+                        all?: boolean;
+                        /** @enum {string} */
+                        folder?: "all" | "inbox" | "sent" | "unassigned";
+                        /** Format: int64 */
+                        mailbox?: number;
+                    };
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                428: components["responses"]["Confirm"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A message as the reader shows it
+         * @description Its headers, addresses, text, HTML (its `cid:` images inlined as `data:` URIs) and files.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The message. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MailDetail"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages/{id}/raw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The source of a message
+         * @description As text, or an `.eml` file with `download=true`. Like the streams, the token may be passed as `access_token`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    download?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The source. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                        "message/rfc822": string;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages/{id}/attachments/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A file of a message
+         * @description By its index in `files`. An attachment, or shown with `inline=true` for the images, PDF and plain text. Like the streams, the token may be passed as `access_token`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    inline?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    index: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/octet-stream": string;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/messages/{id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a message again through the server
+         * @description Operation `mail.messages.resend`, result `{recipients}`. To its recipients, or to `to`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": {
+                        to?: string[];
+                    };
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mail/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write a message and send it through the server
+         * @description Operation `mail.send`, result `{recipients}`. MAIL_MAX_SIZE bounds the message, its files included.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MailSendRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3417,7 +3978,7 @@ export interface components {
         };
         Service: {
             /** @enum {string} */
-            name: "dns" | "pgadmin" | "phpmyadmin" | "redis" | "s3" | "soketi";
+            name: "dns" | "mail" | "pgadmin" | "phpmyadmin" | "redis" | "s3" | "soketi";
             /** @description Its setting */
             setting: string;
             enabled: boolean;
@@ -4050,6 +4611,136 @@ export interface components {
             url: string;
             /** @description The body of the GitHub release (Markdown). */
             notes: string;
+        };
+        MailServerState: {
+            /** @description MAIL_ENABLED. */
+            enabled: boolean;
+            /** @description The daemon serves it. */
+            running: boolean;
+            /** @description Why it does not serve while it waits to serve again. */
+            error?: string;
+        };
+        MailInfo: components["schemas"]["MailServerState"] & {
+            /** @example smtp.frankenmanager.test */
+            domain: string;
+            /** @description MAIL_SMTP_PORT. */
+            port: number;
+            /** @description MAIL_LISTEN_IP. */
+            listen_ip: string;
+            /** @description MAIL_MAX_SIZE. */
+            max_size_mb: number;
+            /** @description MAIL_DIR */
+            dir: string;
+            /** @description STARTTLS is offered (the certificate of the host exists). */
+            tls: boolean;
+            counts: {
+                total: number;
+                unread: number;
+                /** @description Messages sent to no address. */
+                unassigned: number;
+                /** Format: int64 */
+                bytes: number;
+            };
+            mailboxes: components["schemas"]["Mailbox"][];
+        };
+        Mailbox: {
+            /** Format: int64 */
+            id: number;
+            address: string;
+            name: string;
+            /** @description Addresses, or whole domains (`*@example.test`). */
+            aliases: string[];
+            inbox: number;
+            unread: number;
+            sent: number;
+        };
+        MailboxRequest: {
+            address: string;
+            name?: string;
+            aliases?: string[];
+        };
+        MailAddress: {
+            name: string;
+            address: string;
+        };
+        MailSummary: {
+            id: string;
+            /** Format: date-time */
+            received_at: string;
+            /** @description The sender of the envelope (MAIL FROM). */
+            mail_from: string;
+            from: components["schemas"]["MailAddress"];
+            /** @description The To header */
+            to: string;
+            cc: string;
+            /** @description The recipients of the envelope (RCPT TO) */
+            recipients: string[];
+            subject: string;
+            snippet: string;
+            /** Format: int64 */
+            size: number;
+            attachments: number;
+            has_html: boolean;
+            seen: boolean;
+        };
+        MailPage: {
+            messages: components["schemas"]["MailSummary"][];
+            total: number;
+        };
+        MailFile: {
+            index: number;
+            filename: string;
+            content_type: string;
+            /** Format: int64 */
+            size: number;
+            /** @description An inline part (an image of the HTML). */
+            inline: boolean;
+            content_id?: string;
+        };
+        MailDetail: components["schemas"]["MailSummary"] & {
+            envelope: {
+                remote: string;
+                helo: string;
+                auth_user: string;
+                tls: boolean;
+            };
+            /** Format: date-time */
+            date?: string;
+            message_id: string;
+            from_list: components["schemas"]["MailAddress"][];
+            to_list: components["schemas"]["MailAddress"][];
+            cc_list: components["schemas"]["MailAddress"][];
+            /** @description Recipients of the envelope named by no To or Cc. */
+            bcc_list: components["schemas"]["MailAddress"][];
+            reply_to: components["schemas"]["MailAddress"][];
+            headers: {
+                name: string;
+                value: string;
+            }[];
+            text: string;
+            html: string;
+            files: components["schemas"]["MailFile"][];
+        };
+        MailSendRequest: {
+            /** @description `address` or `Name <address>`. */
+            from: string;
+            to?: string[];
+            cc?: string[];
+            bcc?: string[];
+            reply_to?: string[];
+            subject?: string;
+            text?: string;
+            html?: string;
+            in_reply_to?: string;
+            files?: {
+                filename: string;
+                content_type?: string;
+                /**
+                 * Format: byte
+                 * @description The content
+                 */
+                data: string;
+            }[];
         };
     };
     responses: {

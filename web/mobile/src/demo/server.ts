@@ -3,7 +3,7 @@ import { defaultRoot, generateSiteCaddyfile, generateStaticCaddyfile, siteCaddyf
 import { t } from '@app/i18n'
 import {
   ACCESS_LOG, ARCHIVED, BUCKETS, DATABASES, DEMO_HOSTNAME, DEMO_LAN_IP, DEMO_REMOTE_PORT, DEMO_VERSION, DNS_CLIENTS, HOSTS,
-  LOAD, LOG_LINES, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, type DemoBucket,
+  LOAD, LOG_LINES, MAILBOXES, MAILS, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, type DemoBucket, type DemoMail,
 } from './fixtures'
 import { DemoEventStream } from './stream'
 import { PAIR_LINK_HOST } from '../lib/pairing'
@@ -20,7 +20,7 @@ type Operation = Schema<'Operation'>
 type ServiceName = Schema<'Service'>['name']
 
 const SERVICE_KEYS: Record<ServiceName, string> = {
-  dns: 'DNS_SERVER', redis: 'REDIS_ENABLED', s3: 'S3_ENABLED', soketi: 'SOKETI_ENABLED', phpmyadmin: 'PMA_ENABLED', pgadmin: 'PGADMIN_ENABLED',
+  dns: 'DNS_SERVER', redis: 'REDIS_ENABLED', s3: 'S3_ENABLED', soketi: 'SOKETI_ENABLED', mail: 'MAIL_ENABLED', phpmyadmin: 'PMA_ENABLED', pgadmin: 'PGADMIN_ENABLED',
 }
 
 function createWorld() {
@@ -45,6 +45,8 @@ function createWorld() {
     sessions: SESSIONS(),
     log: ACCESS_LOG(),
     caddyfiles: {} as Record<string, string>,
+    mailboxes: MAILBOXES(),
+    mails: MAILS(),
   }
 }
 let world = createWorld()
@@ -100,7 +102,7 @@ function status(): Schema<'Status'> {
     hosts: world.hosts.map((h) => ({ ...h })),
     services: (Object.keys(SERVICE_KEYS) as ServiceName[]).map((name) => ({
       name, setting: SERVICE_KEYS[name], enabled: enabled(name),
-      state: !enabled(name) ? 'disabled' : name === 'dns' || world.running ? 'running' : 'stopped',
+      state: !enabled(name) ? 'disabled' : name === 'dns' || name === 'mail' || world.running ? 'running' : 'stopped',
     })),
   }
 }
@@ -270,6 +272,50 @@ function notFound(path: string): never {
 
 const glob = (pattern: string) => new RegExp(`^${(pattern || '*').replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*').replaceAll('?', '.')}$`)
 
+// ---------- Mail ----------
+const patterns = (b: Schema<'Mailbox'>) => [b.address, ...b.aliases]
+const matches = (addr: string, ps: string[]) => ps.some((p) => (p.startsWith('*@') ? addr.endsWith(p.slice(1)) : addr === p))
+const inboxOf = (b: Schema<'Mailbox'>) => world.mails.filter((m) => m.recipients.some((r) => matches(r, patterns(b))))
+const sentOf = (b: Schema<'Mailbox'>) => world.mails.filter((m) => matches(m.mail_from, patterns(b)) || matches(m.from.address, patterns(b)))
+const unassigned = () => world.mails.filter((m) => !world.mailboxes.some((b) => m.recipients.some((r) => matches(r, patterns(b)))))
+function mailInfo(): Schema<'MailInfo'> {
+  return {
+    enabled: enabled('mail'), running: enabled('mail'), domain: 'smtp.frankenmanager.test', port: 1025, listen_ip: '127.0.0.1', max_size_mb: 25,
+    dir: '~/.frankenmanager/mail', tls: true,
+    counts: { total: world.mails.length, unread: world.mails.filter((m) => !m.seen).length, unassigned: unassigned().length, bytes: world.mails.reduce((n, m) => n + m.size, 0) },
+    mailboxes: world.mailboxes.map((b) => ({ ...b, inbox: inboxOf(b).length, unread: inboxOf(b).filter((m) => !m.seen).length, sent: sentOf(b).length })),
+  }
+}
+function mailFolder(folder: string, mailbox: number) {
+  const b = world.mailboxes.find((x) => x.id === mailbox)
+  return folder === 'inbox' && b ? inboxOf(b) : folder === 'sent' && b ? sentOf(b) : folder === 'unassigned' ? unassigned() : world.mails
+}
+function mailPage(q: URLSearchParams): Schema<'MailPage'> {
+  const s = (q.get('q') ?? '').toLowerCase()
+  let list = mailFolder(q.get('folder') ?? 'all', Number(q.get('mailbox')))
+    .filter((m) => !s || `${m.subject} ${m.from.address} ${m.from.name} ${m.to} ${m.snippet}`.toLowerCase().includes(s))
+    .filter((m) => !q.has('unread') || m.seen === (q.get('unread') === 'false'))
+    .filter((m) => !q.has('attachments') || (m.attachments > 0) === (q.get('attachments') === 'true'))
+  const key = (m: DemoMail) => ({ from: m.from.name || m.from.address, to: m.to, subject: m.subject, size: String(m.size).padStart(12, '0') })[q.get('sort') ?? ''] ?? m.received_at
+  list = [...list].sort((a, b) => key(a).localeCompare(key(b)) * (q.get('order') === 'asc' ? 1 : -1))
+  const offset = Number(q.get('offset')) || 0
+  const limit = Number(q.get('limit')) || 50
+  return { total: list.length, messages: list.slice(offset, offset + limit).map(({ id, received_at, mail_from, from, to, cc, recipients, subject, snippet, size, attachments, has_html, seen }) => ({ id, received_at, mail_from, from, to, cc, recipients, subject, snippet, size, attachments, has_html, seen })) }
+}
+function sendDemoMail(body: Record<string, unknown>, recipients?: string[], from?: DemoMail) {
+  const to = recipients ?? ([...(body.to ?? []) as string[], ...(body.cc ?? []) as string[], ...(body.bcc ?? []) as string[]])
+  const sender = from?.from ?? { name: '', address: String(body.from ?? '').replace(/^.*<|>$/g, '') }
+  const html = from?.html ?? String(body.html ?? '')
+  const text = from?.text ?? String(body.text ?? '')
+  const id = `m${++opSeq}`
+  world.mails.unshift({
+    ...(from ?? MAILS()[0]!), id, received_at: new Date().toISOString(), date: new Date().toISOString(), mail_from: sender.address, from: sender,
+    from_list: [sender], to: to.join(', '), to_list: to.map((address) => ({ name: '', address })), recipients: to, seen: false,
+    subject: from?.subject ?? String(body.subject ?? ''), text, html, has_html: !!html, snippet: text.slice(0, 120), message_id: `${id}@frankenmanager.test`,
+  })
+  broadcast('/api/v1/events', 'mail', { id })
+}
+
 function get(path: string, q: URLSearchParams): unknown {
   let m: RegExpExecArray | null
   switch (path) {
@@ -291,6 +337,9 @@ function get(path: string, q: URLSearchParams): unknown {
       const devices = enabled('dns') ? world.dnsClients : []
       return { enabled: enabled('dns'), state: enabled('dns') ? 'running' : 'stopped', connected: devices.filter((d) => d.status === 'connected').length, devices }
     }
+    case '/api/v1/mail': return mailInfo()
+    case '/api/v1/mail/server': return { enabled: enabled('mail'), running: enabled('mail') }
+    case '/api/v1/mail/messages': return mailPage(q)
     case '/api/v1/certificates':
       // Nothing is read in the demo: every provided certificate looks the same.
       return Object.entries(world.certificates).map(([host, c]) => ({ host, ...c, issuer: 'Demo CA', names: [host], expires: new Date(Date.now() + 90 * 86_400_000).toISOString() }))
@@ -322,6 +371,7 @@ function get(path: string, q: URLSearchParams): unknown {
     const op = ops.get(m[1]!)
     return op ? { ...op, events: [...op.events] } : notFound(path)
   }
+  if ((m = /^\/api\/v1\/mail\/messages\/([^/]+)$/.exec(path))) return world.mails.find((x) => x.id === m![1]) ?? notFound(path)
   if ((m = /^\/api\/v1\/s3\/keys\/([^/]+)$/.exec(path))) return world.keys.find((k) => k.id === m![1]) ?? notFound(path)
   if ((m = /^\/api\/v1\/hosts\/([^/]+)\/caddyfile$/.exec(path))) return siteFile(decodeURIComponent(m[1]!))
   if ((m = /^\/api\/v1\/s3\/buckets\/([^/]+)\/objects$/.exec(path))) {
@@ -461,6 +511,34 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
     }
     case 'POST /api/v1/s3/keys/delete':
       return operation('s3-key-delete', { ms: 500, apply: () => { world.keys = world.keys.filter((k) => !names.includes(k.id)) } })
+    case 'POST /api/v1/mail/messages/seen': {
+      const ids = (body.ids ?? []) as string[]
+      world.mails.filter((x) => ids.includes(x.id)).forEach((x) => { x.seen = !!body.seen })
+      return { changed: ids.length }
+    }
+    case 'POST /api/v1/mail/messages/delete': {
+      const ids = (body.ids ?? []) as string[]
+      return operation('mail.messages.delete', {
+        ms: 500,
+        apply: () => {
+          const gone = body.all ? mailFolder(String(body.folder ?? 'all'), Number(body.mailbox)) : world.mails.filter((x) => ids.includes(x.id))
+          world.mails = world.mails.filter((x) => !gone.includes(x))
+        },
+      })
+    }
+    case 'POST /api/v1/mail/mailboxes':
+      return operation('mail.mailboxes.create', {
+        ms: 500,
+        apply: () => {
+          const address = String(body.address ?? '').toLowerCase()
+          if (world.mailboxes.some((b) => patterns(b).includes(address))) throw new Error(`The address '${address}' is already used.`)
+          world.mailboxes.push({ id: Math.max(0, ...world.mailboxes.map((b) => b.id)) + 1, address, name: String(body.name ?? ''), aliases: (body.aliases ?? []) as string[], inbox: 0, unread: 0, sent: 0 })
+        },
+      })
+    case 'POST /api/v1/mail/mailboxes/delete':
+      return operation('mail.mailboxes.delete', { ms: 400, apply: () => { world.mailboxes = world.mailboxes.filter((b) => !(body.ids as number[]).includes(b.id)) } })
+    case 'POST /api/v1/mail/send':
+      return operation('mail.send', { ms: 700, apply: () => sendDemoMail(body) })
     case 'PUT /api/v1/auth/password':
       return operation('password', { ms: 600 })
     case 'PUT /api/v1/access/certificate':
@@ -536,6 +614,15 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
     const name = m[1] as ServiceName
     if (!SERVICE_KEYS[name]) notFound(path)
     return operation(`service ${body.enabled ? 'enable' : 'disable'} ${name}`, { ms: 2_000, apply: () => { world.settings[SERVICE_KEYS[name]] = String(!!body.enabled) } })
+  }
+  if ((m = /^\/api\/v1\/mail\/mailboxes\/(\d+)$/.exec(path)) && method === 'PUT') {
+    const b = world.mailboxes.find((x) => x.id === Number(m![1])) ?? notFound(path)
+    return operation('mail.mailboxes.update', { ms: 500, apply: () => Object.assign(b, { address: String(body.address ?? b.address), name: String(body.name ?? ''), aliases: (body.aliases ?? []) as string[] }) })
+  }
+  if ((m = /^\/api\/v1\/mail\/messages\/([^/]+)\/resend$/.exec(path))) {
+    const original = world.mails.find((x) => x.id === m![1]) ?? notFound(path)
+    const to = (body.to ?? []) as string[]
+    return operation('mail.messages.resend', { ms: 600, apply: () => sendDemoMail({}, to.length ? to : original.recipients, original) })
   }
   if ((m = /^\/api\/v1\/settings\/([A-Z0-9_]+)$/.exec(path)) && method === 'PUT') {
     const key = m[1]!

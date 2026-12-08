@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
 	"github.com/leobsst/frankenmanager/internal/core/store"
@@ -325,6 +326,7 @@ func Sync(dataDir string, c Config, r Registry) error {
 	}
 	domains = append(domains, statics...)
 	domains = append(domains, soketi.Domains(c)...)
+	domains = append(domains, mail.Domains(c)...)
 	buckets, err := r.S3Buckets()
 	if err != nil {
 		return err

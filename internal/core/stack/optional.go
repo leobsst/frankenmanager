@@ -8,13 +8,14 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/dbadmin"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
-// OptionalServices are the optional services (dns, pgadmin, phpmyadmin,
-// redis, s3, soketi), in display order.
+// OptionalServices are the optional services (dns, mail, pgadmin,
+// phpmyadmin, redis, s3, soketi), in display order.
 var OptionalServices = slices.Sorted(func(yield func(string) bool) {
 	for name := range env.Services {
 		if !yield(name) {
@@ -93,7 +94,15 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 	res := OptionalResult{Name: name, On: on, Changed: true, Idle: on && !adminRuns(e, name)}
 
 	running, err := IsRunning(ctx, d, st)
-	if err != nil || !running {
+	if err != nil {
+		return res, err
+	}
+	if !running {
+		// The mail server runs with the daemon, the stack stopped too: its
+		// host gets its entry and certificate on the next start
+		if name == "mail" {
+			res.Live, err = true, s.applyMail(ctx, on)
+		}
 		return res, err
 	}
 	res.Live = true
@@ -110,7 +119,7 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 	}
 	// The compose file and its variables, for the containerized services
 	var vars map[string]string
-	if name != "dns" {
+	if name != "dns" && name != "mail" {
 		active, err := st.ActivePHPVersions()
 		if err != nil {
 			return OptionalResult{}, err
@@ -129,7 +138,7 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 
 	// The certificate, hosts entry and route of the services with a domain
 	// (the admin UIs: no record of the LAN DNS server, see dbadmin)
-	domain := map[string]string{"soketi": soketi.Domain, "s3": s3.Domain,
+	domain := map[string]string{"soketi": soketi.Domain, "s3": s3.Domain, "mail": mail.Domain,
 		"phpmyadmin": dbadmin.PHPMyAdminDomain, "pgadmin": dbadmin.PGAdminDomain}[name]
 	switch {
 	case name == "dns" && on:
@@ -169,10 +178,10 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 	}
 
 	switch {
-	case name == "dns" && on:
-		// The background process, started or stopped below
+	case (name == "dns" || name == "mail") && on:
+		// Served by the daemon, started or stopped below
 		s.Log.Step(i18n.Tf("Starting %s...", name))
-	case name == "dns":
+	case name == "dns" || name == "mail":
 		s.Log.Step(i18n.Tf("Stopping %s...", name))
 	case res.Idle:
 		// Nothing to start: the compose file does not run it
@@ -192,8 +201,14 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 			d.StopContainer(ctx, c)
 		}
 	}
-	if domain != "" {
+	// The SMTP host has no route: the reverse proxy serves only HTTP
+	if domain != "" && name != "mail" {
 		RestartProxy(ctx, d, s.Log)
+	}
+	if name == "mail" {
+		if err := s.applyMail(ctx, on); err != nil {
+			return OptionalResult{}, err
+		}
 	}
 	if name == "s3" && on {
 		if err := s.SyncS3(ctx); err != nil {
@@ -229,15 +244,39 @@ func (s *Service) OptionalStatuses(ctx context.Context, only string) []OptionalS
 		}
 		key := env.Services[name]
 		var state string
-		if name == "dns" {
+		switch name {
+		case "dns":
 			state = s.DNSProcessState(ctx)
-		} else {
+		case "mail":
+			state = s.MailState(ctx)
+		default:
 			// The front container: the S3 gateway is unhealthy without Garage
 			state = statuses.Get(serviceContainers[name][0]).State
 		}
 		out = append(out, OptionalStatus{Name: name, Key: key, Enabled: s.Env.Get(key) == "true", State: state})
 	}
 	return out
+}
+
+// applyMail has the daemon serve the mail server or stop it, as the
+// configuration says.
+func (s *Service) applyMail(ctx context.Context, on bool) error {
+	if s.Mail == nil {
+		return nil
+	}
+	serving, err := s.Mail.Apply(ctx)
+	if err == nil && on && !serving {
+		s.Log.Warning(i18n.T("The mail server did not start: see the daemon log."))
+	}
+	return err
+}
+
+// MailState is the state of the mail server: "running" or "stopped".
+func (s *Service) MailState(ctx context.Context) string {
+	if s.Mail != nil && s.Mail.Running(ctx) {
+		return "running"
+	}
+	return "stopped"
 }
 
 // DNSProcessState is the state of the LAN DNS server: "running" or

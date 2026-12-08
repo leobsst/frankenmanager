@@ -56,12 +56,13 @@ export interface Container {
 export type LogLevel = 'INFO' | 'WARN' | 'ERROR'
 export interface LogEntry { id: number; time: string; level: LogLevel; source: string; msg: string }
 
-export type ServiceName = 'dns' | 'redis' | 's3' | 'soketi' | 'phpmyadmin' | 'pgadmin'
+export type ServiceName = 'dns' | 'redis' | 's3' | 'soketi' | 'mail' | 'phpmyadmin' | 'pgadmin'
 /** `label` and `desc` are getters: they follow the interface language (a spread copies their current value). */
 export const SERVICES: Record<ServiceName, { key: string; readonly label: string; readonly desc: string; icon: string; to: string }> = {
   dns: { key: 'DNS_SERVER', get label() { return t('services.dns.label') }, get desc() { return t('services.dns.desc') }, icon: 'i-lucide-globe', to: '/dns' },
   redis: { key: 'REDIS_ENABLED', get label() { return t('services.redis.label') }, get desc() { return t('services.redis.desc') }, icon: 'i-lucide-zap', to: '/redis' },
   s3: { key: 'S3_ENABLED', get label() { return t('services.s3.label') }, get desc() { return t('services.s3.desc', { url: 'https://s3.frankenmanager.test' }) }, icon: 'i-lucide-hard-drive', to: '/s3' },
+  mail: { key: 'MAIL_ENABLED', get label() { return t('services.mail.label') }, get desc() { return t('services.mail.desc', { host: MAIL_DOMAIN }) }, icon: 'i-lucide-mail', to: '/mail' },
   soketi: { key: 'SOKETI_ENABLED', get label() { return t('services.soketi.label') }, get desc() { return t('services.soketi.desc', { url: 'wss://ws.frankenmanager.test' }) }, icon: 'i-lucide-radio', to: '/websocket' },
   // Database admin UIs: they also need their engine in DB_ENGINES, and never run in production.
   phpmyadmin: { key: 'PMA_ENABLED', get label() { return t('services.phpmyadmin.label') }, get desc() { return t('services.phpmyadmin.desc') }, icon: 'i-lucide-database', to: '/bases-de-donnees' },
@@ -101,6 +102,7 @@ export const DEFAULT_PREFS: Prefs = {
 
 export const PROJECTS_ROOT = '/projects'
 export const S3_DOMAIN = 's3.frankenmanager.test'
+export const MAIL_DOMAIN = 'smtp.frankenmanager.test'
 export const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.test$/
 /** Traffic lines, hidden from recent activity and history. */
 export const LIVE_NOISE = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TLS|A )\b|"(GET|POST|PUT|PATCH|DELETE) /
@@ -141,6 +143,11 @@ const blank = () => ({
   /** phpMyAdmin and pgAdmin as this device reaches them, those that run and are in its reach only. */
   adminUrls: {} as Partial<Record<'phpmyadmin' | 'pgadmin', string>>,
   s3: { buckets: [] as S3Bucket[], keys: [] as S3Key[], objects: {} as Record<string, S3Object[]>, folders: {} as Record<string, string[]> },
+  /**
+   * Local mail server (`GET /api/v1/mail`). `info` is read with the page; `running` and `error` with the other
+   * services. `changes` counts the `mail` events of the daemon (a message kept, read, deleted…): the lists read again.
+   */
+  mail: { running: false, error: '', info: null as MailInfo | null, changes: 0 },
   access: { sessions: [] as Session[], log: [] as AccessEvent[], passwordSet: false, remoteActive: false, remoteUrl: '', remoteUrls: [] as string[] },
   /** Site Caddyfiles read by the editor (`GET /api/v1/hosts/{name}/caddyfile`). */
   siteFiles: {} as Record<string, { path: string; content: string; template: string; modified: boolean }>,
@@ -371,6 +378,7 @@ let events: EventStream | null = null
 let logStream: EventStream | null = null
 let timers: ReturnType<typeof setInterval>[] = []
 let refreshSoon: ReturnType<typeof setTimeout> | undefined
+let mailSoon: ReturnType<typeof setTimeout> | undefined
 /** Retry after a failed refresh (daemon gone): sooner than the 30 s poll, backing off up to RETRY_MAX. */
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let retryDelay = 0
@@ -454,13 +462,16 @@ export async function refresh() {
 /** LAN DNS and CA sharing: secondary, without blocking the display. */
 async function refreshExtras() {
   if (!api) return
-  const [dns, clients, ca, certs] = await Promise.all([
+  const [dns, clients, ca, certs, mail] = await Promise.all([
     api.get<ApiResponse<'/api/v1/dns'>>('/api/v1/dns').catch(() => null),
     api.get<ApiResponse<'/api/v1/dns/clients'>>('/api/v1/dns/clients').catch(() => null),
     api.get<ApiResponse<'/api/v1/ca'>>('/api/v1/ca').catch(() => null),
     // An older daemon has no such route: every certificate is then a mkcert one.
     api.get<ApiResponse<'/api/v1/certificates'>>('/api/v1/certificates').catch(() => null),
+    // An older daemon has no mail server.
+    api.get<ApiResponse<'/api/v1/mail/server'>>('/api/v1/mail/server').catch(() => null),
   ])
+  if (mail) Object.assign(state.mail, { running: mail.running, error: mail.error ?? '' })
   if (certs) state.ssl.own = Object.fromEntries(certs.map((c) => [c.host, { issuer: c.issuer ?? '', expires: c.expires ? Date.parse(c.expires) : 0, path: c.cert_path, keyPath: c.key_path }]))
   if (dns) Object.assign(state.dns, { enabled: dns.enabled, status: dns.running ? 'running' : 'stopped' })
   if (clients) state.dns.connected = clients.connected
@@ -572,6 +583,14 @@ function openEvents() {
       clearTimeout(refreshSoon)
       refreshSoon = setTimeout(() => { void refresh().then(openLogs) }, 400)
     }
+  })
+  // A message kept, read or deleted: the mail page reads its lists again (debounced, a burst of messages is one read).
+  es.addEventListener('mail', () => {
+    clearTimeout(mailSoon)
+    mailSoon = setTimeout(() => {
+      state.mail.changes++
+      if (state.pageData.mail) void loadMail().catch(() => {})
+    }, 300)
   })
   es.addEventListener('paired', (e) => onPaired(JSON.parse((e as MessageEvent).data) as PairedEvent))
   es.addEventListener('event', (e) => {
@@ -825,15 +844,16 @@ export const CONFIG_SECTIONS = [
   { id: 'redis', icon: 'i-lucide-zap' },
   { id: 'websocket', icon: 'i-lucide-radio' },
   { id: 's3', icon: 'i-lucide-hard-drive' },
+  { id: 'mail', icon: 'i-lucide-mail' },
   { id: 'dns', icon: 'i-lucide-globe' },
   { id: 'dashboard', icon: 'i-lucide-layout-dashboard' },
 ] as const
 export type ConfigSection = (typeof CONFIG_SECTIONS)[number]['id']
 /** Setting → section. The switches of the optional services come first: they are only turned on and off here. */
 const GROUPS: [RegExp, ConfigSection][] = [
-  [/^(REDIS_ENABLED|SOKETI_ENABLED|S3_ENABLED|DNS_SERVER|PMA_ENABLED|PGADMIN_ENABLED)$/, 'services'],
+  [/^(REDIS_ENABLED|SOKETI_ENABLED|S3_ENABLED|MAIL_ENABLED|DNS_SERVER|PMA_ENABLED|PGADMIN_ENABLED)$/, 'services'],
   [/^(DB_|MARIADB_|MYSQL_|POSTGRES_|PMA_|PGADMIN_)/, 'databases'], [/^REDIS_/, 'redis'], [/^SOKETI_/, 'websocket'],
-  [/^S3_/, 's3'], [/^DNS_/, 'dns'], [/^(DASHBOARD_|DAEMON_)/, 'dashboard'], [/^WEB_/, 'web'],
+  [/^S3_/, 's3'], [/^MAIL_/, 'mail'], [/^DNS_/, 'dns'], [/^(DASHBOARD_|DAEMON_)/, 'dashboard'], [/^WEB_/, 'web'],
   [/^(PHP_IMAGE|INSTALL_|EXTRA_)/, 'phpImages'],
 ]
 /** Settings from the daemon registry: their description and possible values come from it. */
@@ -862,6 +882,7 @@ export async function loadPage(name: string) {
   if (!api) return
   const loaders: Record<string, () => Promise<void>> = {
     dns: loadDns, ssl: refreshExtras, redis: loadRedis, databases: loadDatabases, s3: loadS3, access: loadAccess, overview: loadDatabases,
+    mail: loadMail,
     machine: loadSystem,
   }
   const failed = await loaders[name]?.().then(() => null, (e: unknown) => e)
@@ -1206,12 +1227,139 @@ async function revokeSession(id: string) {
   await loadAccess()
 }
 
+// ---------- Mail server ----------
+// `frankenmanager service enable mail`; the messages are read and sent through `/api/v1/mail/*`.
+export type MailInfo = Schema<'MailInfo'>
+export type Mailbox = Schema<'Mailbox'>
+export type MailSummary = Schema<'MailSummary'>
+export type MailDetail = Schema<'MailDetail'>
+export type MailPage = Schema<'MailPage'>
+export type MailFolder = 'all' | 'inbox' | 'sent' | 'unassigned'
+export interface MailQuery {
+  folder: MailFolder
+  mailbox?: number
+  q?: string
+  from?: string
+  to?: string
+  attachments?: boolean
+  unread?: boolean
+  since?: string
+  until?: string
+  sort?: 'date' | 'from' | 'to' | 'subject' | 'size'
+  order?: 'asc' | 'desc'
+  limit?: number
+  offset?: number
+}
+
+async function loadMail() {
+  if (!api || !serviceEnabled('mail')) return
+  const info = await api.get<MailInfo>('/api/v1/mail')
+  Object.assign(state.mail, { info, running: info.running, error: info.error ?? '' })
+}
+
+/** A page of messages, filtered and sorted by the daemon. */
+export async function fetchMails(q: MailQuery): Promise<MailPage> {
+  if (!api) return { messages: [], total: 0 }
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '' && v !== null) params.set(k, String(v))
+  return api.get<MailPage>(`/api/v1/mail/messages?${params}`)
+}
+
+/** A message as the reader shows it. */
+export const fetchMail = (id: string) => api!.get<MailDetail>(`/api/v1/mail/messages/${encodeURIComponent(id)}`)
+
+/** The source of a message, as text. */
+export async function fetchMailSource(id: string): Promise<string> {
+  const res = await fetch(mailRawUrl(id))
+  if (!res.ok) throw new ApiError(res.status, t('errors.http', { status: res.status }))
+  return res.text()
+}
+
+export const mailRawUrl = (id: string, download = false) =>
+  api?.streamUrl(`/api/v1/mail/messages/${encodeURIComponent(id)}/raw`, download ? { download: 'true' } : {}) ?? ''
+export const mailFileUrl = (id: string, index: number, inline = false) =>
+  api?.streamUrl(`/api/v1/mail/messages/${encodeURIComponent(id)}/attachments/${index}`, inline ? { inline: 'true' } : {}) ?? ''
+
+/** Marks messages read or unread (no operation: the state of the reader). */
+export async function setMailSeen(ids: string[], seen: boolean) {
+  if (!api || !ids.length) return
+  await api.post<{ changed: number }>('/api/v1/mail/messages/seen', { ids, seen }).catch(() => null)
+}
+
+/** Creates (no id) or changes an address; returns the error, null once saved. */
+async function saveMailbox(m: { id?: number; address: string; name: string; aliases: string[] }): Promise<string | null> {
+  const body = { address: m.address.trim(), name: m.name.trim(), aliases: m.aliases.map((a) => a.trim()).filter(Boolean) }
+  const err = m.id
+    ? await operate(t('store.mail.saveMailbox'), (c) => c.put(`/api/v1/mail/mailboxes/${m.id}`, body), t('store.mail.mailboxSaved', { address: body.address }))
+    : await operate(t('store.mail.createMailbox'), (c) => c.post('/api/v1/mail/mailboxes', body), t('store.mail.mailboxCreated', { address: body.address }))
+  await loadMail().catch(() => {})
+  return err
+}
+
+async function deleteMailbox(m: Mailbox) {
+  await operate(t('store.mail.deleteMailbox'), (c) => c.post('/api/v1/mail/mailboxes/delete', { ids: [m.id] }), m.address)
+  await loadMail().catch(() => {})
+}
+
+export interface MailDraft {
+  from: string
+  to: string[]
+  cc: string[]
+  bcc: string[]
+  subject: string
+  text: string
+  html: string
+  inReplyTo?: string
+  files: File[]
+}
+
+/** Reads a file as base64 (without the data: prefix). */
+function base64Of(f: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''))
+    r.onerror = () => reject(r.error ?? new Error(f instanceof File ? f.name : 'file'))
+    r.readAsDataURL(f)
+  })
+}
+
+/** Writes and sends a message through the server; returns the error, null once sent. */
+async function sendMail(d: MailDraft): Promise<string | null> {
+  let files: { filename: string; content_type: string; data: string }[]
+  try {
+    files = await Promise.all(d.files.map(async (f) => ({ filename: f.name, content_type: f.type, data: await base64Of(f) })))
+  } catch (e) {
+    const err = e instanceof Error ? e.message : String(e)
+    toast('error', t('store.mail.send'), err)
+    return err
+  }
+  return operate(t('store.mail.send'), (c) => c.post('/api/v1/mail/send', {
+    from: d.from, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject, text: d.text, html: d.html, in_reply_to: d.inReplyTo ?? '', files,
+  }), t('store.mail.sent', { to: [...d.to, ...d.cc, ...d.bcc].join(', ') }))
+}
+
+/** Sends a message again: to its recipients, or to `to`. */
+function resendMail(id: string, to: string[] = []) {
+  return operate(t('store.mail.resend'), (c) => c.post(`/api/v1/mail/messages/${encodeURIComponent(id)}/resend`, to.length ? { to } : {}), t('store.done'))
+}
+
+/** Deletes messages: by ID, or every one of a folder. */
+async function deleteMails(target: { ids: string[] } | { all: true; folder: MailFolder; mailbox?: number }) {
+  const password = takePassword()
+  const n = 'ids' in target ? target.ids.length : 0
+  const err = await operate(t('store.mail.delete'), (c) => c.post('/api/v1/mail/messages/delete', target, { action: t('store.mail.deleteAction'), password }),
+    'ids' in target ? t('store.mail.deleted', { n: formatNumber(n) }, n) : t('store.mail.emptied'))
+  await loadMail().catch(() => {})
+  return err
+}
+
 export const actions = {
   startStack, stopStack, restartStack, restartContainer, addProject, addAlias, archiveDomain, restoreDomain,
   switchPhp, regenerateCert, setCertificate, resetCertificate, setService, savePrefs,
   addRoute, setWebsocket, checkCaddyfile, saveCaddyfile, resetCaddyfile, saveDns, restartDns, setCaShared,
   flushRedis, deleteRedisKeys, scanRedis, createDb, dropDb, createDbUser, dropDbUser,
   createBucket, setBucketPublic, emptyBucket, deleteBucket, createS3Key, deleteS3Key, uploadObjects, deleteObjects, setObjectsPublic,
+  saveMailbox, deleteMailbox, sendMail, resendMail, deleteMails,
   setConfig, resetConfig, setAccess, uploadAccessCertificate, setPassword, revokeSession,
   /** With the app, sign-in happens from the instance list. */
   signIn: async (_password: string): Promise<string | null> => null,

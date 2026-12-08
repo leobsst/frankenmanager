@@ -15,6 +15,7 @@ export const NAV = [
   { name: 'ssl', labelKey: 'nav.ssl', path: '/ssl', icon: 'i-lucide-lock', component: () => import('./pages/ssl/SslPage.vue'), tabs: true },
   { name: 'redis', labelKey: 'nav.redis', path: '/redis', icon: 'i-lucide-zap', component: () => import('./pages/redis/RedisPage.vue'), tabs: true },
   { name: 's3', labelKey: 'nav.s3', path: '/s3', icon: 'i-lucide-hard-drive', component: () => import('./pages/s3/S3Page.vue'), tabs: true },
+  { name: 'mail', labelKey: 'nav.mail', path: '/mail', icon: 'i-lucide-mail', component: () => import('./pages/mail/MailPage.vue'), tabs: true },
   { name: 'websocket', labelKey: 'nav.websocket', path: '/websocket', icon: 'i-lucide-radio', component: () => import('./pages/websocket/WebsocketPage.vue') },
   { name: 'databases', labelKey: 'nav.databases', path: '/bases-de-donnees', icon: 'i-lucide-database', component: () => import('./pages/databases/DatabasesPage.vue'), tabs: true },
   { name: 'configuration', labelKey: 'nav.configuration', path: '/configuration', icon: 'i-lucide-file-cog', component: () => import('./pages/configuration/ConfigurationPage.vue') },
@@ -35,6 +36,7 @@ const AVAILABLE: Record<string, () => boolean> = {
   dns: () => serviceEnabled('dns'),
   redis: () => serviceEnabled('redis'),
   s3: () => serviceEnabled('s3'),
+  mail: () => serviceEnabled('mail'),
   websocket: () => serviceEnabled('soketi'),
 }
 /** The page (route name) can be opened. */

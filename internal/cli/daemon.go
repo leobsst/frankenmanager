@@ -27,6 +27,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/domains"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/ssl"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
@@ -210,16 +211,28 @@ func (a *app) runDaemon(ctx context.Context) error {
 		w.Stop(ctx)
 	}
 	caserver.StopSharing(dir)
-	h := &daemonHosts{dns: &dnswatcher.Host{DataDir: dir, Log: a.errOut}, ca: &caserver.Host{}}
+	h := &daemonHosts{dns: &dnswatcher.Host{DataDir: dir, Log: a.errOut}, ca: &caserver.Host{},
+		mail: &mail.Host{Log: a.errOut}}
 	defer h.dns.Stop()
 	defer h.ca.Stop()
+	defer h.mail.Stop()
 	if h.dns.Apply(e) {
 		a.log.Info(i18n.T("LAN DNS server started."))
 	}
 
 	dnsServer := &inProcessDNS{host: h.dns, dir: dir}
-	srv := daemon.New(func(log events.Log) (*daemon.Workspace, error) { return a.workspace(dir, dnsServer, h.ca, log) },
-		token, port, version.Version)
+	mailServer := &inProcessMail{host: h.mail, dir: dir}
+	srv := daemon.New(func(log events.Log) (*daemon.Workspace, error) {
+		return a.workspace(dir, dnsServer, mailServer, h.ca, log)
+	}, token, port, version.Version)
+	// The dashboards show a message as soon as it is kept
+	h.mail.Saved = func(m mail.Summary) { srv.Bus.Publish("mail", map[string]string{"id": m.ID}) }
+	srv.MailError = h.mail.Err
+	if settings, err := mailSettings(dir); err != nil {
+		a.log.Warning(i18n.Tf("Mail server is off: %v", err))
+	} else if h.mail.Apply(settings) {
+		a.log.Info(i18n.Tf("Mail server started on %s.", settings.Addr))
+	}
 	srv.OpenStore = func() (*store.Store, error) { return a.openStore(dir) }
 	srv.LoadAccess = func() (daemon.AccessConfig, error) { return loadAccess(dir) }
 	srv.RemoteCert = func(cfg daemon.AccessConfig) (string, string, error) { return a.remoteCert(ctx, dir, cfg) }
@@ -282,14 +295,17 @@ func listenSocket(path string) (net.Listener, error) {
 
 // daemonHosts are what the daemon runs in its own process.
 type daemonHosts struct {
-	dns *dnswatcher.Host
-	ca  *caserver.Host
+	dns  *dnswatcher.Host
+	ca   *caserver.Host
+	mail *mail.Host
 }
 
 // workspace opens the configuration, the database and the services of dir
 // for the daemon, reporting to log, with the dependencies of the commands:
-// dnsServer is its LAN DNS server, ca shares the root CA.
-func (a *app) workspace(dir string, dnsServer stack.DNS, ca *caserver.Host, log events.Log) (*daemon.Workspace, error) {
+// dnsServer is its LAN DNS server, mailServer its mail server, ca shares
+// the root CA.
+func (a *app) workspace(dir string, dnsServer stack.DNS, mailServer stack.Mail, ca *caserver.Host,
+	log events.Log) (*daemon.Workspace, error) {
 	e, _, err := env.Open(dir)
 	if err != nil {
 		return nil, err
@@ -311,7 +327,7 @@ func (a *app) workspace(dir string, dnsServer stack.DNS, ca *caserver.Host, log 
 		return m, nil
 	}
 	st := &stack.Service{Dir: dir, Env: e, Store: s, Docker: d, Hosts: hostsFile, Certs: certs,
-		DNS: dnsServer, Log: log}
+		DNS: dnsServer, Mail: mailServer, Log: log}
 	caddyDir := e.ResolveDir("CADDY_DIR", "./caddy", dir)
 	return &daemon.Workspace{
 		Dir: dir, Env: e, Store: s, Stack: st,
@@ -326,6 +342,7 @@ func (a *app) workspace(dir string, dnsServer stack.DNS, ca *caserver.Host, log 
 			}
 			return &buckets.Service{Dir: dir, Env: e, Store: s, Hosts: hostsFile, Garage: g, Log: log}, nil
 		},
+		OpenMail: func() (*mail.Store, error) { return mail.Open(e.ResolveDir(mail.DirKey, mail.DefaultDir, dir)) },
 		CA: ca.Sharing(dir, func(ctx context.Context) (string, error) {
 			return ssl.RootCAPath(ctx, a.deps.Command)
 		}, a.deps.LANIP),

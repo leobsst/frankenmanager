@@ -12,6 +12,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
 	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
@@ -100,7 +101,7 @@ func (a *app) stackService(dir string, e *env.Env, d *docker.Manager, s *store.S
 	return &stack.Service{
 		Dir: dir, Env: e, Store: s, Docker: d, Hosts: a.deps.Hosts(log),
 		Certs: func(certsDir string) (stack.Certs, error) { return a.certs(certsDir, s) },
-		DNS:   a.dns(dir), Log: log,
+		DNS:   a.dns(dir), Mail: a.mail(dir), Log: log,
 	}
 }
 
@@ -161,6 +162,9 @@ func (a *app) start(ctx context.Context, domains []string, o startOptions) error
 		a.logS3Endpoints(e)
 	}
 	a.logDBAdmins(e)
+	if mail.Enabled(e) {
+		a.logMail(e)
+	}
 	if dashboard != "" {
 		a.log.Info(i18n.Tf("Dashboard: %s", dashboard))
 	}

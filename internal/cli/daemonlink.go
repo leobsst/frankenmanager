@@ -13,6 +13,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/dnswatcher"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/daemon"
 	"github.com/leobsst/frankenmanager/internal/platform"
@@ -77,6 +78,65 @@ func (x *daemonDNS) Running(ctx context.Context) bool {
 	return client.New(x.dir).Do(ctx, http.MethodGet, "/api/v1/dns", nil, &st) == nil && st.Running
 }
 
+// mail returns the mail server of dir as the commands see it: served by
+// the daemon, started when needed.
+func (a *app) mail(dir string) stack.Mail { return &daemonMail{a: a, dir: dir} }
+
+// daemonMail is the mail server served by the daemon.
+type daemonMail struct {
+	a   *app
+	dir string
+}
+
+func (x *daemonMail) Apply(ctx context.Context) (bool, error) {
+	e, _, err := env.Open(x.dir)
+	if err != nil {
+		return false, err
+	}
+	c := client.New(x.dir)
+	if !mail.Enabled(e) && !c.Running(ctx) {
+		return false, nil
+	}
+	if c, _, err = x.a.ensureDaemon(ctx, x.dir); err != nil {
+		return false, err
+	}
+	var st daemon.MailServerState
+	if err := c.Run(ctx, http.MethodPost, "/api/v1/mail/apply", nil, &st); err != nil {
+		return false, err
+	}
+	return st.Running, nil
+}
+
+func (x *daemonMail) Running(ctx context.Context) bool {
+	var st daemon.MailServerState
+	return client.New(x.dir).Do(ctx, http.MethodGet, "/api/v1/mail/server", nil, &st) == nil && st.Running
+}
+
+// inProcessMail is the mail server of the daemon itself.
+type inProcessMail struct {
+	host *mail.Host
+	dir  string
+}
+
+// mailSettings reads the settings of the mail server of dir.
+func mailSettings(dir string) (mail.Settings, error) {
+	e, _, err := env.Open(dir)
+	if err != nil {
+		return mail.Settings{}, err
+	}
+	return mail.Load(e, e.ResolveDir(mail.DirKey, mail.DefaultDir, dir), e.CertsDir(dir)), nil
+}
+
+func (x *inProcessMail) Apply(context.Context) (bool, error) {
+	s, err := mailSettings(x.dir)
+	if err != nil {
+		return false, err
+	}
+	return x.host.Apply(s), nil
+}
+
+func (x *inProcessMail) Running(context.Context) bool { return x.host.Running() }
+
 // inProcessDNS is the LAN DNS server of the daemon itself.
 type inProcessDNS struct {
 	host *dnswatcher.Host
@@ -106,7 +166,7 @@ func (a *app) opClient(ctx context.Context, dir string) (*client.Client, func(),
 	if a.deps.DaemonInProcess || !a.helperReady(ctx) {
 		ctx, cancel := context.WithCancel(ctx)
 		srv := daemon.New(func(log events.Log) (*daemon.Workspace, error) {
-			return a.workspace(dir, a.dns(dir), &caserver.Host{}, log)
+			return a.workspace(dir, a.dns(dir), a.mail(dir), &caserver.Host{}, log)
 		}, "", 0, version.Version)
 		go srv.Queue.Run(ctx)
 		return client.NewInProcess(srv.Handler()), cancel, nil
