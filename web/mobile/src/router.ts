@@ -20,7 +20,7 @@ export const router = createRouter({
     {
       // The dashboard pages of web/app, on the instance chosen in the list.
       path: '/',
-      component: () => import('./DashboardLayout.vue'),
+      component: () => import('./components/layout/DashboardLayout.vue'),
       meta: { dashboard: true },
       children: [
         ...NAV.map((page) => ({
