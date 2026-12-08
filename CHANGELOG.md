@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
 ### Added
 
 - phpMyAdmin and pgAdmin are optional services: `frankenmanager service enable|disable phpmyadmin|pgadmin`, or their switch in the Optional services of the dashboard Configuration (`PMA_ENABLED`, `PGADMIN_ENABLED`). Both stay on by default, and each one still only runs in development with its engine in `DB_ENGINES` (MariaDB or MySQL for phpMyAdmin, PostgreSQL for pgAdmin). The change applies live: the container, its certificate, its hosts entry and its route start or stop. The result of `PUT /api/v1/services/{name}` tells with `idle` that an enabled admin UI does not run for want of its engine
@@ -373,6 +375,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.3.0]: https://git.frankenmanager.dev/releases/tag/v1.3.0
 [1.2.0]: https://git.frankenmanager.dev/releases/tag/v1.2.0
 [1.1.0]: https://git.frankenmanager.dev/releases/tag/v1.1.0
 [1.0.2]: https://git.frankenmanager.dev/releases/tag/v1.0.2
