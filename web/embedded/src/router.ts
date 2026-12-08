@@ -8,11 +8,11 @@ import { installed } from './pwa'
 /** Instance pages (shared with the mobile app): the installed dashboard (PWA) only. */
 const instanceRoutes: RouteRecordRaw[] = installed
   ? [
-      { name: 'instances', path: INSTANCES_PATH, component: () => import('@app/pages/InstancesPage.vue') },
-      { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/InstanceForm.vue') },
+      { name: 'instances', path: INSTANCES_PATH, component: () => import('@app/pages/instances/InstancesPage.vue') },
+      { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/instances/InstanceForm.vue') },
       // The settings of the device, opened from the list: no instance needed.
-      { name: 'app-settings', path: APP_SETTINGS_PATH, component: () => import('@app/pages/AppSettingsPage.vue') },
-      { path: signInPath(':id'), component: () => import('@app/pages/InstanceForm.vue'), props: true },
+      { name: 'app-settings', path: APP_SETTINGS_PATH, component: () => import('@app/pages/settings/AppSettingsPage.vue') },
+      { path: signInPath(':id'), component: () => import('@app/pages/instances/InstanceForm.vue'), props: true },
     ]
   : []
 
@@ -31,7 +31,7 @@ export const router = createRouter({
       meta: { dashboard: true },
       children: [
         ...NAV.map(({ name, path, labelKey, component }) => ({ name, path: path.slice(1), component, meta: { labelKey, dashboard: true } })),
-        { name: SETTINGS.name, path: SETTINGS.path.slice(1), component: () => import('@app/pages/SettingsPage.vue'), meta: { labelKey: SETTINGS.labelKey, dashboard: true } },
+        { name: SETTINGS.name, path: SETTINGS.path.slice(1), component: () => import('@app/pages/settings/SettingsPage.vue'), meta: { labelKey: SETTINGS.labelKey, dashboard: true } },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

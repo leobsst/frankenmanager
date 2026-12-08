@@ -2,22 +2,22 @@
 import { computed, reactive, ref, watch } from 'vue'
 import type { DropdownMenuItem, TableColumn } from '@nuxt/ui'
 import { useI18n } from 'vue-i18n'
-import PageHeader from '../components/shared/PageHeader.vue'
-import MiniStats from '../components/shared/MiniStats.vue'
-import PageTabs from '../components/shared/PageTabs.vue'
-import IntegrationExamples, { type IntegrationExample } from '../components/shared/IntegrationExamples.vue'
-import TwoColumns from '../components/shared/TwoColumns.vue'
-import ResourceTable from '../components/shared/ResourceTable.vue'
-import NameCell from '../components/shared/NameCell.vue'
-import SideForm from '../components/shared/SideForm.vue'
-import InfoBanner from '../components/shared/InfoBanner.vue'
-import ConfirmModal from '../components/shared/ConfirmModal.vue'
-import S3Objects from '../components/s3/S3Objects.vue'
+import PageHeader from '../../components/shared/PageHeader.vue'
+import MiniStats from '../../components/shared/MiniStats.vue'
+import PageTabs from '../../components/shared/PageTabs.vue'
+import IntegrationExamples, { type IntegrationExample } from '../../components/shared/IntegrationExamples.vue'
+import TwoColumns from '../../components/shared/TwoColumns.vue'
+import ResourceTable from '../../components/shared/ResourceTable.vue'
+import NameCell from '../../components/shared/NameCell.vue'
+import SideForm from '../../components/shared/SideForm.vue'
+import InfoBanner from '../../components/shared/InfoBanner.vue'
+import ConfirmModal from '../../components/shared/ConfirmModal.vue'
+import S3Objects from '../../components/s3/S3Objects.vue'
 import {
   S3_DOMAIN, actions, s3Up, serviceEnabled, state, toast, validateBucket,
   type FieldErrors, type S3Bucket, type S3Key,
-} from '../composables/useFm'
-import { formatMegabytes, formatNumber } from '../i18n'
+} from '../../composables/useFm'
+import { formatMegabytes, formatNumber } from '../../i18n'
 
 const { t } = useI18n()
 

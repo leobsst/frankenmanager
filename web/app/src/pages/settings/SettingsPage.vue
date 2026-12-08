@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import PageHeader from '../components/shared/PageHeader.vue'
-import ColorSwatches from '../components/settings/ColorSwatches.vue'
-import ThemesCard from '../themes/ThemesCard.vue'
-import { DEFAULT_PREFS, TEXT_SCALES, actions, state, toast, type Prefs, type TextSize } from '../composables/useFm'
-import { draftPrefs as draft, textScale } from '../composables/usePrefs'
-import { shell } from '../lib/shell'
-import { formatDate, formatTime, LANGUAGES, systemLanguage, type LanguagePref } from '../i18n'
+import PageHeader from '../../components/shared/PageHeader.vue'
+import ColorSwatches from '../../components/settings/ColorSwatches.vue'
+import ThemesCard from '../../themes/ThemesCard.vue'
+import { DEFAULT_PREFS, TEXT_SCALES, actions, state, toast, type Prefs, type TextSize } from '../../composables/useFm'
+import { draftPrefs as draft, textScale } from '../../composables/usePrefs'
+import { shell } from '../../lib/shell'
+import { formatDate, formatTime, LANGUAGES, systemLanguage, type LanguagePref } from '../../i18n'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

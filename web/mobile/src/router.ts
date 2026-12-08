@@ -11,12 +11,12 @@ export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     // The instance pages are shared with the dashboard (web/app).
-    { name: INSTANCES.name, path: INSTANCES.path, component: () => import('@app/pages/InstancesPage.vue') },
-    { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/InstanceForm.vue') },
+    { name: INSTANCES.name, path: INSTANCES.path, component: () => import('@app/pages/instances/InstancesPage.vue') },
+    { path: ADD_INSTANCE_PATH, component: () => import('@app/pages/instances/InstanceForm.vue') },
     // The settings of the device, opened from the list: no instance needed.
-    { name: 'app-settings', path: APP_SETTINGS_PATH, component: () => import('@app/pages/AppSettingsPage.vue'), meta: { backToList: true } },
-    { path: signInPath(':id'), component: () => import('@app/pages/InstanceForm.vue'), props: true },
-    { path: PAIR_PATH, component: () => import('./pages/PairPage.vue') },
+    { name: 'app-settings', path: APP_SETTINGS_PATH, component: () => import('@app/pages/settings/AppSettingsPage.vue'), meta: { backToList: true } },
+    { path: signInPath(':id'), component: () => import('@app/pages/instances/InstanceForm.vue'), props: true },
+    { path: PAIR_PATH, component: () => import('./pages/instances/PairPage.vue') },
     {
       // The dashboard pages of web/app, on the instance chosen in the list.
       path: '/',
@@ -27,7 +27,7 @@ export const router = createRouter({
           name: page.name, path: page.path.slice(1), component: page.component,
           meta: { labelKey: page.labelKey, dashboard: true, pageTabs: 'tabs' in page },
         })),
-        { name: SETTINGS.name, path: SETTINGS.path.slice(1), component: () => import('@app/pages/SettingsPage.vue'), meta: { labelKey: SETTINGS.labelKey, dashboard: true } },
+        { name: SETTINGS.name, path: SETTINGS.path.slice(1), component: () => import('@app/pages/settings/SettingsPage.vue'), meta: { labelKey: SETTINGS.labelKey, dashboard: true } },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

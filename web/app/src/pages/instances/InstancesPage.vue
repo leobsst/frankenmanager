@@ -4,14 +4,14 @@ import { useResizeObserver, useScroll } from '@vueuse/core'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { DropdownMenuItem } from '@nuxt/ui'
-import { client, logout, type HostInfo, type Status } from '../lib/api'
-import { formatNumber } from '../i18n'
-import { toast } from '../composables/useFm'
+import { client, logout, type HostInfo, type Status } from '../../lib/api'
+import { formatNumber } from '../../i18n'
+import { toast } from '../../composables/useFm'
 import {
   addDemoInstance, ADD_INSTANCE_PATH, allTags, current, displayAddress, displayName, findInstance, homeInstance, instancePlatform, instancesFull, isDemo,
   MAX_INSTANCES, noteVersion, removeInstance, setCurrent, signInPath, store, tagFilter, type Instance, APP_SETTINGS_PATH
-} from '../lib/instances'
-import BrandIcon from '../components/shared/BrandIcon.vue'
+} from '../../lib/instances'
+import BrandIcon from '../../components/shared/BrandIcon.vue'
 
 // Instance list, shared by the mobile app and the dashboard (PWA): each one opens, is edited or is removed.
 const { t } = useI18n()

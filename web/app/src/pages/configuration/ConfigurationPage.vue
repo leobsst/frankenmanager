@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import PageHeader from '../components/shared/PageHeader.vue'
-import MiniStats from '../components/shared/MiniStats.vue'
-import InfoBanner from '../components/shared/InfoBanner.vue'
+import PageHeader from '../../components/shared/PageHeader.vue'
+import MiniStats from '../../components/shared/MiniStats.vue'
+import InfoBanner from '../../components/shared/InfoBanner.vue'
 import { useI18n } from 'vue-i18n'
 import {
   CONFIG_DEFS, CONFIG_SECTIONS, GENERATED_CONFIG, SERVICES, actions, isServiceBusy, state, type ConfigDef, type ConfigSection, type ServiceName,
-} from '../composables/useFm'
+} from '../../composables/useFm'
 
 const { t } = useI18n()
 

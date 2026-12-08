@@ -11,7 +11,7 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 |---|---|
 | `src/main.ts`, `src/App.vue`, `src/router.ts` | Entry point, root component (toasts, splash screen, Android back button, pairing links), routes |
 | `src/DashboardLayout.vue` | Dashboard layout on the chosen instance; fills `shell` (`web/app/src/lib/shell.ts`) with its name, address and the way back to the list |
-| `src/pages/PairPage.vue` | QR code pairing (the instance list and the sign-in with the password are shared with the dashboard: `web/app/src/pages/InstancesPage.vue`, `InstanceForm.vue`, `web/app/src/lib/instances.ts`) |
+| `src/pages/instances/PairPage.vue` | QR code pairing (the instance list and the sign-in with the password are shared with the dashboard: `web/app/src/pages/instances/InstancesPage.vue`, `InstanceForm.vue`, `web/app/src/lib/instances.ts`) |
 | `src/lib/instances.ts` | Storage of the instance list (Capacitor Preferences) and of their tokens (secure store), QR code scan and demo for the shared list |
 | `src/lib/secureStore.ts` | Keychain / Keystore access (`SecureStore` plugin of the app) |
 | `src/lib/push.ts`, `src/components/settings/PushSettings.vue` | Update notifications (OneSignal): version tags, Settings › Notifications |

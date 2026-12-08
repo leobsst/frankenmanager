@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import PasswordInput from '../components/shared/PasswordInput.vue'
+import PasswordInput from '../../components/shared/PasswordInput.vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ApiError, health, hostInfo, login, logout } from '../lib/api'
+import { ApiError, health, hostInfo, login, logout } from '../../lib/api'
 import {
   ADDRESS_PLACEHOLDER, allTags, assertRoom, cleanTag, cleanTags, DEFAULT_REMOTE_PORT, findInstance, instancePlatform, INSTANCES_PATH, newId,
   originParts, patchInstance, remoteOrigin, setCurrent, splitAddress, subnetPlaceholder, upsertInstance,
-} from '../lib/instances'
+} from '../../lib/instances'
 
 // Adds an instance, or edits one (props.id): its name and tags, kept as they are, and its address and session, opened
 // again with the password (the way back of an expired session too). Shared by the mobile app and the dashboard (PWA).

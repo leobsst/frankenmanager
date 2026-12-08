@@ -3,9 +3,9 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ApiError, hostInfo, logout, pair } from '@app/lib/api'
-import { deviceName } from '../lib/device'
+import { deviceName } from '../../lib/device'
 import { assertRoom, findByUrl, newId, setCurrent, upsertInstance } from '@app/lib/instances'
-import { formatFingerprint, parsePairLink, type PairRequest } from '../lib/pairing'
+import { formatFingerprint, parsePairLink, type PairRequest } from '../../lib/pairing'
 
 /**
  * Confirmation of a pairing link (scanned in the app, or opened by the system camera through the App Links / Universal

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
-import PageHeader from '../components/shared/PageHeader.vue'
-import StatusDot from '../components/overview/StatusDot.vue'
-import DomainActions from '../components/projects/DomainActions.vue'
-import DeviceModal from '../components/ssl/DeviceModal.vue'
-import StopStackModal from '../components/containers/StopStackModal.vue'
-import DockerAlert from '../components/containers/DockerAlert.vue'
-import { NAV } from '../nav'
+import PageHeader from '../../components/shared/PageHeader.vue'
+import StatusDot from '../../components/overview/StatusDot.vue'
+import DomainActions from '../../components/projects/DomainActions.vue'
+import DeviceModal from '../../components/ssl/DeviceModal.vue'
+import StopStackModal from '../../components/containers/StopStackModal.vue'
+import DockerAlert from '../../components/containers/DockerAlert.vue'
+import { NAV } from '../../nav'
 import {
   DEPRECATED_PHP, LIVE_NOISE, S3_DOMAIN, actions, active, domainIcon, domainStatus, envLabel, phpVersions, running, servedPath, serviceEnabled, state,
   type ContainerKind, type Domain,
-} from '../composables/useFm'
-import { formatNumber, formatPercent } from '../i18n'
+} from '../../composables/useFm'
+import { formatNumber, formatPercent } from '../../i18n'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()

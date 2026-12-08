@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import PageHeader from '../components/shared/PageHeader.vue'
-import MiniStats from '../components/shared/MiniStats.vue'
-import { clock, loadSystem, state, toast } from '../composables/useFm'
-import { formatDateTime, formatNumber, formatPercent } from '../i18n'
+import PageHeader from '../../components/shared/PageHeader.vue'
+import MiniStats from '../../components/shared/MiniStats.vue'
+import { clock, loadSystem, state, toast } from '../../composables/useFm'
+import { formatDateTime, formatNumber, formatPercent } from '../../i18n'
 
 // The machine of the instance (`GET /api/v1/host/system`): system, hardware, storage, Docker and network. Read when
 // the page opens (loadPage) and on demand; nothing here changes by itself fast enough to need a stream.

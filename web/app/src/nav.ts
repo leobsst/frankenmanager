@@ -7,20 +7,20 @@ import { serviceEnabled } from './composables/useFm'
  */
 /** `tabs`: the page has PageTabs (the mobile app leaves their room free while the page loads). */
 export const NAV = [
-  { name: 'overview', labelKey: 'nav.overview', path: '/', icon: 'i-lucide-layout-grid', component: () => import('./pages/OverviewPage.vue') },
-  { name: 'projects', labelKey: 'nav.projects', path: '/projets', icon: 'i-lucide-globe', component: () => import('./pages/ProjectsPage.vue'), tabs: true },
-  { name: 'containers', labelKey: 'nav.containers', path: '/conteneurs', icon: 'i-lucide-box', component: () => import('./pages/ContainersPage.vue'), tabs: true },
-  { name: 'proxy', labelKey: 'nav.proxy', path: '/reverse-proxy', icon: 'i-lucide-arrow-up-right', component: () => import('./pages/ProxyPage.vue'), tabs: true },
-  { name: 'dns', labelKey: 'nav.dns', path: '/dns', icon: 'i-lucide-globe', component: () => import('./pages/DnsPage.vue'), tabs: true },
-  { name: 'ssl', labelKey: 'nav.ssl', path: '/ssl', icon: 'i-lucide-lock', component: () => import('./pages/SslPage.vue'), tabs: true },
-  { name: 'redis', labelKey: 'nav.redis', path: '/redis', icon: 'i-lucide-zap', component: () => import('./pages/RedisPage.vue'), tabs: true },
-  { name: 's3', labelKey: 'nav.s3', path: '/s3', icon: 'i-lucide-hard-drive', component: () => import('./pages/S3Page.vue'), tabs: true },
-  { name: 'websocket', labelKey: 'nav.websocket', path: '/websocket', icon: 'i-lucide-radio', component: () => import('./pages/WebsocketPage.vue') },
-  { name: 'databases', labelKey: 'nav.databases', path: '/bases-de-donnees', icon: 'i-lucide-database', component: () => import('./pages/DatabasesPage.vue'), tabs: true },
-  { name: 'configuration', labelKey: 'nav.configuration', path: '/configuration', icon: 'i-lucide-file-cog', component: () => import('./pages/ConfigurationPage.vue') },
-  { name: 'access', labelKey: 'nav.access', path: '/acces-distant', icon: 'i-lucide-shield-check', component: () => import('./pages/AccessPage.vue'), tabs: true },
-  { name: 'machine', labelKey: 'nav.machine', path: '/machine', icon: 'i-lucide-monitor-cog', component: () => import('./pages/MachinePage.vue') },
-  { name: 'logs', labelKey: 'nav.logs', path: '/journaux', icon: 'i-lucide-square-terminal', component: () => import('./pages/LogsPage.vue'), tabs: true },
+  { name: 'overview', labelKey: 'nav.overview', path: '/', icon: 'i-lucide-layout-grid', component: () => import('./pages/overview/OverviewPage.vue') },
+  { name: 'projects', labelKey: 'nav.projects', path: '/projets', icon: 'i-lucide-globe', component: () => import('./pages/projects/ProjectsPage.vue'), tabs: true },
+  { name: 'containers', labelKey: 'nav.containers', path: '/conteneurs', icon: 'i-lucide-box', component: () => import('./pages/containers/ContainersPage.vue'), tabs: true },
+  { name: 'proxy', labelKey: 'nav.proxy', path: '/reverse-proxy', icon: 'i-lucide-arrow-up-right', component: () => import('./pages/proxy/ProxyPage.vue'), tabs: true },
+  { name: 'dns', labelKey: 'nav.dns', path: '/dns', icon: 'i-lucide-globe', component: () => import('./pages/dns/DnsPage.vue'), tabs: true },
+  { name: 'ssl', labelKey: 'nav.ssl', path: '/ssl', icon: 'i-lucide-lock', component: () => import('./pages/ssl/SslPage.vue'), tabs: true },
+  { name: 'redis', labelKey: 'nav.redis', path: '/redis', icon: 'i-lucide-zap', component: () => import('./pages/redis/RedisPage.vue'), tabs: true },
+  { name: 's3', labelKey: 'nav.s3', path: '/s3', icon: 'i-lucide-hard-drive', component: () => import('./pages/s3/S3Page.vue'), tabs: true },
+  { name: 'websocket', labelKey: 'nav.websocket', path: '/websocket', icon: 'i-lucide-radio', component: () => import('./pages/websocket/WebsocketPage.vue') },
+  { name: 'databases', labelKey: 'nav.databases', path: '/bases-de-donnees', icon: 'i-lucide-database', component: () => import('./pages/databases/DatabasesPage.vue'), tabs: true },
+  { name: 'configuration', labelKey: 'nav.configuration', path: '/configuration', icon: 'i-lucide-file-cog', component: () => import('./pages/configuration/ConfigurationPage.vue') },
+  { name: 'access', labelKey: 'nav.access', path: '/acces-distant', icon: 'i-lucide-shield-check', component: () => import('./pages/access/AccessPage.vue'), tabs: true },
+  { name: 'machine', labelKey: 'nav.machine', path: '/machine', icon: 'i-lucide-monitor-cog', component: () => import('./pages/machine/MachinePage.vue') },
+  { name: 'logs', labelKey: 'nav.logs', path: '/journaux', icon: 'i-lucide-square-terminal', component: () => import('./pages/logs/LogsPage.vue'), tabs: true },
 ] as const
 
 

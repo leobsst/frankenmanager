@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import SettingsPage from './SettingsPage.vue'
-import { INSTANCES_PATH } from '../lib/instances'
+import { INSTANCES_PATH } from '../../lib/instances'
 
 // The settings of the device (Settings page of the dashboard), opened from the instance list: they belong to the
 // device, not to an instance, so no instance is opened. The way back is the list.
