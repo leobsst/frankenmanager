@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { shell } from '@app/lib/shell'
 import { themedLogo } from '@app/themes/engine'
-import PasswordInput from '@app/components/PasswordInput.vue'
+import PasswordInput from '@app/components/shared/PasswordInput.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INSTANCES_PATH } from '@app/lib/instances'

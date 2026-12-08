@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import PageHeader from '../components/PageHeader.vue'
-import MiniStats from '../components/MiniStats.vue'
+import PageHeader from '../components/shared/PageHeader.vue'
+import MiniStats from '../components/shared/MiniStats.vue'
 import { clock, loadSystem, state, toast } from '../composables/useFm'
 import { formatDateTime, formatNumber, formatPercent } from '../i18n'
 

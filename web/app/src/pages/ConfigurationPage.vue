@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import PageHeader from '../components/PageHeader.vue'
-import MiniStats from '../components/MiniStats.vue'
-import InfoBanner from '../components/InfoBanner.vue'
+import PageHeader from '../components/shared/PageHeader.vue'
+import MiniStats from '../components/shared/MiniStats.vue'
+import InfoBanner from '../components/shared/InfoBanner.vue'
 import { useI18n } from 'vue-i18n'
 import {
   CONFIG_DEFS, CONFIG_SECTIONS, GENERATED_CONFIG, SERVICES, actions, isServiceBusy, state, type ConfigDef, type ConfigSection, type ServiceName,

@@ -11,7 +11,7 @@ import {
   addDemoInstance, ADD_INSTANCE_PATH, allTags, current, displayAddress, displayName, findInstance, homeInstance, instancePlatform, instancesFull, isDemo,
   MAX_INSTANCES, noteVersion, removeInstance, setCurrent, signInPath, store, tagFilter, type Instance, APP_SETTINGS_PATH
 } from '../lib/instances'
-import BrandIcon from '../components/BrandIcon.vue'
+import BrandIcon from '../components/shared/BrandIcon.vue'
 
 // Instance list, shared by the mobile app and the dashboard (PWA): each one opens, is edited or is removed.
 const { t } = useI18n()

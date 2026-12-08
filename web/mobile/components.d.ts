@@ -11,11 +11,11 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
-    AppLockSettings: typeof import('./src/components/AppLockSettings.vue')['default']
-    AppSettings: typeof import('./src/components/AppSettings.vue')['default']
-    CacheSettings: typeof import('./src/components/CacheSettings.vue')['default']
-    LockScreen: typeof import('./src/components/LockScreen.vue')['default']
-    PushSettings: typeof import('./src/components/PushSettings.vue')['default']
+    AppLockSettings: typeof import('./src/components/app-lock/AppLockSettings.vue')['default']
+    AppSettings: typeof import('./src/components/settings/AppSettings.vue')['default']
+    CacheSettings: typeof import('./src/components/settings/CacheSettings.vue')['default']
+    LockScreen: typeof import('./src/components/app-lock/LockScreen.vue')['default']
+    PushSettings: typeof import('./src/components/settings/PushSettings.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     UAlert: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/Alert.vue')['default']

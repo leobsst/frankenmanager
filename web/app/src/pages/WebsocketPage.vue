@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import PageHeader from '../components/PageHeader.vue'
-import MiniStats from '../components/MiniStats.vue'
-import IntegrationExamples, { type IntegrationExample } from '../components/IntegrationExamples.vue'
-import TwoColumns from '../components/TwoColumns.vue'
-import InfoBanner from '../components/InfoBanner.vue'
+import PageHeader from '../components/shared/PageHeader.vue'
+import MiniStats from '../components/shared/MiniStats.vue'
+import IntegrationExamples, { type IntegrationExample } from '../components/shared/IntegrationExamples.vue'
+import TwoColumns from '../components/shared/TwoColumns.vue'
+import InfoBanner from '../components/shared/InfoBanner.vue'
 import { useI18n } from 'vue-i18n'
 import { serviceEnabled, state } from '../composables/useFm'
 

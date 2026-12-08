@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PasswordInput from '../components/PasswordInput.vue'
+import PasswordInput from '../components/shared/PasswordInput.vue'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'

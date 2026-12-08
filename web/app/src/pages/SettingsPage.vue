@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import PageHeader from '../components/PageHeader.vue'
-import ColorSwatches from '../components/ColorSwatches.vue'
+import PageHeader from '../components/shared/PageHeader.vue'
+import ColorSwatches from '../components/settings/ColorSwatches.vue'
 import ThemesCard from '../themes/ThemesCard.vue'
 import { DEFAULT_PREFS, TEXT_SCALES, actions, state, toast, type Prefs, type TextSize } from '../composables/useFm'
 import { draftPrefs as draft, textScale } from '../composables/usePrefs'

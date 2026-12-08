@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
-import PageHeader from '../components/PageHeader.vue'
-import StatusDot from '../components/StatusDot.vue'
-import DomainActions from '../components/DomainActions.vue'
-import DeviceModal from '../components/DeviceModal.vue'
-import StopStackModal from '../components/StopStackModal.vue'
-import DockerAlert from '../components/DockerAlert.vue'
+import PageHeader from '../components/shared/PageHeader.vue'
+import StatusDot from '../components/overview/StatusDot.vue'
+import DomainActions from '../components/projects/DomainActions.vue'
+import DeviceModal from '../components/ssl/DeviceModal.vue'
+import StopStackModal from '../components/containers/StopStackModal.vue'
+import DockerAlert from '../components/containers/DockerAlert.vue'
 import { NAV } from '../nav'
 import {
   DEPRECATED_PHP, LIVE_NOISE, S3_DOMAIN, actions, active, domainIcon, domainStatus, envLabel, phpVersions, running, servedPath, serviceEnabled, state,

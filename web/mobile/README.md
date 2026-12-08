@@ -14,7 +14,7 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 | `src/pages/PairPage.vue` | QR code pairing (the instance list and the sign-in with the password are shared with the dashboard: `web/app/src/pages/InstancesPage.vue`, `InstanceForm.vue`, `web/app/src/lib/instances.ts`) |
 | `src/lib/instances.ts` | Storage of the instance list (Capacitor Preferences) and of their tokens (secure store), QR code scan and demo for the shared list |
 | `src/lib/secureStore.ts` | Keychain / Keystore access (`SecureStore` plugin of the app) |
-| `src/lib/push.ts`, `src/components/PushSettings.vue` | Update notifications (OneSignal): version tags, Settings › Notifications |
+| `src/lib/push.ts`, `src/components/settings/PushSettings.vue` | Update notifications (OneSignal): version tags, Settings › Notifications |
 | `src/lib/pairing.ts` | Pairing link parsing, QR code scanner, `frankenmanager://` links |
 | `src/lib/nativeTabBar.ts`, `src/lib/nativeSegments.ts`, `src/lib/overlays.ts` | Native iOS tab bar and page tabs: the tab bar hides while a modal or the menu is open; the page tabs hide when an overlay reaches them (toast, menu, tall modal) and darken under the backdrop of a modal that leaves them free |
 | `src/lib/backSwipe.ts` | Swipe from the left edge to go back to the previous page (iOS) |

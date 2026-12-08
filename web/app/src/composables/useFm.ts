@@ -7,7 +7,7 @@
 import { computed, h, nextTick, reactive, ref, type VNode } from 'vue'
 import { ApiError, client, lastMessage, type Instance, type Client, type Container as ApiContainer, type HostInfo, type HostSystem, type Operation, type Stat, type Status, type ApiResponse, type LogLine, type OpEvent, type Schema, type EventStream } from '../lib/api'
 import { defaultRoot } from './caddyfile'
-import DownloadToast from '../components/DownloadToast.vue'
+import DownloadToast from '../components/downloads/DownloadToast.vue'
 import { answerCancelDownload, askCancelDownload, cancelPrompt } from '../lib/downloads'
 import { shell } from '../lib/shell'
 import { formatNumber, formatTime, setLanguage, t, type LanguagePref } from '../i18n'

@@ -23,7 +23,7 @@ import { setSettingsCard, shell } from '@app/lib/shell'
 import { shareText, shareUrl } from './lib/share'
 import { setAppIcon } from './lib/appIcon'
 import { openLinksInApp } from './lib/externalLinks'
-import AppSettings from './components/AppSettings.vue'
+import AppSettings from './components/settings/AppSettings.vue'
 import { allowPinchZoom } from '@app/lib/viewport'
 
 allowPinchZoom()
