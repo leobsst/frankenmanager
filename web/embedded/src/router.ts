@@ -2,7 +2,7 @@ import { createRouter, createWebHashHistory, type RouteRecordRaw } from 'vue-rou
 import { NAV, SETTINGS } from '@app/nav'
 import { ADD_INSTANCE_PATH, APP_SETTINGS_PATH, currentInstance, INSTANCES_PATH, signInPath } from '@app/lib/instances'
 // The first screen: in the main bundle, as when App.vue showed it directly.
-import DashboardLayout from './DashboardLayout.vue'
+import DashboardLayout from './components/layout/DashboardLayout.vue'
 import { installed } from './pwa'
 
 /** Instance pages (shared with the mobile app): the installed dashboard (PWA) only. */

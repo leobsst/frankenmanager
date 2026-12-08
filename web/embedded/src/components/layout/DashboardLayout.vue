@@ -11,8 +11,8 @@ import { sidebarCollapsed } from '@app/composables/useSidebar'
 import { loadPage, pause, refresh, resume, state, toast } from '@app/composables/useFm'
 import { shell } from '@app/lib/shell'
 import { currentInstance, displayAddress, displayName, INSTANCES_PATH, noteVersion, signInPath } from '@app/lib/instances'
-import { closeInstance, openInstance } from './session'
-import { installed } from './pwa'
+import { closeInstance, openInstance } from '../../session'
+import { installed } from '../../pwa'
 
 // Dashboard layout (web/app pages), on the instance chosen in the list: this machine by default.
 const { t } = useI18n()

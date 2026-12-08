@@ -5,8 +5,8 @@ import PasswordInput from '@app/components/shared/PasswordInput.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { INSTANCES_PATH } from '@app/lib/instances'
-import { session, signIn, signInByApproval } from './session'
-import { installed } from './pwa'
+import { session, signIn, signInByApproval } from '../../session'
+import { installed } from '../../pwa'
 
 const { t } = useI18n()
 
