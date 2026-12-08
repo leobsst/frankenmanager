@@ -3,7 +3,13 @@ package stack
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
+	"strings"
 
 	assets "github.com/leobsst/frankenmanager"
 	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
@@ -13,6 +19,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/platform"
 )
 
 // ProjectPath returns the projects root the server was started with,
@@ -90,7 +97,71 @@ func ComposeUp(ctx context.Context, d *docker.Manager, e *env.Env, phpVersions [
 			return err
 		}
 	}
+	if err := OwnProxyFiles(ctx, d, e); err != nil {
+		return err
+	}
 	return d.ComposeUp(ctx, vars)
+}
+
+// proxyDirs are the directories of the Caddy directory the reverse proxy
+// writes to: its state and the logs.
+var proxyDirs = []string{"data", "config", "log"}
+
+// goos is runtime.GOOS, replaced in tests.
+var goos = runtime.GOOS
+
+// OwnProxyFiles gives back to the user what the reverse proxy wrote as root
+// in the Caddy directory, before it ran as the user: its state and its
+// logs, which it could no longer write. Only Docker Engine on Linux leaves
+// such files (Docker Desktop and rootless Docker map them to the user), and
+// only development runs the proxy as the user. It costs a walk of three
+// small directories, and a container only when there is something to fix.
+func OwnProxyFiles(ctx context.Context, d *docker.Manager, e *env.Env) error {
+	uid, err := strconv.Atoi(e.Get("UID"))
+	if goos != "linux" || e.IsProduction() || err != nil || uid == 0 {
+		return nil
+	}
+	caddyDir := e.ResolveDir("CADDY_DIR", "./caddy", d.Dir)
+	var dirs []string
+	for _, name := range proxyDirs {
+		if dir := filepath.Join(caddyDir, name); ownedByAnother(dir, uid) {
+			dirs = append(dirs, dir)
+		}
+	}
+	if len(dirs) == 0 {
+		return nil
+	}
+	if d.Log != nil {
+		d.Log.Info(i18n.T("Giving the files of the reverse proxy back to the user..."))
+	}
+	owner := e.Get("UID") + ":" + e.Get("GID")
+	if err := d.OwnFiles(ctx, compose.ProxyImage, owner, dirs...); err != nil {
+		return i18n.Errorf("The reverse proxy now runs as the user and cannot write files that belong to root (%v). "+
+			"Fix it with: sudo chown -R %s %s", err, owner, strings.Join(dirs, " "))
+	}
+	return nil
+}
+
+// ownedByAnother reports whether dir holds a file that does not belong to
+// uid, or that the user cannot even list. A missing directory holds none.
+func ownedByAnother(dir string, uid int) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			found = !errors.Is(err, fs.ErrNotExist)
+			return fs.SkipAll
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return nil // removed meanwhile
+		}
+		if owner, ok := platform.OwnerUID(info); ok && owner != uid {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // BuildS3Gateway writes the build context of the S3 ACL gateway and builds

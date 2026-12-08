@@ -121,13 +121,20 @@ services:
         max-size: "10m"
         max-file: "3"
     network_mode: host
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
     volumes:
-      - ${CADDY_DIR:-${PWD}/caddy}/Caddyfile:/etc/caddy/Caddyfile
-      - ${CADDY_DIR:-${PWD}/caddy}/certs:/certs
+      - ${CADDY_DIR:-${PWD}/caddy}/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CADDY_DIR:-${PWD}/caddy}/certs:/certs:ro
       - ${CADDY_DIR:-${PWD}/caddy}/data:/data
       - ${CADDY_DIR:-${PWD}/caddy}/config:/config
       - ${CADDY_DIR:-${PWD}/caddy}/log:/var/log
-      - /etc/letsencrypt:/etc/letsencrypt
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on:
       franken-php-82:
         condition: service_started

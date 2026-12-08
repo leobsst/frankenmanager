@@ -4,7 +4,9 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -146,5 +148,56 @@ func TestBuildImagesFromEnv(t *testing.T) {
 	bad := newEnv("PHP_IMAGE_DISTRO=debian\n")
 	if _, err := BuildImage(context.Background(), d, bad, log, "", "8.3", false); err == nil {
 		t.Error("no error for an unsupported distro")
+	}
+}
+
+// The files the reverse proxy wrote as root are given back to the user by
+// a container only when there are some, on Linux and in development: a
+// start otherwise runs nothing more.
+func TestOwnProxyFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no file owners on Windows")
+	}
+	prev := goos
+	goos = "linux"
+	t.Cleanup(func() { goos = prev })
+
+	dir := t.TempDir()
+	for _, name := range []string{"data", "log"} {
+		if err := os.MkdirAll(filepath.Join(dir, "caddy", name, "caddy"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mine, other := strconv.Itoa(os.Getuid()), strconv.Itoa(os.Getuid()+1)
+	run := func(content string) [][]string {
+		t.Helper()
+		r := &fakeRunner{}
+		d := &docker.Manager{Dir: dir, Runner: r, Log: &memLog{}}
+		if err := OwnProxyFiles(context.Background(), d, newEnv(content)); err != nil {
+			t.Fatal(err)
+		}
+		return r.args
+	}
+
+	if calls := run("UID=" + mine + "\nGID=20\n"); len(calls) != 0 {
+		t.Errorf("files of the user: %v", calls)
+	}
+	if calls := run("UID=" + other + "\nGID=20\nAPP_ENV=prod\n"); len(calls) != 0 {
+		t.Errorf("production, where the proxy stays root: %v", calls)
+	}
+	calls := run("UID=" + other + "\nGID=20\n")
+	if len(calls) != 1 {
+		t.Fatalf("calls = %v", calls)
+	}
+	line := strings.Join(calls[0], " ")
+	for _, want := range []string{
+		"run --rm --network none --user 0:0 --cap-drop ALL",
+		"-v " + filepath.Join(dir, "caddy", "data") + ":/mnt/0",
+		"-v " + filepath.Join(dir, "caddy", "log") + ":/mnt/1",
+		compose.ProxyImage + " -Rh " + other + ":20 /mnt/0 /mnt/1",
+	} {
+		if !strings.Contains(line, want) {
+			t.Errorf("missing %q in: %s", want, line)
+		}
 	}
 }

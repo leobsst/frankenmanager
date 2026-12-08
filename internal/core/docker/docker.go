@@ -457,6 +457,29 @@ func (m *Manager) RemoveContainer(ctx context.Context, name string) bool {
 	return m.ok(ctx, "rm", "-f", name)
 }
 
+// OwnFiles gives the host directories dirs and everything in them to owner
+// ("uid:gid"), from a one-off root container of image (which must hold
+// chown): a user cannot take back by themselves what a root container wrote
+// in a bind mount. The container has no network and no capability but the
+// two this takes, and changes the links themselves, never their target.
+func (m *Manager) OwnFiles(ctx context.Context, image, owner string, dirs ...string) error {
+	args := []string{"run", "--rm", "--network", "none", "--user", "0:0",
+		"--cap-drop", "ALL", "--cap-add", "CHOWN", "--cap-add", "DAC_READ_SEARCH",
+		"--security-opt", "no-new-privileges:true", "--entrypoint", "chown"}
+	targets := make([]string, 0, len(dirs))
+	for i, dir := range dirs {
+		target := fmt.Sprintf("/mnt/%d", i)
+		args = append(args, "-v", dir+":"+target)
+		targets = append(targets, target)
+	}
+	args = append(append(args, image, "-Rh", owner), targets...)
+	res, err := m.run(ctx, args...)
+	if err == nil && res.ExitCode != 0 {
+		err = errors.New(strings.TrimSpace(string(res.Stderr)))
+	}
+	return err
+}
+
 // StopContainer stops then removes a container, false when it failed.
 func (m *Manager) StopContainer(ctx context.Context, name string) bool {
 	return m.ok(ctx, "stop", name) && m.ok(ctx, "rm", name)

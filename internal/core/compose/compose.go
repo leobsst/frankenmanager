@@ -25,9 +25,11 @@ const (
 	FileName = "docker-compose-generated.yml"
 
 	ReverseProxyContainer = "franken-caddy-proxy"
-	RedisContainer        = "franken_redis"
-	PHPMyAdminContainer   = "franken_phpmyadmin"
-	PGAdminContainer      = "franken_pgadmin"
+	// ProxyImage is the image of the reverse proxy.
+	ProxyImage          = "caddy:2-alpine"
+	RedisContainer      = "franken_redis"
+	PHPMyAdminContainer = "franken_phpmyadmin"
+	PGAdminContainer    = "franken_pgadmin"
 	// DNSContainer is the LAN DNS server container of earlier releases,
 	// removed on start so that it frees port 53.
 	DNSContainer = "franken_dns"
@@ -445,25 +447,59 @@ func serviceName(version string) string {
 	return "franken-php-" + strings.ReplaceAll(version, ".", "")
 }
 
+// proxyPrivileges is what the reverse proxy runs with. It faces the network
+// on ports 80 and 443, which a user process only binds through the file
+// capability of the Caddy binary: NET_BIND_SERVICE stays in every mode.
+//
+// In development it runs as the user, never root. no-new-privileges is left
+// out on purpose: it would cancel that file capability, and Caddy could not
+// bind its ports.
+//
+// In production it stays root, the only reader of /etc/letsencrypt, with
+// DAC_OVERRIDE for the files of the user (certificates, logs) and nothing
+// else: it cannot change an owner, switch user or open a raw socket.
+func proxyPrivileges(production bool) []string {
+	if production {
+		return []string{
+			"    cap_drop:",
+			"      - ALL",
+			"    cap_add:",
+			"      - NET_BIND_SERVICE",
+			"      - DAC_OVERRIDE",
+			"    security_opt:",
+			"      - no-new-privileges:true",
+		}
+	}
+	return []string{
+		"    user: ${UID}:${GID}",
+		"    cap_drop:",
+		"      - ALL",
+		"    cap_add:",
+		"      - NET_BIND_SERVICE",
+	}
+}
+
 // caddyService is the reverse proxy, on the host network in every mode so
-// that PHP apps reach the other domains through /etc/hosts.
+// that PHP apps reach the other domains through /etc/hosts. It only reads
+// its configuration and the certificates: they are mounted read-only.
 func caddyService(versions []string, production, staticSites bool) []string {
 	caddy := dir("CADDY_DIR", "caddy", production)
 	lines := []string{
 		"  caddy-proxy:",
 		"    container_name: " + ReverseProxyContainer,
-		"    image: caddy:2-alpine",
+		"    image: " + ProxyImage,
 		"    restart: always",
 		"    network_mode: host",
 	}
+	lines = append(lines, proxyPrivileges(production)...)
 	if staticSites {
 		// The static site files read their root from {$CUSTOM_PATH}
 		lines = append(lines, "    environment:", "      CUSTOM_PATH: ${CUSTOM_PATH}")
 	}
 	lines = append(lines,
 		"    volumes:",
-		"      - "+caddy+"/Caddyfile:/etc/caddy/Caddyfile",
-		"      - "+caddy+"/certs:/certs",
+		"      - "+caddy+"/Caddyfile:/etc/caddy/Caddyfile:ro",
+		"      - "+caddy+"/certs:/certs:ro",
 		"      - "+caddy+"/data:/data",
 		"      - "+caddy+"/config:/config",
 		"      - "+caddy+"/log:/var/log",
@@ -475,7 +511,7 @@ func caddyService(versions []string, production, staticSites bool) []string {
 		)
 	}
 	if production {
-		lines = append(lines, "      - /etc/letsencrypt:/etc/letsencrypt")
+		lines = append(lines, "      - /etc/letsencrypt:/etc/letsencrypt:ro")
 	}
 	if len(versions) > 0 {
 		lines = append(lines, "    depends_on:")

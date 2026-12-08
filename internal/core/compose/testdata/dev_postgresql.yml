@@ -79,9 +79,14 @@ services:
         max-size: "10m"
         max-file: "3"
     network_mode: host
+    user: ${UID}:${GID}
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     volumes:
-      - ${CADDY_DIR:-./caddy}/Caddyfile:/etc/caddy/Caddyfile
-      - ${CADDY_DIR:-./caddy}/certs:/certs
+      - ${CADDY_DIR:-./caddy}/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CADDY_DIR:-./caddy}/certs:/certs:ro
       - ${CADDY_DIR:-./caddy}/data:/data
       - ${CADDY_DIR:-./caddy}/config:/config
       - ${CADDY_DIR:-./caddy}/log:/var/log
