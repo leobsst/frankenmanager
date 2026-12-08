@@ -846,7 +846,37 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Serve a host with a certificate of one's own
+         * @description Operation `hosts.certificate.set`, result `Certificate`. The certificate comes as
+         *     content (`cert` and `key`, an upload) or as files of the machine (`cert_path` and
+         *     `key_path`), never both. It must match its key, cover the host and not be expired.
+         *     It replaces the mkcert certificate, which is never made again for this host. Files
+         *     given by their path are read again on every start and restart of the stack, so that
+         *     a renewed certificate is picked up.
+         *
+         *     The stack need not run. When it does, the PHP container of a domain and the reverse
+         *     proxy restart to use the certificate.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CertificateRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
         /**
          * Generate the certificate of a host again (stack running)
          * @description Operation `hosts.certificate`, no result. Whatever its age; the PHP container
@@ -866,6 +896,101 @@ export interface paths {
                 202: components["responses"]["Queued"];
             };
         };
+        /**
+         * Give a host its mkcert certificate back
+         * @description Operation `hosts.certificate.reset`, no result. In development, mkcert makes the
+         *     certificate of the host again; in production, where it makes none, the installed
+         *     files stay in place and are no longer managed.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                202: components["responses"]["Queued"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The hosts served with a certificate of one's own */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The certificates, by host; the others come from mkcert. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Certificate"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload the certificate of the remote access
+         * @description Operation `access.certificate`, result `CertificateInfo`. The certificate and its key
+         *     are stored in the data directory, readable by the user only, then named by
+         *     `DASHBOARD_TLS_CERT` and `DASHBOARD_TLS_KEY`, like a certificate given by its path.
+         *     The remote access serves it at once. Emptying both settings goes back to mkcert.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CertificateContent"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+                428: components["responses"]["Confirm"];
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3387,6 +3512,41 @@ export interface components {
         AliasesRequest: {
             aliases: string[];
             force_ssl?: boolean;
+        };
+        CertificateContent: {
+            /** @description The certificate in PEM, its chain after it. 256 KiB at most. */
+            cert: string;
+            /** @description Its private key in PEM, without a passphrase. 256 KiB at most. */
+            key: string;
+        };
+        /** @description Either `cert` and `key`, or `cert_path` and `key_path`. */
+        CertificateRequest: {
+            /** @description The certificate in PEM, its chain after it. 256 KiB at most. */
+            cert?: string;
+            /** @description Its private key in PEM, without a passphrase. 256 KiB at most. */
+            key?: string;
+            /** @description Absolute path of the certificate file on the machine. */
+            cert_path?: string;
+            /** @description Absolute path of its private key file on the machine. */
+            key_path?: string;
+        };
+        CertificateInfo: {
+            issuer: string;
+            /** @description The DNS names and addresses the certificate covers. */
+            names: string[] | null;
+            /** Format: date-time */
+            expires: string;
+        };
+        Certificate: {
+            host: string;
+            /** @description The file it is read from on every start; empty for an uploaded one. */
+            cert_path: string;
+            key_path: string;
+            /** @description Left out */
+            issuer?: string;
+            names?: string[];
+            /** Format: date-time */
+            expires?: string;
         };
         AliasResult: {
             aliases: string[] | null;

@@ -31,6 +31,8 @@ function createWorld() {
     stopped: new Set<string>(),
     restarting: new Set<string>(),
     ca: { sharing: true, port: 9445 },
+    /** Hosts served with a certificate of their own, by name. */
+    certificates: {} as Record<string, { cert_path: string; key_path: string }>,
     dnsClients: DNS_CLIENTS(),
     redisKeys: REDIS_KEYS(),
     redisHits: 18_422,
@@ -287,6 +289,9 @@ function get(path: string, q: URLSearchParams): unknown {
       const devices = enabled('dns') ? world.dnsClients : []
       return { enabled: enabled('dns'), state: enabled('dns') ? 'running' : 'stopped', connected: devices.filter((d) => d.status === 'connected').length, devices }
     }
+    case '/api/v1/certificates':
+      // Nothing is read in the demo: every provided certificate looks the same.
+      return Object.entries(world.certificates).map(([host, c]) => ({ host, ...c, issuer: 'Demo CA', names: [host], expires: new Date(Date.now() + 90 * 86_400_000).toISOString() }))
     case '/api/v1/ca': return { sharing: world.ca.sharing, port: world.ca.port, url: world.ca.sharing ? `http://${DEMO_LAN_IP}:${world.ca.port}/` : undefined }
     case '/api/v1/update': return { version: DEMO_VERSION, latest: DEMO_VERSION, update_available: false, releases: [], command: 'sudo frankenmanager update', checked_at: new Date().toISOString() }
     case '/api/v1/redis': {
@@ -456,6 +461,11 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
       return operation('s3-key-delete', { ms: 500, apply: () => { world.keys = world.keys.filter((k) => !names.includes(k.id)) } })
     case 'PUT /api/v1/auth/password':
       return operation('password', { ms: 600 })
+    case 'PUT /api/v1/access/certificate':
+      return operation('access-certificate', {
+        ms: 600,
+        apply: () => Object.assign(world.settings, { DASHBOARD_TLS_CERT: '~/.frankenmanager/daemon-tls/provided/cert.pem', DASHBOARD_TLS_KEY: '~/.frankenmanager/daemon-tls/provided/key.pem' }),
+      })
     case 'POST /api/v1/auth/logout':
       return {}
     case 'POST /api/v1/auth/pairing':
@@ -495,6 +505,14 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
       }
       case 'POST certificate':
         return operation('certificate', { ms: 1_200, log: caddyLog(`certificate renewed for ${h.name}`) })
+      case 'PUT certificate':
+        return operation('certificate-set', {
+          ms: 1_200,
+          apply: () => { world.certificates[h.name] = { cert_path: String(body.cert_path ?? ''), key_path: String(body.key_path ?? '') } },
+          log: caddyLog(`certificate loaded for ${h.name}`),
+        })
+      case 'DELETE certificate':
+        return operation('certificate-reset', { ms: 1_200, apply: () => { delete world.certificates[h.name] }, log: caddyLog(`certificate renewed for ${h.name}`) })
       case 'PUT websocket':
         return operation('websocket', { ms: 900, apply: () => { h.websocket = !!body.enabled } })
       case 'PUT caddyfile': {

@@ -5,6 +5,22 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Hosts can be served with a certificate of your own instead of the mkcert one: `frankenmanager certificate set <host> --cert <file> --key <file>`, or "Provide a certificate" on the SSL certificates page of the dashboard and the mobile app. The certificate is given by the path of its files on the machine, read again on every start and restart so that a renewed certificate is picked up, or uploaded (`--copy` from the command line), stored once. It must match its private key, cover the host and not be expired; mkcert never makes the certificate of that host again, `--force-ssl` included. `certificate reset <host>` goes back to mkcert, `certificate` lists them. It works before the first start, which is when a production server needs its certificates. A removed host forgets its certificate
+- The API has `PUT` and `DELETE /api/v1/hosts/{name}/certificate`, `GET /api/v1/certificates` and `PUT /api/v1/access/certificate`
+- The certificate of the remote access can be uploaded from the Remote access page, next to the fields naming its files: it is stored in the data directory, readable by the user only, and `DASHBOARD_TLS_CERT` and `DASHBOARD_TLS_KEY` point to it. From the remote access, it asks for the password again
+
+### Changed
+
+- The first start after the update gives back to the user, on Linux with Docker Engine, the state and the logs the reverse proxy wrote as root in `caddy/data`, `caddy/config` and `caddy/log`
+
+### Security
+
+- The reverse proxy no longer runs with the default privileges of a root container. In development it runs as the user of `UID`/`GID`, with every capability dropped but the one binding ports 80 and 443. In production it stays root, the only reader of `/etc/letsencrypt`, with that capability and the one reading the files of the user, and `no-new-privileges`. Its configuration, the certificates and `/etc/letsencrypt` are mounted read-only
+
 ## [1.1.0] - 2026-12-07
 
 ### Added

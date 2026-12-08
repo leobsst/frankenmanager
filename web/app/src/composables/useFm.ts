@@ -34,6 +34,11 @@ export interface Domain {
   archived: boolean
 }
 
+/** Certificate of one's own of a host (`GET /api/v1/certificates`); `path` and `keyPath` are empty for an uploaded one. */
+export interface OwnCert { issuer: string; expires: number; path: string; keyPath: string }
+/** Where a certificate of one's own comes from: uploaded content (PEM), or files of the instance's machine. */
+export type CertSource = { cert: string; key: string } | { cert_path: string; key_path: string }
+
 export type ContainerKind = 'php' | 'caddy' | 'redis' | 'soketi' | 's3' | 'mariadb' | 'postgres' | 'admin'
 export type ContainerStatus = 'running' | 'stopped' | 'restarting'
 export interface Container {
@@ -120,7 +125,8 @@ const blank = () => ({
   dns: { enabled: false, status: 'stopped' as 'running' | 'stopped' | 'restarting', ip: '', port: 53, connected: 0, listen: '0.0.0.0', upstream: '' },
   dnsClients: [] as DnsClient[],
   /** caUrl: where the other devices download the root CA while it is shared (daemon's caserver, any path serves it). */
-  ssl: { caShared: false, caPort: 0, caUrl: '', regenerating: null as string | null },
+  /** own: the hosts served with a certificate of their own, by name; the others have a mkcert one. */
+  ssl: { caShared: false, caPort: 0, caUrl: '', regenerating: null as string | null, own: {} as Record<string, OwnCert> },
   config: {} as Record<string, string>,
   /** Modified keys waiting for a stack restart. */
   configPending: [] as string[],
@@ -442,11 +448,14 @@ export async function refresh() {
 /** LAN DNS and CA sharing: secondary, without blocking the display. */
 async function refreshExtras() {
   if (!api) return
-  const [dns, clients, ca] = await Promise.all([
+  const [dns, clients, ca, certs] = await Promise.all([
     api.get<ApiResponse<'/api/v1/dns'>>('/api/v1/dns').catch(() => null),
     api.get<ApiResponse<'/api/v1/dns/clients'>>('/api/v1/dns/clients').catch(() => null),
     api.get<ApiResponse<'/api/v1/ca'>>('/api/v1/ca').catch(() => null),
+    // An older daemon has no such route: every certificate is then a mkcert one.
+    api.get<ApiResponse<'/api/v1/certificates'>>('/api/v1/certificates').catch(() => null),
   ])
+  if (certs) state.ssl.own = Object.fromEntries(certs.map((c) => [c.host, { issuer: c.issuer ?? '', expires: c.expires ? Date.parse(c.expires) : 0, path: c.cert_path, keyPath: c.key_path }]))
   if (dns) Object.assign(state.dns, { enabled: dns.enabled, status: dns.running ? 'running' : 'stopped' })
   if (clients) state.dns.connected = clients.connected
   if (ca) {
@@ -731,6 +740,21 @@ async function regenerateCert(name: string | 'all') {
   state.ssl.regenerating = name
   if (name === 'all') await operate(t('store.ssl.regenerate'), (c) => c.post('/api/v1/stack/restart', { force_ssl: true }), t('store.ssl.allRegenerated'))
   else await operate(t('store.ssl.regenerate'), (c) => c.post(`/api/v1/hosts/${encodeURIComponent(name)}/certificate`, {}), t('store.ssl.regenerated', { name }))
+  state.ssl.regenerating = null
+}
+
+/** Serves a host with a certificate of one's own; the error is returned for the form, null when done. */
+async function setCertificate(name: string, source: CertSource): Promise<string | null> {
+  const err = await operate(t('store.ssl.own'), (c) => c.put(`/api/v1/hosts/${encodeURIComponent(name)}/certificate`, source), t('store.ssl.ownSet', { name }))
+  await refreshExtras()
+  return err
+}
+
+/** Back to the mkcert certificate. */
+async function resetCertificate(name: string) {
+  state.ssl.regenerating = name
+  await operate(t('store.ssl.ownReset'), (c) => c.del<Operation>(`/api/v1/hosts/${encodeURIComponent(name)}/certificate`), t('store.ssl.regenerated', { name }))
+  await refreshExtras()
   state.ssl.regenerating = null
 }
 
@@ -1150,6 +1174,15 @@ async function setAccess(values: Partial<Record<(typeof ACCESS_KEYS)[number], st
   await loadAccess()
   return null
 }
+/** Uploads the certificate of the remote access: the daemon stores it and names it in DASHBOARD_TLS_CERT / _KEY. */
+async function uploadAccessCertificate(cert: string, key: string): Promise<string | null> {
+  const err = await operate(t('store.accessCert.title'), (c) => c.put('/api/v1/access/certificate', { cert, key }, { action: t('store.accessCert.action') }), t('store.accessCert.saved'))
+  if (!err) {
+    await refresh()
+    await loadAccess()
+  }
+  return err
+}
 async function setPassword(current: string, next: string): Promise<FieldErrors | null> {
   if (next.length < 10) return { password: t('errors.password.tooShort', { n: 10 }) }
   const err = await operate(t('store.password.changed'), (c) => c.put('/api/v1/auth/password', { current, password: next }), t('store.password.signedOut'))
@@ -1169,11 +1202,11 @@ async function revokeSession(id: string) {
 
 export const actions = {
   startStack, stopStack, restartStack, restartContainer, addProject, addAlias, archiveDomain, restoreDomain,
-  switchPhp, regenerateCert, setService, savePrefs,
+  switchPhp, regenerateCert, setCertificate, resetCertificate, setService, savePrefs,
   addRoute, setWebsocket, checkCaddyfile, saveCaddyfile, resetCaddyfile, saveDns, restartDns, setCaShared,
   flushRedis, deleteRedisKeys, scanRedis, createDb, dropDb, createDbUser, dropDbUser,
   createBucket, setBucketPublic, emptyBucket, deleteBucket, createS3Key, deleteS3Key, uploadObjects, deleteObjects, setObjectsPublic,
-  setConfig, resetConfig, setAccess, setPassword, revokeSession,
+  setConfig, resetConfig, setAccess, uploadAccessCertificate, setPassword, revokeSession,
   /** With the app, sign-in happens from the instance list. */
   signIn: async (_password: string): Promise<string | null> => null,
   /** The domain only resolves on a device that uses the instance's LAN DNS. */

@@ -12,6 +12,7 @@ import SideForm from '../../components/shared/SideForm.vue'
 import InfoBanner from '../../components/shared/InfoBanner.vue'
 import ConfirmModal from '../../components/shared/ConfirmModal.vue'
 import PairingModal from '../../components/access/PairingModal.vue'
+import PemPicker from '../../components/ssl/PemPicker.vue'
 import { focusField } from '../../composables/focus'
 import { accessMode, actions, passwordSet, remoteActive, remoteUrls, state, throughRemote, type AccessEvent, type FieldErrors, type Session } from '../../composables/useFm'
 import { localeTag } from '../../i18n'
@@ -56,6 +57,18 @@ function save() {
   apply()
 }
 async function apply() { errors.value = (await actions.setAccess(values.value)) ?? {} }
+
+// A certificate of one's own may also be sent from this device, instead of naming files of the machine: the daemon
+// stores it and names it in DASHBOARD_TLS_CERT / DASHBOARD_TLS_KEY, which the path fields then show.
+const upload = reactive({ cert: '', key: '', busy: false, error: '' })
+async function sendCertificate() {
+  upload.busy = true
+  upload.error = (await actions.uploadAccessCertificate(upload.cert, upload.key)) ?? ''
+  upload.busy = false
+  if (upload.error) return
+  Object.assign(upload, { cert: '', key: '' })
+  Object.assign(form, { custom: true, cert: c.DASHBOARD_TLS_CERT, key: c.DASHBOARD_TLS_KEY })
+}
 
 const pw = reactive({ current: '', password: '', again: '' })
 const pwErrors = ref<FieldErrors>({})
@@ -154,6 +167,15 @@ const logColumns = computed<TableColumn<AccessEvent>[]>(() => [
           <UFormField :label="t('access.settings.cert')"><UInput v-model="form.cert" placeholder="/etc/ssl/dashboard.pem" size="lg" class="w-full font-mono" /></UFormField>
           <UFormField :label="t('access.settings.key')"><UInput v-model="form.key" placeholder="/etc/ssl/dashboard-key.pem" size="lg" class="w-full font-mono" /></UFormField>
         </div>
+        <template v-if="form.custom">
+          <p class="fm-hint">{{ t('access.settings.uploadHelp') }}</p>
+          <div class="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]">
+            <PemPicker v-model="upload.cert" :label="t('access.settings.certFile')" />
+            <PemPicker v-model="upload.key" :label="t('access.settings.keyFile')" />
+            <UButton :label="t('access.settings.upload')" icon="i-lucide-upload" size="lg" color="neutral" variant="outline" :loading="upload.busy" :disabled="!upload.cert || !upload.key" @click="sendCertificate" />
+          </div>
+          <UAlert v-if="upload.error" color="error" variant="soft" :description="upload.error" />
+        </template>
       </template>
       <USwitch v-model="form.localAuth" :label="t('access.settings.localAuth')" :description="t('access.settings.localAuthHelp', { key: 'DASHBOARD_LOCAL_AUTH' })" />
       <UButton :label="t('access.settings.save')" size="lg" class="self-end" @click="save" />

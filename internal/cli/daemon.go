@@ -307,6 +307,7 @@ func (a *app) workspace(dir string, dnsServer stack.DNS, ca *caserver.Host, log 
 			return nil, err
 		}
 		m.Run = a.deps.Command
+		m.Provided = stack.ProvidedCertificates(s)
 		return m, nil
 	}
 	st := &stack.Service{Dir: dir, Env: e, Store: s, Docker: d, Hosts: hostsFile, Certs: certs,

@@ -25,7 +25,7 @@
 
 - Multi-site management with custom local domains (`.test`) and **several PHP versions at once** (8.2, 8.3, 8.4, 8.5), switchable per domain
 - PHP hosts, **static hosts**, **proxy hosts** and **aliases**, from one command each
-- Trusted HTTPS for every domain (mkcert), including inside the PHP containers
+- Trusted HTTPS for every domain (mkcert, or a certificate of your own), including inside the PHP containers
 - MariaDB, MySQL and PostgreSQL, with phpMyAdmin and pgAdmin; optional Redis, Soketi (WebSocket) and an S3 server ([Garage](https://garagehq.deuxfleurs.fr))
 - An optional LAN DNS server, so phones and other machines reach your domains without editing their hosts file
 - A web **dashboard** (installable as an app), a secure **remote access**, and an **iOS and Android app** that manages several machines

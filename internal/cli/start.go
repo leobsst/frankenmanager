@@ -82,12 +82,14 @@ func (a *app) isRunning(ctx context.Context, d *docker.Manager, s *store.Store) 
 	return stack.IsRunning(ctx, d, s)
 }
 
-// certs returns the certificate generator of certsDir, for the services.
-func (a *app) certs(certsDir string) (stack.Certs, error) {
+// certs returns the certificate generator of certsDir, for the services:
+// it leaves alone the certificates of one's own recorded in s.
+func (a *app) certs(certsDir string, s *store.Store) (stack.Certs, error) {
 	m, err := a.ssl(certsDir)
 	if err != nil {
 		return nil, err
 	}
+	m.Provided = stack.ProvidedCertificates(s)
 	return m, nil
 }
 
@@ -97,7 +99,8 @@ func (a *app) stackService(dir string, e *env.Env, d *docker.Manager, s *store.S
 	log := a.events()
 	return &stack.Service{
 		Dir: dir, Env: e, Store: s, Docker: d, Hosts: a.deps.Hosts(log),
-		Certs: a.certs, DNS: a.dns(dir), Log: log,
+		Certs: func(certsDir string) (stack.Certs, error) { return a.certs(certsDir, s) },
+		DNS:   a.dns(dir), Log: log,
 	}
 }
 

@@ -6,13 +6,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/leobsst/frankenmanager/internal/core/domains"
+	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/safefile"
+	"github.com/leobsst/frankenmanager/internal/core/settings"
+	"github.com/leobsst/frankenmanager/internal/core/ssl"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
@@ -48,6 +55,104 @@ func (s *Server) renewCertificate(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return nil, svc.RenewCertificate(ctx, host)
+	})
+}
+
+// certificates lists the hosts served with a certificate of one's own.
+func (s *Server) certificates(w http.ResponseWriter, _ *http.Request) {
+	s.read(w, func(ws *Workspace) (any, error) { return ws.Domains().Certificates() })
+}
+
+// certificateRequest is a certificate of one's own: its content in PEM
+// (an upload), or the files of this machine holding it.
+type certificateRequest struct {
+	Cert     string `json:"cert"`
+	Key      string `json:"key"`
+	CertPath string `json:"cert_path"`
+	KeyPath  string `json:"key_path"`
+}
+
+// setCertificate serves a host with a certificate of one's own. The stack
+// need not run: in production its certificates come before its first start.
+func (s *Server) setCertificate(w http.ResponseWriter, r *http.Request) {
+	host := r.PathValue("name")
+	var req certificateRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	src := domains.CertificateSource{Cert: req.Cert, Key: req.Key, CertPath: req.CertPath, KeyPath: req.KeyPath}
+	if _, err := src.ByPath(); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.submit(w, r, "hosts.certificate.set", func(ctx context.Context, ws *Workspace) (any, error) {
+		up, err := ws.Running(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return ws.Domains().SetCertificate(ctx, host, src, up)
+	})
+}
+
+// resetCertificate gives a host its mkcert certificate back.
+func (s *Server) resetCertificate(w http.ResponseWriter, r *http.Request) {
+	host := r.PathValue("name")
+	s.submit(w, r, "hosts.certificate.reset", func(ctx context.Context, ws *Workspace) (any, error) {
+		up, err := ws.Running(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return nil, ws.Domains().ResetCertificate(ctx, host, up)
+	})
+}
+
+// accessTLSDir holds the uploaded certificate of the remote access, in the
+// data directory: no container mounts it.
+var accessTLSDir = filepath.Join("daemon-tls", "provided")
+
+// setAccessCertificate makes an uploaded certificate the one of the remote
+// access: stored in the data directory, readable by the user only, then
+// named by DASHBOARD_TLS_CERT and DASHBOARD_TLS_KEY like a certificate
+// given by its path. The remote access serves it at once.
+func (s *Server) setAccessCertificate(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Cert string `json:"cert"`
+		Key  string `json:"key"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	info, err := ssl.Check([]byte(req.Cert), []byte(req.Key), "", time.Now())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.submit(w, r, "access.certificate", func(_ context.Context, ws *Workspace) (any, error) {
+		dir := filepath.Join(ws.Dir, accessTLSDir)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, err
+		}
+		files := []struct{ key, name, content string }{
+			{env.DashboardTLSKeyKey, "key.pem", req.Key},
+			{env.DashboardTLSCertKey, "cert.pem", req.Cert},
+		}
+		for _, f := range files {
+			path := filepath.Join(dir, f.name)
+			if err := safefile.WriteFile(path, []byte(f.content), 0o600); err != nil {
+				return nil, err
+			}
+			d, err := settings.Check(f.key, &path)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := settings.Set(ws.Env, d, &path); err != nil {
+				return nil, err
+			}
+		}
+		ws.Stack.Log.Success(i18n.Tf("Certificate of the remote access installed: issued by %s, valid until %s.",
+			info.Issuer, info.Expires.Format(time.DateOnly)))
+		s.ReloadAccess()
+		return info, nil
 	})
 }
 

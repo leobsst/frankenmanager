@@ -188,6 +188,11 @@ func (s *Service) Remove(ctx context.Context, names []string) (RemoveResult, err
 		for _, st := range statics {
 			removeEntry(st)
 		}
+		// A removed host forgets its certificate of one's own: registered
+		// again, it gets one from mkcert
+		if err := s.Store.RemoveCertificates(slices.Concat(domains, removedAliases, proxies, statics)); err != nil {
+			return err
+		}
 
 		after, err := s.Store.ActivePHPVersions()
 		if err != nil {
@@ -526,18 +531,9 @@ func (s *Service) SwitchPHP(ctx context.Context, domain, php string) (SwitchResu
 // whatever its age, then restarts what serves it: the PHP container of a
 // domain, and the reverse proxy.
 func (s *Service) RenewCertificate(ctx context.Context, host string) error {
-	php, isDomain, err := s.Store.DomainPHPVersion(host)
+	php, isDomain, err := s.servedHost(host)
 	if err != nil {
 		return err
-	}
-	if !isDomain {
-		taken, err := takenHosts(s.Store)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(taken, host) && !slices.Contains(services(s.Env), host) {
-			return i18n.Errorf("Domain '%s' is not configured.", host)
-		}
 	}
 	certs, err := s.Certs()
 	if err != nil {
@@ -552,6 +548,24 @@ func (s *Service) RenewCertificate(ctx context.Context, host string) error {
 	}
 	s.restartProxy(ctx)
 	return nil
+}
+
+// servedHost checks that host is one the reverse proxy serves with a
+// certificate of its own: a registered host, or the host of an optional
+// service that is on. It returns the PHP version of a domain.
+func (s *Service) servedHost(host string) (php string, isDomain bool, err error) {
+	php, isDomain, err = s.Store.DomainPHPVersion(host)
+	if err != nil || isDomain {
+		return php, isDomain, err
+	}
+	taken, err := takenHosts(s.Store)
+	if err != nil {
+		return "", false, err
+	}
+	if !slices.Contains(taken, host) && !slices.Contains(services(s.Env), host) {
+		return "", false, i18n.Errorf("Domain '%s' is not configured.", host)
+	}
+	return "", false, nil
 }
 
 // services returns the hosts of the optional services that are on.

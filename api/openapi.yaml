@@ -446,6 +446,72 @@ paths:
         - { name: name, in: path, required: true, schema: { type: string } }
       responses:
         "202": { $ref: "#/components/responses/Queued" }
+    put:
+      tags: [hosts]
+      summary: Serve a host with a certificate of one's own
+      description: |
+        Operation `hosts.certificate.set`, result `Certificate`. The certificate comes as
+        content (`cert` and `key`, an upload) or as files of the machine (`cert_path` and
+        `key_path`), never both. It must match its key, cover the host and not be expired.
+        It replaces the mkcert certificate, which is never made again for this host. Files
+        given by their path are read again on every start and restart of the stack, so that
+        a renewed certificate is picked up.
+
+        The stack need not run. When it does, the PHP container of a domain and the reverse
+        proxy restart to use the certificate.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CertificateRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [hosts]
+      summary: Give a host its mkcert certificate back
+      description: |
+        Operation `hosts.certificate.reset`, no result. In development, mkcert makes the
+        certificate of the host again; in production, where it makes none, the installed
+        files stay in place and are no longer managed.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+
+  /api/v1/certificates:
+    get:
+      tags: [hosts]
+      summary: The hosts served with a certificate of one's own
+      responses:
+        "200":
+          description: The certificates, by host; the others come from mkcert.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Certificate" }
+
+  /api/v1/access/certificate:
+    put:
+      tags: [settings]
+      summary: Upload the certificate of the remote access
+      description: |
+        Operation `access.certificate`, result `CertificateInfo`. The certificate and its key
+        are stored in the data directory, readable by the user only, then named by
+        `DASHBOARD_TLS_CERT` and `DASHBOARD_TLS_KEY`, like a certificate given by its path.
+        The remote access serves it at once. Emptying both settings goes back to mkcert.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CertificateContent" }
+      responses:
+        "428": { $ref: "#/components/responses/Confirm" }
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
 
   /api/v1/hosts/{name}/aliases:
     post:
@@ -1775,6 +1841,46 @@ components:
           type: array
           items: { type: string }
         force_ssl: { type: boolean }
+
+    CertificateContent:
+      type: object
+      required: [cert, key]
+      properties:
+        cert: { type: string, description: "The certificate in PEM, its chain after it. 256 KiB at most." }
+        key: { type: string, description: "Its private key in PEM, without a passphrase. 256 KiB at most." }
+
+    CertificateRequest:
+      type: object
+      description: Either `cert` and `key`, or `cert_path` and `key_path`.
+      properties:
+        cert: { type: string, description: "The certificate in PEM, its chain after it. 256 KiB at most." }
+        key: { type: string, description: "Its private key in PEM, without a passphrase. 256 KiB at most." }
+        cert_path: { type: string, description: Absolute path of the certificate file on the machine. }
+        key_path: { type: string, description: Absolute path of its private key file on the machine. }
+
+    CertificateInfo:
+      type: object
+      required: [issuer, names, expires]
+      properties:
+        issuer: { type: string }
+        names:
+          type: [array, "null"]
+          items: { type: string }
+          description: The DNS names and addresses the certificate covers.
+        expires: { type: string, format: date-time }
+
+    Certificate:
+      type: object
+      required: [host, cert_path, key_path]
+      properties:
+        host: { type: string }
+        cert_path: { type: string, description: "The file it is read from on every start; empty for an uploaded one." }
+        key_path: { type: string }
+        issuer: { type: string, description: Left out, like `names` and `expires`, when the installed file cannot be read. }
+        names:
+          type: array
+          items: { type: string }
+        expires: { type: string, format: date-time }
 
     AliasResult:
       type: object

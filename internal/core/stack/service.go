@@ -22,6 +22,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/resources"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
+	"github.com/leobsst/frankenmanager/internal/core/ssl"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/core/validate"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -30,9 +31,31 @@ import (
 // s3ReadyTimeout is how long start waits for the S3 server to answer.
 const s3ReadyTimeout = 90 * time.Second
 
-// Certs generates the site certificates.
+// Certs generates the site certificates, and installs those of one's own.
 type Certs interface {
 	GenerateAll(ctx context.Context, domains []string, force, production bool) error
+	// Install and InstallFiles make a certificate of one's own the one of
+	// host, from its content or from files of this machine.
+	Install(host string, certPEM, keyPEM []byte) (ssl.Info, error)
+	InstallFiles(host, certPath, keyPath string) (ssl.Info, error)
+	// Describe tells what the certificate installed for host is.
+	Describe(host string) (ssl.Info, bool)
+}
+
+// ProvidedCertificates tells a certificate manager which hosts the store
+// serves with a certificate of one's own (ssl.Manager.Provided).
+func ProvidedCertificates(s *store.Store) func() (map[string]ssl.Provided, error) {
+	return func() (map[string]ssl.Provided, error) {
+		list, err := s.Certificates()
+		if err != nil {
+			return nil, err
+		}
+		provided := make(map[string]ssl.Provided, len(list))
+		for _, c := range list {
+			provided[c.Host] = ssl.Provided{CertPath: c.CertPath, KeyPath: c.KeyPath}
+		}
+		return provided, nil
+	}
 }
 
 // Service starts, stops and restarts the stack of a data directory.

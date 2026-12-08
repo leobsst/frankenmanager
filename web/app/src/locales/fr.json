@@ -865,6 +865,35 @@
       "sharedUrl": "La CA est partagée sur {url}. Désactivez le partage une fois vos appareils configurés.",
       "sharedPort": "La CA est partagée sur le port {port}. Désactivez le partage une fois vos appareils configurés.",
       "notShared": "Sur un autre appareil, installez puis approuvez la CA locale pour éviter les avertissements HTTPS."
+    },
+    "own": {
+      "title": "Fournir un certificat",
+      "description": "{host} sera servi avec ce certificat à la place de celui de mkcert, qui ne sera plus régénéré.",
+      "upload": {
+        "label": "Envoyer les fichiers",
+        "description": "Depuis cet appareil. Le certificat est enregistré tel quel sur la machine."
+      },
+      "path": {
+        "label": "Chemin sur la machine",
+        "description": "Les fichiers sont relus à chaque démarrage : un certificat renouvelé est pris en compte."
+      },
+      "cert": "Certificat (PEM)",
+      "key": "Clé privée (PEM)",
+      "chooseFile": "Choisir un fichier…",
+      "hint": "Le certificat doit correspondre à sa clé, couvrir le domaine et ne pas être expiré. Sa chaîne peut le suivre dans le même fichier.",
+      "submit": "Utiliser ce certificat",
+      "provide": "Fournir un certificat…",
+      "replace": "Remplacer le certificat…",
+      "reread": "Relire les fichiers du certificat",
+      "reset": "Revenir au certificat mkcert",
+      "badge": "Fourni",
+      "issuer": "Certificat fourni · {issuer}",
+      "until": "Jusqu’au {date}",
+      "unknown": "inconnu",
+      "errors": {
+        "tooBig": "Fichier trop volumineux : 256 Kio au plus.",
+        "notPem": "Ce fichier n’est pas au format PEM."
+      }
     }
   },
   "redis": {
@@ -1330,7 +1359,11 @@
       "key": "Clé privée (PEM)",
       "localAuth": "Exiger le mot de passe sur cette machine aussi",
       "localAuthHelp": "{key} : sinon, 127.0.0.1 n’a besoin que du jeton du daemon.",
-      "save": "Enregistrer l’accès"
+      "save": "Enregistrer l’accès",
+      "uploadHelp": "Ou envoyez les fichiers depuis cet appareil : ils sont enregistrés sur la machine, et les chemins ci-dessus pointent dessus.",
+      "certFile": "Fichier du certificat",
+      "keyFile": "Fichier de la clé privée",
+      "upload": "Envoyer"
     },
     "sessions": {
       "title": "Appareils connectés",
@@ -1691,7 +1724,10 @@
     "ssl": {
       "regenerate": "Régénération SSL",
       "allRegenerated": "Tous les certificats sont régénérés.",
-      "regenerated": "Certificat de {name} régénéré."
+      "regenerated": "Certificat de {name} régénéré.",
+      "own": "Certificat fourni",
+      "ownSet": "{name} est servi avec votre certificat.",
+      "ownReset": "Retour au certificat mkcert"
     },
     "service": {
       "enable": "Activation : {service}",
@@ -1800,6 +1836,11 @@
     "pairing": {
       "action": "Appairer un appareil",
       "paired": "Appareil appairé"
+    },
+    "accessCert": {
+      "title": "Certificat de l’accès distant",
+      "action": "Remplacer le certificat de l’accès distant",
+      "saved": "Certificat de l’accès distant installé."
     }
   },
   "errors": {

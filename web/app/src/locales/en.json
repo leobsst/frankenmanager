@@ -865,6 +865,35 @@
       "sharedUrl": "The CA is shared on {url}. Turn off sharing once your devices are set up.",
       "sharedPort": "The CA is shared on port {port}. Turn off sharing once your devices are set up.",
       "notShared": "On another device, install and trust the local CA to avoid HTTPS warnings."
+    },
+    "own": {
+      "title": "Provide a certificate",
+      "description": "{host} will be served with this certificate instead of the mkcert one, which is no longer regenerated.",
+      "upload": {
+        "label": "Upload the files",
+        "description": "From this device. The certificate is stored as is on the machine."
+      },
+      "path": {
+        "label": "Path on the machine",
+        "description": "The files are read again on every start: a renewed certificate is picked up."
+      },
+      "cert": "Certificate (PEM)",
+      "key": "Private key (PEM)",
+      "chooseFile": "Choose a file…",
+      "hint": "The certificate must match its key, cover the domain and not be expired. Its chain may follow it in the same file.",
+      "submit": "Use this certificate",
+      "provide": "Provide a certificate…",
+      "replace": "Replace the certificate…",
+      "reread": "Read the certificate files again",
+      "reset": "Back to the mkcert certificate",
+      "badge": "Provided",
+      "issuer": "Provided certificate · {issuer}",
+      "until": "Until {date}",
+      "unknown": "unknown",
+      "errors": {
+        "tooBig": "File too large: 256 KiB at most.",
+        "notPem": "This file is not in PEM format."
+      }
     }
   },
   "redis": {
@@ -1330,7 +1359,11 @@
       "key": "Private key (PEM)",
       "localAuth": "Require the password on this machine too",
       "localAuthHelp": "{key}: otherwise, 127.0.0.1 only needs the daemon token.",
-      "save": "Save access"
+      "save": "Save access",
+      "uploadHelp": "Or upload the files from this device: they are stored on the machine, and the paths above point to them.",
+      "certFile": "Certificate file",
+      "keyFile": "Private key file",
+      "upload": "Upload"
     },
     "sessions": {
       "title": "Connected devices",
@@ -1691,7 +1724,10 @@
     "ssl": {
       "regenerate": "Regenerating SSL",
       "allRegenerated": "All certificates regenerated.",
-      "regenerated": "Certificate for {name} regenerated."
+      "regenerated": "Certificate for {name} regenerated.",
+      "own": "Provided certificate",
+      "ownSet": "{name} is served with your certificate.",
+      "ownReset": "Back to the mkcert certificate"
     },
     "service": {
       "enable": "Enabling {service}",
@@ -1800,6 +1836,11 @@
     "pairing": {
       "action": "Pair a device",
       "paired": "Device paired"
+    },
+    "accessCert": {
+      "title": "Remote access certificate",
+      "action": "Replace the certificate of the remote access",
+      "saved": "Remote access certificate installed."
     }
   },
   "errors": {

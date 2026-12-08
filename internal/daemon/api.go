@@ -102,6 +102,10 @@ func (s *Server) routeTable() []route {
 		{"POST /api/v1/hosts", s.addHosts},
 		{"POST /api/v1/hosts/remove", s.removeHosts},
 		{"POST /api/v1/hosts/{name}/certificate", s.renewCertificate},
+		{"PUT /api/v1/hosts/{name}/certificate", s.setCertificate},
+		{"DELETE /api/v1/hosts/{name}/certificate", s.resetCertificate},
+		{"GET /api/v1/certificates", s.certificates},
+		{"PUT /api/v1/access/certificate", s.setAccessCertificate},
 		{"POST /api/v1/hosts/{name}/aliases", s.addAliases},
 		{"PUT /api/v1/hosts/{name}/php", s.switchPHP},
 		{"PUT /api/v1/hosts/{name}/websocket", s.setWebsocket},
@@ -198,6 +202,8 @@ var destructive = map[string]func(*http.Request) bool{
 	"POST /api/v1/databases/{engine}/users/delete":    always,
 	// A pairing code opens a session without the password
 	"POST /api/v1/auth/pairing": always,
+	// Like DASHBOARD_TLS_CERT below: the certificate of the remote access
+	"PUT /api/v1/access/certificate": always,
 	// The access settings could open the dashboard wider
 	"PUT /api/v1/settings/{key}": func(r *http.Request) bool {
 		return strings.HasPrefix(strings.ToUpper(r.PathValue("key")), "DASHBOARD_")

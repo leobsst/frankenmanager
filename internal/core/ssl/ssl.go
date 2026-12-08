@@ -40,6 +40,9 @@ type Manager struct {
 	Run command.Runner
 	Log Logger
 	Now func() time.Time
+	// Provided returns the hosts served with a certificate of one's own,
+	// by name: mkcert never makes theirs. Nil when there is none.
+	Provided func() (map[string]Provided, error)
 }
 
 // New returns a Manager for certsDir, which it creates.
@@ -180,9 +183,17 @@ func (m *Manager) GenerateLocalhost(ctx context.Context) error {
 }
 
 // GenerateDomain generates the certificate of domain, unless one younger
-// than 30 days exists and force is off. It reports whether it generated.
+// than 30 days exists and force is off, or the domain is served with a
+// certificate of one's own. It reports whether it generated.
 // The S3 certificate also covers every bucket host.
 func (m *Manager) GenerateDomain(ctx context.Context, domain string, force bool) (bool, error) {
+	provided, err := m.provided()
+	if err != nil {
+		return false, err
+	}
+	if _, ok := provided[domain]; ok {
+		return false, nil
+	}
 	var extra []string
 	if domain == s3.Domain {
 		extra = s3.CertNames[1:]
@@ -220,8 +231,9 @@ func (m *Manager) age(domain string) (time.Duration, bool) {
 }
 
 // GenerateAll syncs the CA, regenerates the localhost certificate and, in
-// development, generates the certificates of domains. Every file of the
-// certs directory then gets mode 0750.
+// development, generates the certificates of domains. Those served with a
+// certificate of one's own keep it in every mode, read again from its files
+// when it has some. Every file of the certs directory then gets mode 0750.
 func (m *Manager) GenerateAll(ctx context.Context, domains []string, force, production bool) error {
 	if err := m.InstallCA(ctx); err != nil {
 		return err
@@ -229,7 +241,21 @@ func (m *Manager) GenerateAll(ctx context.Context, domains []string, force, prod
 	if err := m.GenerateLocalhost(ctx); err != nil {
 		return err
 	}
-	if !production {
+	provided, err := m.provided()
+	if err != nil {
+		return err
+	}
+	// mkcert makes the certificates of the others
+	local := make([]string, 0, len(domains))
+	for _, d := range domains {
+		if p, ok := provided[d]; ok {
+			m.refresh(d, p)
+		} else {
+			local = append(local, d)
+		}
+	}
+	if !production && (len(local) > 0 || len(domains) == 0) {
+		domains = local
 		m.Log.Info(i18n.Tf("Creating SSL certificates for: %s", strings.Join(domains, ", ")))
 		for _, d := range domains {
 			generated, err := m.GenerateDomain(ctx, d, force)

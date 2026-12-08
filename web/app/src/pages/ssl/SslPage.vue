@@ -10,7 +10,9 @@ import NameCell from '../../components/shared/NameCell.vue'
 import StateBadge from '../../components/shared/StateBadge.vue'
 import SideForm from '../../components/shared/SideForm.vue'
 import InfoBanner from '../../components/shared/InfoBanner.vue'
+import CertificateModal from '../../components/ssl/CertificateModal.vue'
 import { actions, active, state, type Domain } from '../../composables/useFm'
+import { localeTag } from '../../i18n'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -34,6 +36,39 @@ const stats = computed(() => [
 ])
 const share = (on: boolean) => actions.setCaShared(on, Number(port.value) || 9080)
 
+// A host served with a certificate of one's own shows what that certificate is; the others have a mkcert one.
+const own = (name: string) => state.ssl.own[name]
+const issuerOf = (name: string) => (own(name) ? t('ssl.own.issuer', { issuer: own(name)!.issuer || t('ssl.own.unknown') }) : t('ssl.table.issuer'))
+const validityOf = (name: string) => {
+  const cert = own(name)
+  if (!cert) return t('ssl.table.validity')
+  if (!cert.expires) return t('ssl.own.unknown')
+  return t('ssl.own.until', { date: new Date(cert.expires).toLocaleDateString(localeTag.value, { dateStyle: 'medium' }) })
+}
+// Host whose certificate is being provided: the dialog opens on it.
+const providing = ref('')
+const providingOpen = ref(false)
+function provide(name: string) {
+  providing.value = name
+  providingOpen.value = true
+}
+/** Row menu: a certificate given by its files is read again, an uploaded one is only replaced. */
+const rowActions = (name: string) => {
+  const cert = own(name)
+  const busy = !!regenerating.value
+  if (!cert) {
+    return [
+      { label: t('ssl.table.regenerate'), icon: 'i-lucide-rotate-cw', disabled: busy, onSelect: () => actions.regenerateCert(name) },
+      { label: t('ssl.own.provide'), icon: 'i-lucide-file-up', disabled: busy, onSelect: () => provide(name) },
+    ]
+  }
+  return [
+    ...(cert.path ? [{ label: t('ssl.own.reread'), icon: 'i-lucide-rotate-cw', disabled: busy, onSelect: () => actions.regenerateCert(name) }] : []),
+    { label: t('ssl.own.replace'), icon: 'i-lucide-file-up', disabled: busy, onSelect: () => provide(name) },
+    { label: t('ssl.own.reset'), icon: 'i-lucide-undo-2', disabled: busy, onSelect: () => actions.resetCertificate(name) },
+  ]
+}
+
 const columns = computed<TableColumn<Domain>[]>(() => [
   { accessorKey: 'name', header: t('ssl.columns.domain') },
   { id: 'validity', header: t('ssl.columns.validity'), meta: { class: { th: 'w-36 max-md:hidden', td: 'max-md:hidden' } } },
@@ -51,13 +86,13 @@ const columns = computed<TableColumn<Domain>[]>(() => [
 
   <TwoColumns>
     <ResourceTable v-if="tab === 'certs'" storage-key="ssl-certs" :title="t('ssl.table.title')" :data="active" :columns="columns" search-key="name">
-      <template #name-cell="{ row }"><NameCell icon="i-lucide-globe" :name="row.original.name" :sub="t('ssl.table.issuer')" /></template>
-      <template #validity-cell>{{ t('ssl.table.validity') }}</template>
+      <template #name-cell="{ row }"><NameCell icon="i-lucide-globe" :name="row.original.name" :sub="issuerOf(row.original.name)" /></template>
+      <template #validity-cell="{ row }">{{ validityOf(row.original.name) }}</template>
       <template #state-cell="{ row }">
-        <StateBadge :value="regenerating === row.original.name || regenerating === 'all' ? 'restarting' : 'online'" :ok="t('ssl.table.trusted')" />
+        <StateBadge :value="regenerating === row.original.name || regenerating === 'all' ? 'restarting' : 'online'" :ok="own(row.original.name) ? t('ssl.own.badge') : t('ssl.table.trusted')" />
       </template>
       <template #actions-cell="{ row }">
-        <UDropdownMenu :items="[{ label: t('ssl.table.regenerate'), icon: 'i-lucide-rotate-cw', disabled: !!regenerating, onSelect: () => actions.regenerateCert(row.original.name) }]" :content="{ align: 'end' }">
+        <UDropdownMenu :items="rowActions(row.original.name)" :content="{ align: 'end' }">
           <UButton color="neutral" variant="ghost" icon="i-lucide-ellipsis" :aria-label="t('common.actions')" />
         </UDropdownMenu>
       </template>
@@ -88,6 +123,8 @@ const columns = computed<TableColumn<Domain>[]>(() => [
       <UButton type="submit" :label="t('ssl.form.submit')" size="lg" block :loading="!!regenerating && regenerating !== 'all'" :disabled="!!regenerating || !domain" />
     </SideForm>
   </TwoColumns>
+
+  <CertificateModal v-model:open="providingOpen" :host="providing" />
 
   <InfoBanner v-if="state.ssl.caShared" tone="warning">
     {{ state.ssl.caUrl ? t('ssl.banner.sharedUrl', { url: state.ssl.caUrl }) : t('ssl.banner.sharedPort', { port: state.ssl.caPort }) }}

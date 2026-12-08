@@ -57,6 +57,15 @@ type StaticHost struct {
 	SPA    bool   `json:"spa"`  // unknown paths fall back to /index.html
 }
 
+// Certificate is the certificate of one's own a host is served with, in
+// place of the mkcert one. CertPath and KeyPath are the files it was read
+// from, read again on every start; both empty for an uploaded one.
+type Certificate struct {
+	Host     string `json:"host"`
+	CertPath string `json:"cert_path"`
+	KeyPath  string `json:"key_path"`
+}
+
 // DNSClient is a device that queried the LAN DNS server.
 type DNSClient struct {
 	IP         string    `json:"ip"`
@@ -116,6 +125,13 @@ var schema = []string{
 		root TEXT NOT NULL,
 		spa INTEGER NOT NULL DEFAULT 0,
 		added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	)`,
+	// The hosts served with a certificate of one's own. Unknown to earlier
+	// releases, which leave it alone
+	`CREATE TABLE IF NOT EXISTS certificates (
+		host TEXT PRIMARY KEY,
+		cert_path TEXT NOT NULL DEFAULT '',
+		key_path TEXT NOT NULL DEFAULT ''
 	)`,
 	// The devices of the LAN DNS server, times in Unix seconds. Unknown to
 	// earlier releases, which leave it alone
@@ -555,6 +571,32 @@ func (s *Store) RemoveStaticHosts(domains []string) error {
 	return s.execEach("DELETE FROM static_hosts WHERE domain = ?", domains)
 }
 
+// --- Certificates ------------------------------------------------------------
+
+// Certificates returns the hosts served with a certificate of one's own,
+// by name.
+func (s *Store) Certificates() ([]Certificate, error) {
+	return queryList(s.db, "SELECT host, cert_path, key_path FROM certificates ORDER BY host",
+		func(r *sql.Rows) (Certificate, error) {
+			var c Certificate
+			return c, r.Scan(&c.Host, &c.CertPath, &c.KeyPath)
+		})
+}
+
+// SetCertificate records that c.Host is served with a certificate of one's
+// own, replacing what was recorded for it.
+func (s *Store) SetCertificate(c Certificate) error {
+	_, err := s.db.Exec("INSERT OR REPLACE INTO certificates (host, cert_path, key_path) VALUES (?, ?, ?)",
+		c.Host, c.CertPath, c.KeyPath)
+	return err
+}
+
+// RemoveCertificates forgets the certificates of hosts: mkcert makes theirs
+// again.
+func (s *Store) RemoveCertificates(hosts []string) error {
+	return s.execEach("DELETE FROM certificates WHERE host = ?", hosts)
+}
+
 // --- DNS clients -------------------------------------------------------------
 
 // RecordDNSClients adds the sightings to their clients, creating the new
@@ -609,11 +651,12 @@ func (s *Store) PruneDNSClients(before time.Time) (int64, error) {
 	return res.RowsAffected()
 }
 
-// Reset empties domains, aliases, proxies, static hosts and DNS clients (`reset --db`).
+// Reset empties domains, aliases, proxies, static hosts, their certificates
+// and DNS clients (`reset --db`).
 // Settings are kept.
 func (s *Store) Reset() error {
 	return s.inTx(func(tx *sql.Tx) error {
-		for _, table := range []string{"domains", "aliases", "proxies", "static_hosts", "dns_clients"} {
+		for _, table := range []string{"domains", "aliases", "proxies", "static_hosts", "certificates", "dns_clients"} {
 			if _, err := tx.Exec("DELETE FROM " + table); err != nil {
 				return err
 			}
