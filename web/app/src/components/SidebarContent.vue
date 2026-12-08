@@ -44,8 +44,19 @@ const instTooltip = computed(() => (props.collapsed ? `${instName.value || '…'
 
 const settingsOpen = ref(false)
 const settingsActive = computed(() => route.path.startsWith(SETTINGS.path))
+const settingsButton = useTemplateRef<HTMLButtonElement>('settingsButton')
+/**
+ * A tap on the button itself is left to its own toggle. In the side menu of a phone (slideover), the popover took it for
+ * an interaction outside: it closed, then the toggle opened it again.
+ */
+function keepTriggerInside(event: Event) {
+  if (settingsButton.value?.contains(event.target as Node)) event.preventDefault()
+}
 /** Beside the bar; above the button in the side menu of a phone, which has no room on its right. */
-const settingsSide = computed(() => (props.toggleable ? { side: 'right' as const, align: 'end' as const, sideOffset: 12 } : { side: 'top' as const, align: 'start' as const }))
+const settingsSide = computed(() => ({
+  ...(props.toggleable ? { side: 'right' as const, align: 'end' as const, sideOffset: 12 } : { side: 'top' as const, align: 'start' as const }),
+  onInteractOutside: keepTriggerInside,
+}))
 
 const updateOpen = ref(false)
 const updateTooltip = computed(() => {
@@ -129,6 +140,7 @@ const footItem = 'relative flex h-[38px] w-full items-center gap-3 overflow-hidd
   <div class="flex shrink-0 flex-col gap-1.5 py-4">
     <UPopover v-model:open="settingsOpen" :content="settingsSide">
       <button
+        ref="settingsButton"
         :class="[footItem, settingsActive || settingsOpen ? 'bg-elevated/50 text-highlighted' : 'text-muted hover:bg-elevated/50 hover:text-highlighted']"
         :aria-label="t('sidebar.settings')"
       >
