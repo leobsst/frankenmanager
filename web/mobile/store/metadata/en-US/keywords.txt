@@ -1,1 +1,1 @@
-php,docker,caddy,laravel,symfony,devops,localhost,dev server,ssl,mkcert,containers,redis,mariadb
+php,docker,caddy,laravel,symfony,smtp,localhost,dev server,ssl,mkcert,containers,redis,mariadb

@@ -1,4 +1,4 @@
-FrankenManager fait tourner votre environnement de développement PHP local — FrankenPHP, Caddy, bases de données, Redis, stockage S3 — sur votre Mac, Linux ou Windows. Cette app met son dashboard dans votre poche.
+FrankenManager fait tourner votre environnement de développement PHP local — FrankenPHP, Caddy, bases de données, Redis, stockage S3, serveur mail — sur votre Mac, Linux ou Windows. Cette app met son dashboard dans votre poche.
 
 Appairage en quelques secondes
 Ouvrez « Accès distant » dans le dashboard de votre machine, touchez « Appairer un appareil » et scannez le QR code. L’app se connecte sans saisir de mot de passe et garde sa session dans le trousseau d’iOS. Chaque code ne sert qu’une fois et expire au bout de 5 minutes.
@@ -15,6 +15,7 @@ Ce que vous pouvez faire
 • Suivre les journaux, le processeur et la mémoire en direct
 • Renouveler les certificats SSL et partager l’autorité de certification locale avec vos appareils
 • Gérer les bases de données et leurs utilisateurs (MariaDB, MySQL, PostgreSQL), les clés Redis et les buckets S3
+• Lire les e-mails captés par le serveur mail local (HTML, texte, source, pièces jointes), gérer ses adresses, répondre et renvoyer
 • Modifier et vérifier les Caddyfiles des sites
 • Recevoir une notification quand une nouvelle version de FrankenManager est disponible pour une de vos machines
 
