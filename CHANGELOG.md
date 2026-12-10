@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
+### Added
+
+- An IMAP server beside the local mail server, optional and off by default: `MAIL_IMAP_ENABLED=true`, only with `MAIL_ENABLED`, at `smtp.frankenmanager.test:MAIL_IMAP_PORT` (`1143`), on `MAIL_LISTEN_IP`. A mail client (Thunderbird, Apple Mail…) signs in as a local address or one of its aliases, with any password, STARTTLS offered with the certificate of the host. It finds three folders: `INBOX` (the messages sent to the address), `Sent` (the ones it sent) and `Trash`, always empty, where a message moved is deleted. The read state and the deletions are shared with the dashboard both ways, and an IDLE client hears of a new message within 2 seconds. The folders follow the addresses: they cannot be created, renamed or deleted, the copy of a sent message a client files in `Sent` is not kept twice, and the flags other than `\Seen` last until the daemon restarts. Its settings apply live, and the SMTP and IMAP servers start again together when one stops
+- `GET /api/v1/mail` tells whether the IMAP server is on (`imap`) and its port (`imap_port`); the Integration tab of the Mail page shows it in the server settings, with the settings of a mail client to copy when it runs
+- A message can be read in a dialog covering almost the whole screen, from the button beside its subject
+- The HTML of a message opens in a page of its own: a browser tab, or the browser built into the mobile app (`GET /api/v1/mail/messages/{id}/html`, `remote=false` to block the remote content). The page runs no script and reaches nothing of the API (CSP sandbox) and sends no `Referer`
+
+### Changed
+
+- The preview widths of an HTML message (desktop, tablet, phone) are offered from a tablet up; a phone shows the message at its own width
+- The refresh button of the message list spins while it reads the list again
+- The folder and the search of the message list take the first line, the filters and the order the second one
+- The Mail page no longer has a card for the address of the SMTP server, which was always cut short; it stays in the Integration tab
+
+### Fixed
+
+- In the mobile app, a tap on the button of an open popover (the settings menu of the sidebar, the filters of the message list) closed it then opened it again: it now closes it
+
 ## [1.3.0] - 2026-12-08
 
 ### Added
@@ -375,6 +395,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.4.0]: https://git.frankenmanager.dev/releases/tag/v1.4.0
 [1.3.0]: https://git.frankenmanager.dev/releases/tag/v1.3.0
 [1.2.0]: https://git.frankenmanager.dev/releases/tag/v1.2.0
 [1.1.0]: https://git.frankenmanager.dev/releases/tag/v1.1.0
