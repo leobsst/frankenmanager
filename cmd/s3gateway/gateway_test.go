@@ -68,6 +68,8 @@ func (f *fakeGarage) s3(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodDelete:
 		delete(f.objects, path)
 		w.WriteHeader(http.StatusNoContent)
+	case r.Method == http.MethodGet && !strings.Contains(path, "/"):
+		_, _ = io.WriteString(w, "<ListBucketResult><Prefix>"+q.Get("prefix")+"</Prefix></ListBucketResult>")
 	default:
 		body, ok := f.objects[path]
 		if !ok {
@@ -330,4 +332,43 @@ func TestGetObjectACLXML(t *testing.T) {
 		got != "[{ FULL_CONTROL} {"+allUsers+" READ}]" {
 		t.Errorf("grants %s in\n%s", got, body)
 	}
+}
+
+func TestBucketPolicy(t *testing.T) {
+	_, gw := setup(t)
+	expect(t, do(t, gw, http.MethodPut, "/media/img/a.png", globalKey, nil, "png"), 200)
+	expect(t, do(t, gw, http.MethodPut, "/media/img/raw/b.png", globalKey, acl("public-read"), "raw"), 200)
+	expect(t, do(t, gw, http.MethodPut, "/media/secret.txt", globalKey, nil, "secret"), 200)
+	expect(t, do(t, gw, http.MethodGet, "/media?policy", globalKey, nil, ""), 404)
+
+	policy := `{"Version": "2012-10-17", "Statement": [
+		{"Effect": "Allow", "Principal": "*", "Action": ["s3:GetObject", "s3:ListBucket"],
+		 "Resource": ["arn:aws:s3:::media/img/*", "arn:aws:s3:::media"]},
+		{"Effect": "Deny", "Principal": "*", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::media/img/raw/*"}
+	]}`
+	// The owner permission is required, and the policy checked
+	expect(t, do(t, gw, http.MethodPut, "/media?policy", readerKey, nil, policy), 403)
+	expect(t, do(t, gw, http.MethodPut, "/media?policy", globalKey, nil, `{"Statement": [{"Effect": "Allow",
+		"Principal": "*", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::other/*"}]}`), 400)
+	expect(t, do(t, gw, http.MethodPut, "/media?policy", globalKey, nil, policy), 204)
+	if body := expect(t, do(t, gw, http.MethodGet, "/media?policy", globalKey, nil, ""), 200); body != policy {
+		t.Errorf("GetBucketPolicy: %s", body)
+	}
+
+	if body := expect(t, do(t, gw, http.MethodGet, "/media/img/a.png", "", nil, ""), 200); body != "png" {
+		t.Errorf("body %q", body)
+	}
+	// Deny wins over the public-read ACL
+	expect(t, do(t, gw, http.MethodGet, "/media/img/raw/b.png", "", nil, ""), 403)
+	expect(t, do(t, gw, http.MethodGet, "/media/secret.txt", "", nil, ""), 403)
+	if body := expect(t, do(t, gw, http.MethodGet, "/media?list-type=2&prefix=img%2F", "", nil, ""), 200); !strings.Contains(body, "<Prefix>img/</Prefix>") {
+		t.Errorf("listing: %s", body)
+	}
+	// A subresource is not a listing
+	expect(t, do(t, gw, http.MethodGet, "/media?policy", "", nil, ""), 403)
+
+	expect(t, do(t, gw, http.MethodDelete, "/media?policy", globalKey, nil, ""), 204)
+	expect(t, do(t, gw, http.MethodGet, "/media/img/a.png", "", nil, ""), 403)
+	expect(t, do(t, gw, http.MethodGet, "/media/img/raw/b.png", "", nil, ""), 200)
+	expect(t, do(t, gw, http.MethodGet, "/media?list-type=2", "", nil, ""), 403)
 }

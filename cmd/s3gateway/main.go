@@ -8,12 +8,16 @@
 // x-amz-grant-read headers of PutObject, CopyObject and
 // CreateMultipartUpload. It answers GetObjectAcl and PutObjectAcl itself,
 // after checking their signature with the secrets of Garage's admin API.
-// The anonymous GET and HEAD requests of a public object are signed with
-// the global key and forwarded; the other anonymous reads are denied.
+// It also answers GetBucketPolicy, PutBucketPolicy and DeleteBucketPolicy
+// (internal/s3policy: Principal "*" only), and evaluates the policy of the
+// bucket for the anonymous requests: a Deny refuses them whatever the
+// ACLs, an Allow of s3:GetObject or s3:ListBucket opens them. The
+// anonymous GET and HEAD requests of a public object are signed with the
+// global key and forwarded; the other anonymous reads are denied.
 //
-// The public objects are marker files in ACL_DIR. The command only uses the
-// standard library: FrankenManager builds it in a scratch image from its
-// embedded sources.
+// The public objects are marker files in ACL_DIR, the policies files next
+// to them. The command only uses the standard library: FrankenManager
+// builds it in a scratch image from its embedded sources.
 package main
 
 import (

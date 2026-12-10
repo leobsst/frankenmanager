@@ -8,11 +8,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/leobsst/frankenmanager/internal/s3policy"
 )
 
 // Store keeps which objects are public: one marker file per public object,
 // <dir>/<bucket ID>/<SHA-256 of the key>, holding the key. Absent means
-// private, as on AWS. The pending ACLs of the multipart uploads are in
+// private, as on AWS. The bucket policy is <dir>/<bucket ID>/.policy.json
+// (s3policy.FileName). The pending ACLs of the multipart uploads are in
 // <dir>/.uploads/<SHA-256 of the upload ID>. The files are written to a
 // temporary name then renamed, so that a crash never leaves half a marker.
 type Store struct {
@@ -77,7 +80,29 @@ func (s *Store) TakePending(uploadID string) (bool, error) {
 	return true, remove(path)
 }
 
-// DropBucket forgets every object of a bucket.
+// Policy returns the policy of a bucket as written, nil when it has none.
+func (s *Store) Policy(bucketID string) ([]byte, error) {
+	dir, err := s.bucketDir(bucketID)
+	if err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filepath.Join(dir, s3policy.FileName))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return data, err
+}
+
+// SetPolicy records the policy of a bucket, or forgets it when nil.
+func (s *Store) SetPolicy(bucketID string, policy []byte) error {
+	dir, err := s.bucketDir(bucketID)
+	if err != nil {
+		return err
+	}
+	return s.write(dir, s3policy.FileName, string(policy), policy != nil)
+}
+
+// DropBucket forgets every object of a bucket, and its policy.
 func (s *Store) DropBucket(bucketID string) error {
 	dir, err := s.bucketDir(bucketID)
 	if err != nil {

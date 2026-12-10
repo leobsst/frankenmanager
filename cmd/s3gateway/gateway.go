@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/leobsst/frankenmanager/internal/s3policy"
 	"github.com/leobsst/frankenmanager/internal/sigv4"
 )
 
@@ -144,6 +145,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.getObjectACL(w, r, t)
 	case t.key != "" && q.Has("acl") && r.Method == http.MethodPut:
 		g.putObjectACL(w, r, t)
+	case t.bucket != "" && t.key == "" && q.Has("policy"):
+		g.servePolicy(w, r, t)
 	default:
 		g.forwardTracked(w, r, t, q)
 	}
@@ -365,9 +368,12 @@ func hasAny(q url.Values, keys []string) bool {
 	return false
 }
 
-// serveAnonymous answers a GET or HEAD without credentials: the website
-// endpoint for a public bucket, the object read with the global key when
-// it is public, AccessDenied otherwise (as AWS, even for a missing key).
+// serveAnonymous answers a GET or HEAD without credentials. The bucket
+// policy comes first: a Deny refuses the request whatever the ACLs. Then
+// the website endpoint for a public bucket, the object read with the
+// global key when its ACL or the policy makes it public, the listing when
+// the policy allows s3:ListBucket, AccessDenied otherwise (as AWS, even
+// for a missing key).
 func (g *Gateway) serveAnonymous(w http.ResponseWriter, r *http.Request, t target) {
 	bucket, err := g.admin.Bucket(r.Context(), t.bucket)
 	switch {
@@ -378,12 +384,38 @@ func (g *Gateway) serveAnonymous(w http.ResponseWriter, r *http.Request, t targe
 		log.Printf("bucket %s: %v", t.bucket, err)
 		writeError(w, r, http.StatusServiceUnavailable, "ServiceUnavailable", "The S3 server is not ready.", t.resource())
 		return
+	}
+	policy, err := g.policy(bucket.ID, t.bucket)
+	if err != nil {
+		log.Printf("policy of %s: %v", t.bucket, err)
+		writeError(w, r, http.StatusForbidden, "AccessDenied", "Access Denied", t.resource())
+		return
+	}
+	effect := s3policy.None
+	if t.key != "" {
+		effect = policy.Eval(s3policy.GetObject, s3policy.ObjectARN(t.bucket, t.key))
+	} else if !bucket.WebsiteAccess {
+		// The root of a public bucket is its index page, not a listing
+		effect = policy.Eval(s3policy.ListBucket, s3policy.BucketARN(t.bucket))
+	}
+	switch {
+	case effect == s3policy.Deny:
+		writeError(w, r, http.StatusForbidden, "AccessDenied", "Access Denied", t.resource())
+		return
 	case bucket.WebsiteAccess:
 		g.serveWebsite(w, r, t)
 		return
+	case t.key == "":
+		q, ok := listQuery(r.URL.Query())
+		if effect != s3policy.Allow || !ok {
+			writeError(w, r, http.StatusForbidden, "AccessDenied", "Access Denied", t.resource())
+			return
+		}
+		g.serveSigned(w, r, t, q)
+		return
 	}
-	public := false
-	if t.key != "" {
+	public := effect == s3policy.Allow
+	if !public {
 		if public, err = g.store.Public(bucket.ID, t.key); err != nil {
 			log.Printf("ACL of %s: %v", t.resource(), err)
 		}
@@ -392,7 +424,7 @@ func (g *Gateway) serveAnonymous(w http.ResponseWriter, r *http.Request, t targe
 		writeError(w, r, http.StatusForbidden, "AccessDenied", "Access Denied", t.resource())
 		return
 	}
-	g.serveSigned(w, r, t)
+	g.serveSigned(w, r, t, nil)
 }
 
 // serveWebsite forwards to the website endpoint, which finds the bucket in
@@ -420,13 +452,19 @@ var forwardedHeaders = []string{
 	"Range", "If-Match", "If-None-Match", "If-Modified-Since", "If-Unmodified-Since", "Accept-Encoding",
 }
 
-// serveSigned reads a public object with the global key, path style.
-func (g *Gateway) serveSigned(w http.ResponseWriter, r *http.Request, t target) {
+// serveSigned reads a public object, or lists a bucket (no key, query
+// the listing parameters), with the global key, path style.
+func (g *Gateway) serveSigned(w http.ResponseWriter, r *http.Request, t target, query url.Values) {
+	path := t.bucket
+	if t.key != "" {
+		path += "/" + t.key
+	}
+	rawQuery := sigv4.CanonicalQuery(query)
 	p := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
-			uri := "/" + sigv4.EncodePath(t.bucket+"/"+t.key)
+			uri := "/" + sigv4.EncodePath(path)
 			out := pr.Out
-			out.URL = &url.URL{Scheme: g.s3.Scheme, Host: g.s3.Host, Path: "/" + t.bucket + "/" + t.key, RawPath: uri}
+			out.URL = &url.URL{Scheme: g.s3.Scheme, Host: g.s3.Host, Path: "/" + path, RawPath: uri, RawQuery: rawQuery}
 			out.Host = g.s3.Host
 			header := http.Header{}
 			for _, name := range forwardedHeaders {
@@ -436,7 +474,7 @@ func (g *Gateway) serveSigned(w http.ResponseWriter, r *http.Request, t target) 
 			}
 			out.Header = header
 			creds := sigv4.Credentials{AccessKey: g.cfg.AccessKey, SecretKey: g.cfg.SecretKey, Region: g.cfg.Region}
-			sigv4.Sign(out, creds, uri, "", sigv4.SHA256Hex(nil), g.now())
+			sigv4.Sign(out, creds, uri, rawQuery, sigv4.SHA256Hex(nil), g.now())
 		},
 		Transport:     g.transport,
 		FlushInterval: -1,

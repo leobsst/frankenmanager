@@ -85,10 +85,32 @@ func policyIsPublic(body []byte) (bool, error) {
 	return false, nil
 }
 
-// authorize checks the signature of an ACL request and the permission of
-// its key on the bucket. It answers the request and returns false when
-// denied.
+// authorize checks the signature of an object ACL request, the permission
+// of its key on the bucket and that the object exists. It answers the
+// request and returns false when denied.
 func (g *Gateway) authorize(w http.ResponseWriter, r *http.Request, t target, body []byte,
+	allowed func(Perms) bool) (BucketInfo, bool) {
+	bucket, ok := g.authorizeBucket(w, r, t, body, allowed)
+	if !ok {
+		return bucket, false
+	}
+	exists, err := g.objectExists(r.Context(), t)
+	switch {
+	case err != nil:
+		log.Printf("object %s: %v", t.resource(), err)
+		writeError(w, r, http.StatusServiceUnavailable, "ServiceUnavailable", "The S3 server is not ready.", t.resource())
+		return bucket, false
+	case !exists:
+		writeError(w, r, http.StatusNotFound, "NoSuchKey", "The specified key does not exist.", t.resource())
+		return bucket, false
+	}
+	return bucket, true
+}
+
+// authorizeBucket checks the signature of a request the gateway answers
+// itself and the permission of its key on the bucket. It answers the
+// request and returns false when denied.
+func (g *Gateway) authorizeBucket(w http.ResponseWriter, r *http.Request, t target, body []byte,
 	allowed func(Perms) bool) (BucketInfo, bool) {
 	var key KeyInfo
 	_, err := sigv4.Verify(r, body, g.cfg.Region, func(id string) (string, error) {
@@ -115,16 +137,6 @@ func (g *Gateway) authorize(w http.ResponseWriter, r *http.Request, t target, bo
 		return bucket, false
 	case !allowed(key.On(bucket.ID)):
 		writeError(w, r, http.StatusForbidden, "AccessDenied", "Access Denied", t.resource())
-		return bucket, false
-	}
-	exists, err := g.objectExists(r.Context(), t)
-	switch {
-	case err != nil:
-		log.Printf("object %s: %v", t.resource(), err)
-		writeError(w, r, http.StatusServiceUnavailable, "ServiceUnavailable", "The S3 server is not ready.", t.resource())
-		return bucket, false
-	case !exists:
-		writeError(w, r, http.StatusNotFound, "NoSuchKey", "The specified key does not exist.", t.resource())
 		return bucket, false
 	}
 	return bucket, true
