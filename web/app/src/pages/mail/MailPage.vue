@@ -23,6 +23,7 @@ const mail = computed(() => state.mail)
 const info = computed(() => state.mail.info)
 const c = state.config
 const port = computed(() => info.value?.port ?? (Number(c.MAIL_SMTP_PORT) || 1025))
+const imapPort = computed(() => info.value?.imap_port ?? (Number(c.MAIL_IMAP_PORT) || 1143))
 const mailboxes = computed<Mailbox[]>(() => info.value?.mailboxes ?? [])
 
 const tab = ref('messages')
@@ -50,8 +51,6 @@ const stats = computed(() => {
       label: t('mail.tabs.addresses'), value: formatNumber(mailboxes.value.length),
       sub: t('mail.stats.addressesSub', { n: formatNumber(counts?.unassigned ?? 0) }, counts?.unassigned ?? 0),
     },
-    // Last: on a phone, the card of the endpoint (the longest value) takes the full width.
-    { label: t('mail.stats.endpoint'), value: `${MAIL_DOMAIN}:${port.value}`, sub: t('mail.stats.endpointSub', { port: port.value }) },
   ]
 })
 
@@ -134,6 +133,21 @@ const INTEGRATIONS = computed<IntegrationExample[]>(() => {
   const from = sender.value
   const frameworks = t('mail.integration.groups.frameworks')
   const other = t('mail.integration.groups.other')
+  const security = info.value?.tls ? t('mail.integration.client.securityTls') : t('mail.integration.client.securityNone')
+  // A mail client reads the messages of an address through the IMAP server, when it is on.
+  const client: IntegrationExample[] = info.value?.imap ? [{
+    id: 'client', label: t('mail.integration.client.label'), group: other, file: t('mail.integration.client.file'),
+    code: () => [
+      `# ${t('mail.integration.client.incoming')}`,
+      `${t('mail.integration.client.server')}: ${host}`, `${t('mail.integration.client.port')}: ${imapPort.value}`,
+      `${t('mail.integration.client.security')}: ${security}`, `${t('mail.integration.client.user')}: ${from}`,
+      `${t('mail.integration.client.password')}: ${t('mail.integration.client.passwordValue')}`,
+      '',
+      `# ${t('mail.integration.client.outgoing')}`,
+      `${t('mail.integration.client.server')}: ${host}`, `${t('mail.integration.client.port')}: ${p}`,
+      `${t('mail.integration.client.security')}: ${security}`, `${t('mail.integration.client.auth')}: ${t('mail.integration.client.authValue')}`,
+    ].join('\n'),
+  }] : []
   return [
     {
       id: 'laravel', label: 'Laravel', group: frameworks, file: '.env',
@@ -212,11 +226,13 @@ const INTEGRATIONS = computed<IntegrationExample[]>(() => {
         `  curl smtp://${host}:${p} --mail-from ${from} --mail-rcpt someone@example.test --upload-file -`,
       ].join('\n'),
     },
+    ...client,
   ]
 })
 const settings = computed(() => [
   { label: t('mail.settings.host'), value: `${MAIL_DOMAIN}:${port.value}` },
   { label: t('mail.settings.local'), value: `127.0.0.1:${port.value}` },
+  { label: t('mail.settings.imap'), value: info.value?.imap ? `${MAIL_DOMAIN}:${imapPort.value}` : t('mail.settings.imapOff') },
   { label: t('mail.settings.auth'), value: t('mail.settings.authValue') },
   { label: t('mail.settings.tls'), value: info.value?.tls ? t('mail.settings.tlsOn') : t('mail.settings.tlsOff') },
   { label: t('mail.settings.maxSize'), value: t('mail.settings.mb', { n: info.value?.max_size_mb ?? (Number(c.MAIL_MAX_SIZE) || 25) }) },
@@ -230,7 +246,7 @@ const settings = computed(() => [
   <PageHeader :title="t('nav.mail')" :subtitle="t('mail.subtitle')">
     <UButton icon="i-lucide-pen-line" :label="t('mail.compose.open')" size="lg" :disabled="!up" @click="compose()" />
   </PageHeader>
-  <MiniStats :items="stats" :cols="4" />
+  <MiniStats :items="stats" :cols="3" />
   <PageTabs v-model="tab" :items="tabs" />
 
   <!-- Messages: list and reader -->

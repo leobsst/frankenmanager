@@ -1978,9 +1978,7 @@
       "stoppedSub": "Le daemon ne le sert pas",
       "messages": "Messages",
       "messagesSub": "{unread} non lus · {size}",
-      "addressesSub": "{n} message envoyé à aucune adresse | {n} messages envoyés à aucune adresse",
-      "endpoint": "Serveur SMTP",
-      "endpointSub": "Aussi 127.0.0.1:{port}, sans authentification"
+      "addressesSub": "{n} message envoyé à aucune adresse | {n} messages envoyés à aucune adresse"
     },
     "compose": {
       "open": "Écrire",
@@ -2033,13 +2031,31 @@
       },
       "symfonyComment": "composer require symfony/mailer",
       "terminal": "Terminal",
-      "note": "Les conteneurs PHP joignent {host}:{port} comme cette machine. Tout utilisateur et mot de passe sont acceptés ; STARTTLS est proposé quand le certificat de l’hôte existe, facultatif."
+      "note": "Les conteneurs PHP joignent {host}:{port} comme cette machine. Tout utilisateur et mot de passe sont acceptés ; STARTTLS est proposé quand le certificat de l’hôte existe, facultatif.",
+      "client": {
+        "label": "Client mail (IMAP)",
+        "file": "les réglages du compte de votre client mail",
+        "incoming": "Réception (IMAP)",
+        "outgoing": "Envoi (SMTP)",
+        "server": "Serveur",
+        "port": "Port",
+        "security": "Sécurité",
+        "securityTls": "STARTTLS (ou aucune)",
+        "securityNone": "Aucune",
+        "user": "Identifiant",
+        "password": "Mot de passe",
+        "passwordValue": "n’importe lequel",
+        "auth": "Authentification",
+        "authValue": "aucune (toute est acceptée)"
+      }
     },
     "settings": {
       "title": "Serveur",
       "subtitle": "Réglages du serveur SMTP local (MAIL_* dans Configuration), appliqués immédiatement.",
       "host": "Hôte",
       "local": "Sur cette machine",
+      "imap": "Serveur IMAP",
+      "imapOff": "Désactivé (MAIL_IMAP_ENABLED dans Configuration)",
       "auth": "Authentification",
       "authValue": "Facultative, tout est accepté",
       "tls": "Chiffrement",
@@ -2137,6 +2153,11 @@
       "blockRemote": "Bloquer le contenu distant",
       "noText": "(pas de partie texte)",
       "copied": "Copié",
+      "expand": "Ouvrir en quasi plein écran",
+      "collapse": "Revenir à la liste",
+      "expandedTitle": "Message",
+      "expandedDescription": "Le message ouvert, en quasi plein écran",
+      "openHtml": "Ouvrir dans le navigateur",
       "width": {
         "desktop": "Largeur bureau",
         "tablet": "Largeur tablette",

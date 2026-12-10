@@ -281,7 +281,7 @@ const unassigned = () => world.mails.filter((m) => !world.mailboxes.some((b) => 
 function mailInfo(): Schema<'MailInfo'> {
   return {
     enabled: enabled('mail'), running: enabled('mail'), domain: 'smtp.frankenmanager.test', port: 1025, listen_ip: '127.0.0.1', max_size_mb: 25,
-    dir: '~/.frankenmanager/mail', tls: true,
+    dir: '~/.frankenmanager/mail', tls: true, imap: true, imap_port: 1143,
     counts: { total: world.mails.length, unread: world.mails.filter((m) => !m.seen).length, unassigned: unassigned().length, bytes: world.mails.reduce((n, m) => n + m.size, 0) },
     mailboxes: world.mailboxes.map((b) => ({ ...b, inbox: inboxOf(b).length, unread: inboxOf(b).filter((m) => !m.seen).length, sent: sentOf(b).length })),
   }

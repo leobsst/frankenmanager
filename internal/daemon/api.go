@@ -160,6 +160,7 @@ func (s *Server) routeTable() []route {
 		{"POST /api/v1/mail/messages/delete", s.deleteMessages},
 		{"GET /api/v1/mail/messages/{id}", s.message},
 		{"GET /api/v1/mail/messages/{id}/raw", s.rawMessage},
+		{"GET /api/v1/mail/messages/{id}/html", s.htmlMessage},
 		{"GET /api/v1/mail/messages/{id}/attachments/{index}", s.attachment},
 		{"POST /api/v1/mail/messages/{id}/resend", s.resendMessage},
 		{"POST /api/v1/mail/send", s.sendMessage},

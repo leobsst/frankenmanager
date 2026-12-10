@@ -79,6 +79,8 @@ const ROWS: Row[] = [
   ['MAIL_LISTEN_IP', '127.0.0.1', '127.0.0.1', 'Address the local SMTP server listens on (0.0.0.0: every interface, the local network included)', undefined, false, 'live'],
   ['MAIL_MAX_SIZE', '25', '25', 'Largest message the local SMTP server accepts, attachments included, in megabytes', undefined, false, 'live'],
   ['MAIL_DIR', './mail', './mail', 'Messages directory of the local SMTP server (relative to the data directory, or absolute)', undefined, false, 'live'],
+  ['MAIL_IMAP_ENABLED', 'true', 'false', 'Also run an IMAP server at smtp.frankenmanager.test, to read the messages in a mail client (with MAIL_ENABLED only)', B, false, 'live'],
+  ['MAIL_IMAP_PORT', '1143', '1143', 'Port of the local IMAP server', undefined, false, 'live'],
   ['DNS_SERVER', 'true', 'false', 'Run a LAN DNS server resolving every domain to this machine', B, false, 'live'],
   ['DNS_IP', '', '', "IP the domains resolve to (empty: this machine's LAN IP, followed)", undefined, false, 'restart_dns'],
   ['DNS_LISTEN_IP', '', '', 'Address the DNS server listens on (empty: every interface)', undefined, false, 'restart_dns'],

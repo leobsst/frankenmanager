@@ -3763,6 +3763,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mail/messages/{id}/html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The HTML of a message, as a page of its own
+         * @description To open in a browser tab. The page runs no script and reaches nothing of the API (CSP sandbox); its remote images, styles and fonts load unless `remote=false`. Like the streams, the token may be passed as `access_token`.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    remote?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The page. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/mail/messages/{id}/attachments/{index}": {
         parameters: {
             query?: never;
@@ -4625,6 +4669,10 @@ export interface components {
             domain: string;
             /** @description MAIL_SMTP_PORT. */
             port: number;
+            /** @description The IMAP server is on (MAIL_IMAP_ENABLED, with MAIL_ENABLED): a mail client signs in at `domain` as a local address, any password, and reads its inbox and sent messages. */
+            imap: boolean;
+            /** @description MAIL_IMAP_PORT. */
+            imap_port: number;
             /** @description MAIL_LISTEN_IP. */
             listen_ip: string;
             /** @description MAIL_MAX_SIZE. */

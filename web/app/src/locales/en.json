@@ -1978,9 +1978,7 @@
       "stoppedSub": "The daemon does not serve it",
       "messages": "Messages",
       "messagesSub": "{unread} unread · {size}",
-      "addressesSub": "{n} message sent to no address | {n} messages sent to no address",
-      "endpoint": "SMTP server",
-      "endpointSub": "Also 127.0.0.1:{port}, no authentication needed"
+      "addressesSub": "{n} message sent to no address | {n} messages sent to no address"
     },
     "compose": {
       "open": "Write",
@@ -2033,13 +2031,31 @@
       },
       "symfonyComment": "composer require symfony/mailer",
       "terminal": "Terminal",
-      "note": "The PHP containers reach {host}:{port} like this machine. Any user and password are accepted; STARTTLS is offered when the certificate of the host exists, optional."
+      "note": "The PHP containers reach {host}:{port} like this machine. Any user and password are accepted; STARTTLS is offered when the certificate of the host exists, optional.",
+      "client": {
+        "label": "Mail client (IMAP)",
+        "file": "the account settings of your mail client",
+        "incoming": "Incoming (IMAP)",
+        "outgoing": "Outgoing (SMTP)",
+        "server": "Server",
+        "port": "Port",
+        "security": "Security",
+        "securityTls": "STARTTLS (or none)",
+        "securityNone": "None",
+        "user": "Username",
+        "password": "Password",
+        "passwordValue": "any",
+        "auth": "Authentication",
+        "authValue": "none (any is accepted)"
+      }
     },
     "settings": {
       "title": "Server",
       "subtitle": "Settings of the local SMTP server (MAIL_* in Configuration), applied at once.",
       "host": "Host",
       "local": "On this machine",
+      "imap": "IMAP server",
+      "imapOff": "Off (MAIL_IMAP_ENABLED in Configuration)",
       "auth": "Authentication",
       "authValue": "Optional, anything accepted",
       "tls": "Encryption",
@@ -2137,6 +2153,11 @@
       "blockRemote": "Block remote content",
       "noText": "(no text part)",
       "copied": "Copied",
+      "expand": "Open almost full screen",
+      "collapse": "Back to the list",
+      "expandedTitle": "Message",
+      "expandedDescription": "The message opened, almost full screen",
+      "openHtml": "Open in the browser",
       "width": {
         "desktop": "Desktop width",
         "tablet": "Tablet width",

@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"html"
+	"io"
 	"mime"
 	"net/http"
 	netmail "net/mail"
@@ -29,12 +31,16 @@ type MailServerState struct {
 // MailInfo is the mail server, its settings, totals and mailboxes.
 type MailInfo struct {
 	MailServerState
-	Domain    string         `json:"domain"`
-	Port      int            `json:"port"`
-	ListenIP  string         `json:"listen_ip"`
-	MaxSizeMB int            `json:"max_size_mb"`
-	Dir       string         `json:"dir"`
-	TLS       bool           `json:"tls"`
+	Domain    string `json:"domain"`
+	Port      int    `json:"port"`
+	ListenIP  string `json:"listen_ip"`
+	MaxSizeMB int    `json:"max_size_mb"`
+	Dir       string `json:"dir"`
+	TLS       bool   `json:"tls"`
+	// IMAP tells whether the IMAP server is on (MAIL_IMAP_ENABLED), at
+	// IMAPPort (MAIL_IMAP_PORT)
+	IMAP      bool           `json:"imap"`
+	IMAPPort  int            `json:"imap_port"`
 	Counts    mail.Counts    `json:"counts"`
 	Mailboxes []mail.Mailbox `json:"mailboxes"`
 }
@@ -98,6 +104,8 @@ func (s *Server) mailInfo(w http.ResponseWriter, r *http.Request) {
 			ListenIP: mail.ListenIP(ws.Env), MaxSizeMB: mail.MaxSizeMB(ws.Env), Dir: st.Dir(),
 		}
 		info.Port, _ = strconv.Atoi(mail.Port(ws.Env))
+		info.IMAP = mail.IMAPEnabled(ws.Env)
+		info.IMAPPort, _ = strconv.Atoi(mail.IMAPPort(ws.Env))
 		_, err := os.Stat(mail.Load(ws.Env, st.Dir(), ws.Env.CertsDir(ws.Dir)).CertFile)
 		info.TLS = err == nil
 		var e error
@@ -318,6 +326,40 @@ func (s *Server) rawMessage(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Length", strconv.Itoa(len(raw)))
 		_, _ = w.Write(raw)
+	})
+}
+
+// htmlMessage sends the HTML of a message as a page of its own, opened in
+// a browser tab (or the browser of the mobile app). Served on the origin of
+// the API, it runs nothing and reaches nothing: the CSP sandbox gives it an
+// opaque origin without scripts or forms. Remote images, styles and fonts
+// load unless ?remote=false; the page sends no Referer (its address carries
+// the token).
+func (s *Server) htmlMessage(w http.ResponseWriter, r *http.Request) {
+	s.withMail(w, func(st *mail.Store) {
+		d, err := st.Get(r.PathValue("id"))
+		if err != nil {
+			mailNotFound(w, err)
+			return
+		}
+		if d.HTML == "" {
+			writeError(w, http.StatusNotFound, i18n.T("This message has no HTML version."))
+			return
+		}
+		remote := " https: http:"
+		if r.URL.Query().Get("remote") == "false" {
+			remote = ""
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Content-Security-Policy", "sandbox allow-popups allow-popups-to-escape-sandbox; default-src 'none'; "+
+			"img-src data:"+remote+"; style-src 'unsafe-inline'"+remote+"; font-src data:"+remote+"; media-src data:"+remote+"; form-action 'none'")
+		page := `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
+			`<meta name="referrer" content="no-referrer"><base target="_blank"><title>` + html.EscapeString(d.Subject) + `</title>` +
+			`<style>html{color-scheme:light}body{margin:0;padding:12px;background:#fff}</style></head><body>` + d.HTML + `</body></html>`
+		w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+		_, _ = io.WriteString(w, page)
 	})
 }
 

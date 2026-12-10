@@ -286,9 +286,9 @@ func streamPath(r *http.Request) bool {
 	p := r.URL.Path
 	return r.Method == http.MethodGet && (p == "/api/v1/events" || p == "/api/v1/logs" ||
 		strings.HasSuffix(p, "/object") && strings.HasPrefix(p, "/api/v1/s3/buckets/") ||
-		// The source and the files of a message, downloaded or opened
+		// The source, the HTML and the files of a message, downloaded or opened
 		strings.HasPrefix(p, "/api/v1/mail/messages/") &&
-			(strings.HasSuffix(p, "/raw") || strings.Contains(p, "/attachments/")))
+			(strings.HasSuffix(p, "/raw") || strings.HasSuffix(p, "/html") || strings.Contains(p, "/attachments/")))
 }
 
 // requireSession lets r through with a valid session, or answers 401.

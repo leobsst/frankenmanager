@@ -6,6 +6,7 @@ import TablePagination from '../shared/TablePagination.vue'
 import ConfirmModal from '../shared/ConfirmModal.vue'
 import MailReader from './MailReader.vue'
 import { PAGE_SIZES } from '../../composables/usePagination'
+import { usePopoverOpen } from '../../composables/usePopoverOpen'
 import {
   actions, fetchMails, setMailSeen, state, toast,
   type MailDetail, type MailFolder, type MailQuery, type MailSummary, type Mailbox,
@@ -61,6 +62,8 @@ const filters = reactive({
   q: '', from: '', to: '', unread: 'any' as 'any' | 'unread' | 'read', attachments: 'any' as 'any' | 'with' | 'without',
   since: '', until: '', sort: 'date' as NonNullable<MailQuery['sort']>, order: 'desc' as 'asc' | 'desc',
 })
+// A tap on the button of the open filters closes them (mobile app: they closed, then opened again).
+const filtersOpen = usePopoverOpen()
 const activeFilters = computed(() => [filters.from, filters.to, filters.since, filters.until].filter(Boolean).length
   + (filters.unread !== 'any' ? 1 : 0) + (filters.attachments !== 'any' ? 1 : 0))
 function clearFilters() {
@@ -123,6 +126,13 @@ watch(() => [folder.value, mailbox.value, filters.unread, filters.attachments, f
   else void load()
 })
 watch(page, () => void load())
+/** The refresh button: its spinner stays long enough to be seen, the list of a local daemon comes back at once. */
+const refreshing = ref(false)
+async function refresh() {
+  refreshing.value = true
+  await Promise.all([load(), new Promise((r) => setTimeout(r, 500))])
+  refreshing.value = false
+}
 // A message kept, read or deleted (event of the daemon).
 watch(() => state.mail.changes, () => void load())
 void load()
@@ -146,6 +156,13 @@ const openId = ref('')
 function open(m: MailSummary) {
   openId.value = m.id
   m.seen = true
+}
+/** The message opened, also read in a dialog covering almost the whole screen. */
+const expanded = ref(false)
+watch(openId, (id) => { if (!id) expanded.value = false })
+function reply(m: MailDetail) {
+  expanded.value = false
+  emit('reply', m)
 }
 
 // ---------- Delete ----------
@@ -188,9 +205,12 @@ const showList = computed(() => wide.value || !openId.value)
     <UCard v-if="showList" :ui="{ header: 'flex flex-col gap-3 px-4 py-3.5 sm:px-4', body: 'p-0 sm:p-0' }">
       <template #header>
         <div class="flex flex-wrap items-center gap-2">
-          <USelect v-model="folderValue" :items="folderItems" size="sm" class="min-w-48 flex-1 sm:max-w-80" :aria-label="t('mail.folders.label')" />
-          <UInput v-model="filters.q" size="sm" icon="i-lucide-search" :placeholder="t('mail.filters.search')" class="min-w-40 flex-1" />
-          <UPopover :content="{ align: 'end' }">
+          <USelect v-model="folderValue" :items="folderItems" size="sm" class="min-w-48 flex-1" :aria-label="t('mail.folders.label')" />
+          <UInput v-model="filters.q" size="sm" icon="i-lucide-search" :placeholder="t('mail.filters.search')" class="min-w-48 flex-1" />
+        </div>
+        <!-- Filters and order, kept together on their own line: the search has the line above. -->
+        <div class="flex items-center gap-2">
+          <UPopover v-model:open="filtersOpen" :content="{ align: 'start' }">
             <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-list-filter" :label="t('mail.filters.title')">
               <template v-if="activeFilters" #trailing><UBadge :label="String(activeFilters)" size="sm" variant="soft" /></template>
             </UButton>
@@ -208,7 +228,7 @@ const showList = computed(() => wide.value || !openId.value)
               </div>
             </template>
           </UPopover>
-          <div class="flex items-center">
+          <div class="ml-auto flex items-center">
             <USelect v-model="filters.sort" :items="sortItems" size="sm" class="w-32" :aria-label="t('mail.sort.label')" />
             <UButton
               color="neutral" variant="ghost" size="sm" :icon="filters.order === 'desc' ? 'i-lucide-arrow-down-wide-narrow' : 'i-lucide-arrow-up-narrow-wide'"
@@ -226,7 +246,7 @@ const showList = computed(() => wide.value || !openId.value)
           </template>
           <span v-else class="fm-caption">{{ t('mail.count', { n: formatNumber(total) }, total) }}</span>
           <div class="ml-auto flex items-center gap-1">
-            <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-refresh-cw" :aria-label="t('mail.actions.refresh')" @click="load" />
+            <UButton color="neutral" variant="ghost" size="xs" icon="i-lucide-refresh-cw" :loading="refreshing" :aria-label="t('mail.actions.refresh')" @click="refresh" />
             <UButton
               color="error" variant="ghost" size="xs" icon="i-lucide-eraser" :label="t('mail.actions.empty')" :disabled="!total"
               @click="Object.assign(confirm, { open: true, kind: 'folder' })"
@@ -272,7 +292,7 @@ const showList = computed(() => wide.value || !openId.value)
 
     <!-- Reader -->
     <MailReader
-      v-if="openId" :id="openId" :can-send="canSend" :closable="!wide" @close="openId = ''" @reply="emit('reply', $event)"
+      v-if="openId" :id="openId" :can-send="canSend" :closable="!wide" @close="openId = ''" @reply="reply" @expand="expanded = true"
       @delete="Object.assign(confirm, { open: true, kind: 'one', id: openId })"
     />
     <UCard v-else-if="wide">
@@ -282,6 +302,19 @@ const showList = computed(() => wide.value || !openId.value)
       </div>
     </UCard>
   </div>
+
+  <!-- The message opened, almost full screen. -->
+  <UModal
+    v-model:open="expanded" :title="t('mail.reader.expandedTitle')" :description="t('mail.reader.expandedDescription')"
+    :ui="{ content: 'h-full max-w-none sm:max-w-none' }"
+  >
+    <template #content>
+      <MailReader
+        v-if="openId" :id="openId" :can-send="canSend" :closable="false" expanded @close="expanded = false" @reply="reply"
+        @delete="Object.assign(confirm, { open: true, kind: 'one', id: openId })"
+      />
+    </template>
+  </UModal>
 
   <ConfirmModal
     v-model:open="confirm.open" :eyebrow="t('mail.confirm.destructive')" :title="confirmText.title" :description="confirmText.description"

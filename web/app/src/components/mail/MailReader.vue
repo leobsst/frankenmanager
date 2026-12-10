@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { useLocalStorage } from '@vueuse/core'
+import { useLocalStorage, useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import {
-  actions, downloadFile, fetchMail, fetchMailSource, mailFileUrl, mailRawUrl, setMailSeen, toast,
+  actions, downloadFile, fetchMail, fetchMailSource, mailFileUrl, mailHtmlUrl, mailRawUrl, setMailSeen, toast,
   type MailDetail,
 } from '../../composables/useFm'
 import { shell } from '../../lib/shell'
@@ -11,10 +11,11 @@ import { formatBytes, formatDateTime } from '../../i18n'
 
 /**
  * Reader of a message: its addresses and envelope, then its HTML (in a sandboxed frame, at the width of a desktop,
- * a tablet or a phone), its text, its source and its headers, and its files. Opening it marks it read.
+ * a tablet or a phone, or in a page of its own), its text, its source and its headers, and its files. Opening it marks
+ * it read. `expanded`: shown in the dialog covering almost the whole screen, which `close` closes.
  */
-const props = defineProps<{ id: string; canSend: boolean; closable: boolean }>()
-const emit = defineEmits<{ close: []; reply: [m: MailDetail]; delete: [] }>()
+const props = defineProps<{ id: string; canSend: boolean; closable: boolean; expanded?: boolean }>()
+const emit = defineEmits<{ close: []; reply: [m: MailDetail]; delete: []; expand: [] }>()
 const { t } = useI18n()
 
 const msg = ref<MailDetail | null>(null)
@@ -58,6 +59,9 @@ const views = computed(() => [
 /** Width of the preview: that of a desktop, a tablet or a phone (remembered on this device). */
 const width = useLocalStorage<'desktop' | 'tablet' | 'phone'>('fm-mail-width', 'desktop')
 const WIDTHS = { desktop: '100%', tablet: '768px', phone: '375px' }
+/** The widths are offered from a tablet up; a phone shows the message at its own width, that of a phone. */
+const pickWidth = useMediaQuery('(min-width: 768px)')
+const frameWidth = computed(() => (pickWidth.value ? WIDTHS[width.value] : '100%'))
 /** Remote images (and fonts, styles) of the HTML, loaded unless blocked (remembered on this device). */
 const blockRemote = useLocalStorage('fm-mail-block-remote', false)
 /**
@@ -98,6 +102,10 @@ const envelope = computed(() => {
 })
 
 // ---------- Actions ----------
+/** The HTML in a page of its own: a browser tab, or the browser built into the mobile app. */
+function openHtml() {
+  window.open(mailHtmlUrl(props.id, !blockRemote.value), '_blank', 'noopener')
+}
 function save(name: string, url: string) {
   if (!shell.saveUrl) { window.open(url, '_blank'); return }
   void downloadFile(name, url)
@@ -123,7 +131,10 @@ const visibleFiles = computed(() => msg.value?.files ?? [])
 </script>
 
 <template>
-  <UCard :ui="{ header: 'px-4 py-3.5 sm:px-5', body: 'p-4 sm:p-5' }">
+  <UCard
+    :class="expanded && 'flex h-full min-h-0 flex-col rounded-none bg-transparent ring-0'"
+    :ui="{ header: 'px-4 py-3.5 sm:px-5', body: ['p-4 sm:p-5', expanded && 'min-h-0 flex-1 overflow-y-auto'] }"
+  >
     <template #header>
       <div class="flex items-start gap-2">
         <UButton v-if="closable" color="neutral" variant="ghost" size="sm" icon="i-lucide-arrow-left" :aria-label="t('common.back')" @click="emit('close')" />
@@ -131,7 +142,14 @@ const visibleFiles = computed(() => msg.value?.files ?? [])
           <USkeleton v-if="!msg && !error" class="h-5 w-2/3" />
           <template v-else>{{ msg?.subject || t('mail.noSubject') }}</template>
         </h2>
-        <UButton v-if="!closable" color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="t('common.close')" @click="emit('close')" />
+        <UButton
+          v-if="!expanded" color="neutral" variant="ghost" size="sm" icon="i-lucide-maximize-2" :aria-label="t('mail.reader.expand')"
+          @click="emit('expand')"
+        />
+        <UButton
+          v-if="!closable" color="neutral" variant="ghost" size="sm" :icon="expanded ? 'i-lucide-minimize-2' : 'i-lucide-x'"
+          :aria-label="expanded ? t('mail.reader.collapse') : t('common.close')" @click="emit('close')"
+        />
       </div>
       <div v-if="msg" class="mt-3 flex flex-wrap items-center gap-1">
         <UButton color="neutral" variant="outline" size="xs" icon="i-lucide-reply" :label="t('mail.reader.reply')" :disabled="!canSend" @click="emit('reply', msg)" />
@@ -186,14 +204,15 @@ const visibleFiles = computed(() => msg.value?.files ?? [])
       <div class="mt-4 flex flex-wrap items-center gap-2">
         <UTabs v-model="view" :items="views" :content="false" size="xs" variant="pill" class="min-w-0" />
         <template v-if="view === 'html'">
-          <UFieldGroup class="ml-auto">
+          <UFieldGroup v-if="pickWidth" class="ml-auto">
             <UButton
               v-for="(w, k) in { desktop: 'i-lucide-monitor', tablet: 'i-lucide-tablet', phone: 'i-lucide-smartphone' }" :key="k"
               :icon="w" size="xs" :color="width === k ? 'primary' : 'neutral'" :variant="width === k ? 'soft' : 'outline'"
               :aria-label="t(`mail.reader.width.${k}`)" :aria-pressed="width === k" @click="width = k"
             />
           </UFieldGroup>
-          <USwitch v-model="blockRemote" size="xs" :label="t('mail.reader.blockRemote')" />
+          <USwitch v-model="blockRemote" size="xs" :label="t('mail.reader.blockRemote')" :class="!pickWidth && 'ml-auto'" />
+          <UButton color="neutral" variant="outline" size="xs" icon="i-lucide-external-link" :label="t('mail.reader.openHtml')" @click="openHtml" />
         </template>
         <UButton v-else-if="view === 'source'" color="neutral" variant="ghost" size="xs" icon="i-lucide-copy" :label="t('common.copy')" class="ml-auto" :disabled="!source" @click="copy(source ?? '')" />
         <UButton v-else-if="view === 'headers'" color="neutral" variant="ghost" size="xs" icon="i-lucide-copy" :label="t('common.copy')" class="ml-auto" @click="copy(headersText)" />
@@ -203,7 +222,8 @@ const visibleFiles = computed(() => msg.value?.files ?? [])
         <div v-if="view === 'html'" class="overflow-x-auto rounded-lg border border-default bg-elevated/40 p-2">
           <iframe
             :key="`${id}-${blockRemote}`" :srcdoc="srcdoc" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"
-            :title="msg.subject" class="mx-auto block h-[70vh] resize-y rounded bg-white transition-[width]" :style="{ width: WIDTHS[width], maxWidth: '100%' }"
+            :title="msg.subject" class="mx-auto block resize-y rounded bg-white transition-[width]"
+            :class="expanded ? 'h-[calc(100dvh-20rem)] min-h-96' : 'h-[70vh]'" :style="{ width: frameWidth, maxWidth: '100%' }"
           />
         </div>
         <pre v-else-if="view === 'text'" class="max-h-[70vh] overflow-auto rounded-lg bg-elevated/50 p-4 font-mono text-xs leading-5 whitespace-pre-wrap break-words text-highlighted">{{ msg.text || t('mail.reader.noText') }}</pre>

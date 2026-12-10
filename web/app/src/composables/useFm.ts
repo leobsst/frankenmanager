@@ -1277,6 +1277,9 @@ export async function fetchMailSource(id: string): Promise<string> {
 
 export const mailRawUrl = (id: string, download = false) =>
   api?.streamUrl(`/api/v1/mail/messages/${encodeURIComponent(id)}/raw`, download ? { download: 'true' } : {}) ?? ''
+/** The HTML of a message as a page of its own (a browser tab, the browser of the mobile app); remote content off: false. */
+export const mailHtmlUrl = (id: string, remote = true) =>
+  api?.streamUrl(`/api/v1/mail/messages/${encodeURIComponent(id)}/html`, remote ? {} : { remote: 'false' }) ?? ''
 export const mailFileUrl = (id: string, index: number, inline = false) =>
   api?.streamUrl(`/api/v1/mail/messages/${encodeURIComponent(id)}/attachments/${index}`, inline ? { inline: 'true' } : {}) ?? ''
 

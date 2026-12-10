@@ -1733,6 +1733,30 @@ paths:
               schema: { type: string, format: binary }
         "404": { $ref: "#/components/responses/Error" }
 
+  /api/v1/mail/messages/{id}/html:
+    get:
+      tags: [mail]
+      summary: The HTML of a message, as a page of its own
+      description: >-
+        To open in a browser tab. The page runs no script and reaches nothing of the API (CSP sandbox); its remote
+        images, styles and fonts load unless `remote=false`. Like the streams, the token may be passed as
+        `access_token`.
+      security:
+        - token: []
+        - tokenQuery: []
+        - session: []
+        - sessionBearer: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: remote, in: query, schema: { type: boolean, default: true } }
+      responses:
+        "200":
+          description: The page.
+          content:
+            text/html:
+              schema: { type: string }
+        "404": { $ref: "#/components/responses/Error" }
+
   /api/v1/mail/messages/{id}/attachments/{index}:
     get:
       tags: [mail]
@@ -2772,10 +2796,16 @@ components:
       allOf:
         - $ref: "#/components/schemas/MailServerState"
         - type: object
-          required: [domain, port, listen_ip, max_size_mb, dir, tls, counts, mailboxes]
+          required: [domain, port, listen_ip, max_size_mb, dir, tls, imap, imap_port, counts, mailboxes]
           properties:
             domain: { type: string, examples: [smtp.frankenmanager.test] }
             port: { type: integer, description: MAIL_SMTP_PORT. }
+            imap:
+              type: boolean
+              description: >-
+                The IMAP server is on (MAIL_IMAP_ENABLED, with MAIL_ENABLED): a mail client signs in at `domain` as a
+                local address, any password, and reads its inbox and sent messages.
+            imap_port: { type: integer, description: MAIL_IMAP_PORT. }
             listen_ip: { type: string, description: MAIL_LISTEN_IP. }
             max_size_mb: { type: integer, description: MAIL_MAX_SIZE. }
             dir: { type: string, description: MAIL_DIR, resolved. }
