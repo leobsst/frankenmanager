@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-10
+
+### Added
+
+- S3 bucket policies, in the JSON format of AWS, for the anonymous requests: `Effect` Allow or Deny, `Principal` `"*"`, `Action` and `Resource` with the `*` and `?` wildcards. An Allow of `s3:GetObject` makes the objects it names public, one of `s3:ListBucket` lets anyone list the bucket, and a Deny refuses the request whatever the ACLs, even in a public bucket. The signed requests stay the ones of the access keys. `Condition`, `NotPrincipal`, `NotAction`, `NotResource` and the other principals are refused rather than ignored, so that a policy never opens more than it says. The S3 gateway answers `GetBucketPolicy`, `PutBucketPolicy` and `DeleteBucketPolicy` (owner permission on the bucket), so that the AWS CLI, Terraform and the SDKs manage them too; a policy is kept beside the ACLs of its bucket and deleted with it
+- `s3 bucket policy show|set|delete` manages the policy of a bucket from the command line (`set <bucket> -` reads the standard input), and `s3 bucket list` tells which buckets have one
+- The policy of a bucket is edited in the dashboard and the mobile app, from the menu of the bucket or its Policy badge: as a list of rules (effect, actions, resources, with common rules to start from: a public folder, a public listing, a folder always private) or as JSON. A policy the list cannot show opens as JSON
+- A folder of a bucket can be made public: a rule of the bucket policy lets anyone read its objects, the ones of its subfolders and the ones stored there later included, and is removed by making it private again. The ACL of every object already under a folder can also be set at once, public-read or private. Both are in the menu of the folder in the object explorer, whose badges tell what makes a folder or an object public: a rule of its own, the bucket policy, the ACL of the object or a public bucket
+- The API has `GET` and `PUT /api/v1/s3/buckets/{bucket}/policy` and `POST /api/v1/s3/buckets/{bucket}/folders/public`; `POST /api/v1/s3/buckets/{bucket}/objects/public` takes a `prefix` instead of `keys` for every object of a folder. A bucket tells whether it has a policy (`policy`), an object what makes it public (`public_via`: `bucket`, `policy` or `acl`), and a page of objects the folders the policy makes public (`public_folders`)
+
+### Changed
+
+- The visibility of an object in the dashboard and its link (`GET /api/v1/s3/buckets/{bucket}/object/link`) follow the bucket policy: an object denied by it is private, one allowed by it gets its public URL
+
+### Security
+
+- `css-what` 8.1.0 fixes GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff and GHSA-4x64-245j-54h4 in the tool generating the icons of the mobile app
+
 ## [1.4.0] - 2026-12-10
 
 ### Added
@@ -395,6 +413,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.5.0]: https://git.frankenmanager.dev/releases/tag/v1.5.0
 [1.4.0]: https://git.frankenmanager.dev/releases/tag/v1.4.0
 [1.3.0]: https://git.frankenmanager.dev/releases/tag/v1.3.0
 [1.2.0]: https://git.frankenmanager.dev/releases/tag/v1.2.0
