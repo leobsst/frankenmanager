@@ -49,6 +49,7 @@ func ComposeOptions(e *env.Env, phpVersions []string, staticSites bool) compose.
 		Redis:       e.RedisEnabled(),
 		Websocket:   e.SoketiEnabled(),
 		S3:          e.S3Enabled(),
+		Workers:     e.WorkersEnabled(),
 	}
 }
 
@@ -207,6 +208,7 @@ func BuildImage(ctx context.Context, d *docker.Manager, e *env.Env, log Logger,
 		ExtraComposerPackages: e.ExtraPackages(phpVersion, "COMPOSER"),
 		Distro:                distro,
 		InstallPdftk:          e.PdftkEnabled(),
+		InstallSupervisor:     e.WorkersEnabled(),
 		Force:                 force,
 	})
 }

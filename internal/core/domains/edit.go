@@ -155,6 +155,13 @@ func (s *Service) Remove(ctx context.Context, names []string) (RemoveResult, err
 		if err := s.Store.RemoveDomains(domains); err != nil {
 			return err
 		}
+		// Their workers stop with the restart of their containers
+		if err := s.Store.RemoveWorkersOf(domains); err != nil {
+			return err
+		}
+		if err := s.syncWorkers(); err != nil {
+			return err
+		}
 		// The requested aliases, then those of the removed domains and
 		// proxy hosts
 		if err := s.Store.RemoveAliases(aliases); err != nil {
@@ -497,6 +504,10 @@ func (s *Service) SwitchPHP(ctx context.Context, domain, php string) (SwitchResu
 	}
 
 	err = func() error {
+		// The workers of the domain move with it
+		if err := s.syncWorkers(); err != nil {
+			return err
+		}
 		if !slices.Contains(before, php) {
 			if err := s.startVersion(ctx, php, after); err != nil {
 				return err
@@ -521,6 +532,7 @@ func (s *Service) SwitchPHP(ctx context.Context, domain, php string) (SwitchResu
 		s.Log.Error(i18n.Tf("An error occurred: %v", err))
 		_ = g.MoveToVersion(domain, php, current)
 		_, _ = s.Store.UpdateDomainPHPVersion(domain, current)
+		_ = s.syncWorkers()
 		s.Log.Error(i18n.T("Rolled back version change."))
 		return SwitchResult{}, &events.ReportedError{Err: err}
 	}

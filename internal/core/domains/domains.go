@@ -23,6 +23,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/core/validate"
+	"github.com/leobsst/frankenmanager/internal/core/workers"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -91,6 +92,16 @@ func (s *Service) restartVersion(ctx context.Context, phpVersion string) {
 }
 
 func (s *Service) restartProxy(ctx context.Context) { stack.RestartProxy(ctx, s.Docker, s.Log) }
+
+// syncWorkers writes the configuration of the workers again once a domain
+// changed version or left: the containers restarted next read it.
+func (s *Service) syncWorkers() error {
+	customPath, err := stack.ProjectPath(s.Env, s.Store)
+	if err != nil {
+		return err
+	}
+	return workers.Sync(s.Dir, customPath, s.Env, s.Store)
+}
 
 // cleanup undoes the hosts entries of a failed operation.
 type cleanup struct {

@@ -191,6 +191,19 @@ var schema = []string{
 		session_id TEXT NOT NULL,
 		created INTEGER NOT NULL
 	)`,
+	// The workers of the PHP domains (see Worker). Unknown to earlier
+	// releases, which leave it alone
+	`CREATE TABLE IF NOT EXISTS workers (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		domain TEXT NOT NULL,
+		name TEXT NOT NULL,
+		command TEXT NOT NULL,
+		directory TEXT NOT NULL DEFAULT '',
+		processes INTEGER NOT NULL DEFAULT 1,
+		autostart INTEGER NOT NULL DEFAULT 1,
+		autorestart INTEGER NOT NULL DEFAULT 1,
+		UNIQUE (domain, name)
+	)`,
 }
 
 // Open opens path, creating the file and the missing tables.
@@ -651,12 +664,12 @@ func (s *Store) PruneDNSClients(before time.Time) (int64, error) {
 	return res.RowsAffected()
 }
 
-// Reset empties domains, aliases, proxies, static hosts, their certificates
-// and DNS clients (`reset --db`).
+// Reset empties domains, aliases, proxies, static hosts, their certificates,
+// workers and DNS clients (`reset --db`).
 // Settings are kept.
 func (s *Store) Reset() error {
 	return s.inTx(func(tx *sql.Tx) error {
-		for _, table := range []string{"domains", "aliases", "proxies", "static_hosts", "certificates", "dns_clients"} {
+		for _, table := range resetTables {
 			if _, err := tx.Exec("DELETE FROM " + table); err != nil {
 				return err
 			}
@@ -664,6 +677,9 @@ func (s *Store) Reset() error {
 		return nil
 	})
 }
+
+// resetTables are the tables Reset empties.
+var resetTables = []string{"domains", "aliases", "proxies", "static_hosts", "certificates", "workers", "dns_clients"}
 
 // --- Helpers -----------------------------------------------------------------
 

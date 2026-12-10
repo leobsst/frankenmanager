@@ -465,6 +465,8 @@ func buildDefinitions() []Definition {
 			Default: static(phpversions.DefaultDistro), Values: phpversions.Distros, Apply: ApplyRebuild},
 		{Key: "INSTALL_PDFTK", Description: i18n.N("Install pdftk in the PHP images (adds a Java runtime, ~200 MB)"),
 			Default: static("false"), Values: booleans, Apply: ApplyRebuild},
+		{Key: WorkersKey, Description: i18n.N("Run the workers of the PHP projects (installs supervisord in the PHP images)"),
+			Default: static("false"), Values: booleans, Apply: ApplyRebuild},
 	}
 	for _, t := range []struct{ kind, all, one string }{
 		{"APK", i18n.N("Extra Alpine packages of every PHP image, space-separated"),

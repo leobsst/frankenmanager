@@ -16,6 +16,8 @@ ARG EXTRA_COMPOSER_PACKAGES=""
 ARG INSTALL_PDFTK=""
 # Alpine has no pdftk package: the standalone pdftk-java jar is used instead
 ARG PDFTK_VERSION=3.3.3
+# Set to "true" to install supervisord, which runs the workers (PHP_WORKERS)
+ARG INSTALL_SUPERVISOR=""
 
 # Build dependencies of the PHP extensions are installed and removed by
 # install-php-extensions itself, so only runtime tools are listed here.
@@ -29,6 +31,7 @@ RUN if command -v apk >/dev/null; then \
             rsvg-convert \
             ca-certificates \
             $([ "$INSTALL_PDFTK" = "true" ] && echo openjdk21-jre-headless) \
+            $([ "$INSTALL_SUPERVISOR" = "true" ] && echo supervisor) \
             ${EXTRA_SYSTEM_PACKAGES} \
         && if [ "$INSTALL_PDFTK" = "true" ]; then \
             curl -fsSL -o /usr/local/share/pdftk-all.jar \
@@ -44,6 +47,7 @@ RUN if command -v apk >/dev/null; then \
             curl \
             librsvg2-bin \
             $([ "$INSTALL_PDFTK" = "true" ] && echo pdftk-java) \
+            $([ "$INSTALL_SUPERVISOR" = "true" ] && echo supervisor) \
             ${EXTRA_SYSTEM_PACKAGES} \
         && rm -rf /var/lib/apt/lists/*; \
     fi \

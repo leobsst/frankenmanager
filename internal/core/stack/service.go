@@ -27,6 +27,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/ssl"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/core/validate"
+	"github.com/leobsst/frankenmanager/internal/core/workers"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -565,6 +566,9 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 		}
 	}
 
+	if err := workers.Sync(s.Dir, customPath, e, st); err != nil {
+		return fail(err)
+	}
 	if err := BuildImages(ctx, d, e, s.Log, customPath, versions, o.Build); err != nil {
 		return fail(err)
 	}
@@ -750,6 +754,9 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 			return errBuildWithoutProjectPath
 		}
 		if err := BuildImages(ctx, d, e, s.Log, customPath, active, true); err != nil {
+			return err
+		}
+		if err := workers.Sync(s.Dir, customPath, e, st); err != nil {
 			return err
 		}
 		// Recreate the PHP containers on the new images

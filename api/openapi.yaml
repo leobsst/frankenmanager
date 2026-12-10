@@ -61,6 +61,7 @@ tags:
   - name: network
   - name: s3
   - name: mail
+  - name: workers
   - name: data
   - name: auth
 
@@ -796,6 +797,81 @@ paths:
       responses:
         "202": { $ref: "#/components/responses/Queued" }
         "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/workers:
+    get:
+      tags: [workers]
+      summary: The workers of the PHP projects, with their state
+      description: >-
+        The state is read from supervisord in the running PHP containers. `enabled` is `PHP_WORKERS`: off, the
+        workers can be configured but do not run. `projects` lists the PHP domains with the directory their
+        workers run in by default.
+      responses:
+        "200":
+          description: The workers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkerList" }
+    post:
+      tags: [workers]
+      summary: Create a worker
+      description: >-
+        Operation `workers.create`, result `WorkerConfig`. The running PHP container of its domain reloads its
+        workers: it starts with `autostart`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkerRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+
+  /api/v1/workers/{id}:
+    put:
+      tags: [workers]
+      summary: Change a worker
+      description: Operation `workers.update`, result `WorkerConfig`. The worker restarts when it runs.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkerRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/workers/delete:
+    post:
+      tags: [workers]
+      summary: Delete workers
+      description: Operation `workers.delete`, result `{deleted}`. Their processes stop, their logs are deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: integer, format: int64 } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/workers/{id}/{action}:
+    post:
+      tags: [workers]
+      summary: Start, stop or restart the processes of a worker
+      description: Operation `workers.<action>`, no result. Needs `PHP_WORKERS` and the PHP container running.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: action, in: path, required: true, schema: { type: string, enum: [start, stop, restart] } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
 
   /api/v1/s3/keys:
     get:
@@ -2925,6 +3001,77 @@ components:
         inbox: { type: integer }
         unread: { type: integer }
         sent: { type: integer }
+
+    WorkerRequest:
+      type: object
+      required: [domain, name, command]
+      properties:
+        domain: { type: string, description: A PHP domain. }
+        name:
+          type: string
+          description: Unique in its domain.
+          pattern: "^[a-z0-9][a-z0-9_-]{0,39}$"
+        command: { type: string, description: "A shell command line, e.g. `php artisan queue:work`.", maxLength: 1000 }
+        directory:
+          type: string
+          description: >-
+            Where the command runs, relative to the projects root (or absolute under it). Empty: the project of
+            the domain, the root of its site without `public/`.
+        processes: { type: integer, minimum: 1, maximum: 32, default: 1 }
+        autostart: { type: boolean, default: true, description: Starts with its PHP container. }
+        autorestart: { type: boolean, default: true, description: Starts again when it exits. }
+
+    WorkerConfig:
+      type: object
+      required: [id, domain, name, command, directory, processes, autostart, autorestart, php]
+      properties:
+        id: { type: integer, format: int64 }
+        domain: { type: string }
+        name: { type: string }
+        command: { type: string }
+        directory: { type: string, description: Relative to the projects root. }
+        processes: { type: integer }
+        autostart: { type: boolean }
+        autorestart: { type: boolean }
+        php: { type: string, description: The PHP version of its domain, empty when the domain is gone. }
+
+    WorkerProcess:
+      type: object
+      required: [name, state, detail]
+      properties:
+        name: { type: string, example: worker-3_00 }
+        state: { type: string, description: "As supervisord says: RUNNING, STOPPED, FATAL, BACKOFF...", example: RUNNING }
+        detail: { type: string, example: "pid 41, uptime 0:00:12" }
+
+    Worker:
+      allOf:
+        - $ref: "#/components/schemas/WorkerConfig"
+        - type: object
+          required: [state, procs]
+          properties:
+            state:
+              type: string
+              description: >-
+                `pending`: supervisord does not have it yet (image without supervisord, not reloaded);
+                `unavailable`: its container or supervisord does not run; `disabled`: `PHP_WORKERS` is off.
+              enum: [running, partial, starting, stopped, error, pending, unavailable, disabled]
+            procs: { type: array, items: { $ref: "#/components/schemas/WorkerProcess" } }
+
+    WorkerProject:
+      type: object
+      required: [domain, php, directory]
+      properties:
+        domain: { type: string }
+        php: { type: string }
+        directory: { type: string, description: The directory of its workers by default, relative to the projects root. }
+
+    WorkerList:
+      type: object
+      required: [enabled, workers, projects]
+      properties:
+        enabled: { type: boolean, description: "`PHP_WORKERS`." }
+        workers: { type: array, items: { $ref: "#/components/schemas/Worker" } }
+        projects: { type: array, items: { $ref: "#/components/schemas/WorkerProject" } }
 
     MailboxRequest:
       type: object

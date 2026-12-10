@@ -301,6 +301,7 @@ type Build struct {
 	ExtraComposerPackages string
 	Distro                string // "" means phpversions.DefaultDistro
 	InstallPdftk          bool
+	InstallSupervisor     bool // supervisord, for the workers
 	Force                 bool // build even if up to date, pulling the base image
 }
 
@@ -327,6 +328,9 @@ func (b Build) Args() (map[string]string, error) {
 	}
 	if b.InstallPdftk {
 		args["INSTALL_PDFTK"] = "true"
+	}
+	if b.InstallSupervisor {
+		args["INSTALL_SUPERVISOR"] = "true"
 	}
 	return args, nil
 }

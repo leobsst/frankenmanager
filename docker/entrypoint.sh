@@ -21,4 +21,11 @@ if [ -f /certs/rootCA.pem ]; then
     fi
 fi
 
+# The workers of the projects (PHP_WORKERS): FrankenManager mounts their
+# supervisord configuration, which runs in the background as the user
+workers=/etc/frankenmanager/workers/start.sh
+if [ -f "$workers" ] && command -v supervisord >/dev/null 2>&1; then
+    sh "$workers" || echo "frankenmanager: the workers did not start" >&2
+fi
+
 exec docker-php-entrypoint "$@"

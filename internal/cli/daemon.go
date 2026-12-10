@@ -31,6 +31,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/ssl"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/workers"
 	"github.com/leobsst/frankenmanager/internal/daemon"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 	"github.com/leobsst/frankenmanager/internal/platform"
@@ -346,6 +347,13 @@ func (a *app) workspace(dir string, dnsServer stack.DNS, mailServer stack.Mail, 
 				return nil, err
 			}
 			return &buckets.Service{Dir: dir, Env: e, Store: s, Hosts: hostsFile, Garage: g, Log: log}, nil
+		},
+		Workers: func() (*workers.Service, error) {
+			customPath, err := stack.ProjectPath(e, s)
+			if err != nil {
+				return nil, err
+			}
+			return &workers.Service{Dir: dir, Env: e, Store: s, Docker: d, ProjectPath: customPath, Log: log}, nil
 		},
 		OpenMail: func() (*mail.Store, error) { return mail.Open(e.ResolveDir(mail.DirKey, mail.DefaultDir, dir)) },
 		CA: ca.Sharing(dir, func(ctx context.Context) (string, error) {

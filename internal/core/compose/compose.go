@@ -115,6 +115,9 @@ type Options struct {
 	// StaticSites makes the reverse proxy serve the static hosts: it
 	// mounts their site files and, read-only, the projects root
 	StaticSites bool
+	// Workers mounts the supervisord configuration of the workers in the
+	// PHP containers (see workers)
+	Workers bool
 }
 
 // Write writes <dataDir>/docker-compose-generated.yml and, in development
@@ -541,8 +544,10 @@ func phpService(version string, o Options) []string {
 	httpPort, httpsPort, _ := phpversions.InternalPorts(version)
 	caddy := dir("CADDY_DIR", "caddy", o.Production)
 	iniDir := "./php/" + version
+	workersDir := "./workers/php-" + version
 	if o.Production {
 		iniDir = "${PWD}/php/" + version
+		workersDir = "${PWD}/workers/php-" + version
 	}
 
 	lines := []string{
@@ -562,6 +567,11 @@ func phpService(version string, o Options) []string {
 		"    security_opt:",
 		"      - no-new-privileges:true",
 	}
+	if o.Workers {
+		// FrankenPHP is no longer the only process: an init reaps the
+		// processes supervisord leaves
+		lines = append(lines, "    init: true")
+	}
 	lines = append(lines,
 		"    environment:",
 		"      WEB_HTTP_PORT: '"+strconv.Itoa(httpPort)+"'",
@@ -580,6 +590,9 @@ func phpService(version string, o Options) []string {
 	)
 	if o.Production {
 		lines = append(lines, "      - "+iniDir+"/php-prod.ini:/usr/local/etc/php/conf.d/99-production.ini")
+	}
+	if o.Workers {
+		lines = append(lines, "      - "+workersDir+":/etc/frankenmanager/workers:ro")
 	}
 
 	// The image's own check queries the Caddy admin API, which is off: the

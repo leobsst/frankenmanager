@@ -212,6 +212,13 @@ func (e *Env) ExtraSystemPackages(phpVersion string) (packages, warning string, 
 // PdftkEnabled reports whether INSTALL_PDFTK is exactly "true".
 func (e *Env) PdftkEnabled() bool { return e.Get("INSTALL_PDFTK") == "true" }
 
+// WorkersKey turns on the workers of the PHP projects.
+const WorkersKey = "PHP_WORKERS"
+
+// WorkersEnabled reports whether PHP_WORKERS is exactly "true": the PHP
+// images have supervisord, which runs the workers.
+func (e *Env) WorkersEnabled() bool { return e.Get(WorkersKey) == "true" }
+
 // IsProduction reports whether APP_ENV is "prod" or "production".
 func (e *Env) IsProduction() bool {
 	appEnv := e.Get("APP_ENV")

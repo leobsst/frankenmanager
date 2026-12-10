@@ -19,6 +19,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/settings"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/workers"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -34,6 +35,8 @@ type Workspace struct {
 	// Buckets returns the S3 service, an error when S3 is disabled or does
 	// not answer
 	Buckets func(ctx context.Context) (*buckets.Service, error)
+	// Workers returns the workers service
+	Workers func() (*workers.Service, error)
 	// OpenMail opens the messages of the mail server (MAIL_DIR)
 	OpenMail func() (*mail.Store, error)
 	// CA shares the root CA on the LAN
@@ -167,6 +170,11 @@ func (s *Server) routeTable() []route {
 		{"GET /api/v1/mail/messages/{id}/attachments/{index}", s.attachment},
 		{"POST /api/v1/mail/messages/{id}/resend", s.resendMessage},
 		{"POST /api/v1/mail/send", s.sendMessage},
+		{"GET /api/v1/workers", s.listWorkers},
+		{"POST /api/v1/workers", s.createWorker},
+		{"PUT /api/v1/workers/{id}", s.updateWorker},
+		{"POST /api/v1/workers/delete", s.deleteWorkers},
+		{"POST /api/v1/workers/{id}/{action}", s.workerAction},
 		{"GET /api/v1/s3/keys", s.listKeys},
 		{"POST /api/v1/s3/keys", s.createKey},
 		{"GET /api/v1/s3/keys/{id}", s.showKey},
