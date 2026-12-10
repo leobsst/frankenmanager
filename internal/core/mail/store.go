@@ -70,6 +70,16 @@ var schema = []string{
 		PRIMARY KEY (message_id, address)
 	)`,
 	`CREATE INDEX IF NOT EXISTS recipients_address ON recipients(address)`,
+	// The UIDs of the IMAP server: in the order messages arrive, never given
+	// twice (AUTOINCREMENT), as IMAP clients require
+	`CREATE TABLE IF NOT EXISTS imap_uids (
+		uid INTEGER PRIMARY KEY AUTOINCREMENT,
+		message_id TEXT NOT NULL UNIQUE REFERENCES messages(id) ON DELETE CASCADE
+	)`,
+	`CREATE TABLE IF NOT EXISTS imap_state (
+		key TEXT PRIMARY KEY,
+		value INTEGER NOT NULL
+	)`,
 }
 
 // Store is the index and the files of the messages of a MAIL_DIR.

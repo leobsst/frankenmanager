@@ -19,8 +19,10 @@ import (
 
 // Settings are what the server needs of the configuration.
 type Settings struct {
-	Enabled  bool
-	Addr     string // host:port it listens on
+	Enabled bool
+	Addr    string // host:port it listens on
+	// IMAPAddr is the host:port of the IMAP server, "" when it is off
+	IMAPAddr string
 	MaxBytes int64
 	Dir      string // MAIL_DIR, resolved
 	// CertFile and KeyFile are the certificate of Domain, offered with
@@ -31,10 +33,14 @@ type Settings struct {
 // Load returns the settings of c: mailDir is MAIL_DIR resolved, certsDir
 // the directory of the mkcert certificates of the hosts.
 func Load(c Getter, mailDir, certsDir string) Settings {
-	return Settings{
+	s := Settings{
 		Enabled: Enabled(c), Addr: Addr(c), MaxBytes: MaxBytes(c), Dir: mailDir,
 		CertFile: filepath.Join(certsDir, Domain+".pem"), KeyFile: filepath.Join(certsDir, Domain+"-key.pem"),
 	}
+	if IMAPEnabled(c) {
+		s.IMAPAddr = IMAPAddr(c)
+	}
+	return s
 }
 
 // tlsConfig returns the STARTTLS configuration, nil when the certificate

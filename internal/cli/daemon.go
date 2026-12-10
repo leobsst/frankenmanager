@@ -227,11 +227,16 @@ func (a *app) runDaemon(ctx context.Context) error {
 	}, token, port, version.Version)
 	// The dashboards show a message as soon as it is kept
 	h.mail.Saved = func(m mail.Summary) { srv.Bus.Publish("mail", map[string]string{"id": m.ID}) }
+	// And as soon as a mail client reads or deletes one
+	h.mail.Changed = func() { srv.Bus.Publish("mail", map[string]string{}) }
 	srv.MailError = h.mail.Err
 	if settings, err := mailSettings(dir); err != nil {
 		a.log.Warning(i18n.Tf("Mail server is off: %v", err))
 	} else if h.mail.Apply(settings) {
 		a.log.Info(i18n.Tf("Mail server started on %s.", settings.Addr))
+		if settings.IMAPAddr != "" {
+			a.log.Info(i18n.Tf("IMAP server started on %s.", settings.IMAPAddr))
+		}
 	}
 	srv.OpenStore = func() (*store.Store, error) { return a.openStore(dir) }
 	srv.LoadAccess = func() (daemon.AccessConfig, error) { return loadAccess(dir) }

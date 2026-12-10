@@ -446,6 +446,10 @@ func buildDefinitions() []Definition {
 			Default: static(mail.DefaultMaxSize), Validate: mail.ValidateMaxSize, Apply: ApplyLive, Service: "mail"},
 		{Key: mail.DirKey, Description: i18n.N("Messages directory of the local SMTP server (relative to the data directory, or absolute)"),
 			Default: static(mail.DefaultDir), Apply: ApplyLive, Service: "mail"},
+		{Key: mail.IMAPEnabledKey, Description: i18n.N("Also run an IMAP server at smtp.frankenmanager.test, to read the messages in a mail client (with MAIL_ENABLED only)"),
+			Default: static("false"), Values: booleans, Apply: ApplyLive, Service: "mail"},
+		{Key: mail.IMAPPortKey, Description: i18n.N("Port of the local IMAP server"),
+			Default: static(mail.DefaultIMAPPort), Validate: validatePort, Apply: ApplyLive, Service: "mail"},
 
 		{Key: "DNS_SERVER", Description: i18n.N("Run a LAN DNS server resolving every domain to this machine"),
 			Default: static("false"), Values: booleans, Apply: ApplyLive, Service: "dns"},

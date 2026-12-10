@@ -154,6 +154,9 @@ func (a *app) reportService(e *env.Env, res stack.OptionalResult) error {
 func (a *app) logMail(e *env.Env) {
 	a.log.Info(i18n.Tf("Mail server: smtp://%s:%s (also 127.0.0.1:%s), messages in the dashboard",
 		mail.Domain, mail.Port(e), mail.Port(e)))
+	if mail.IMAPEnabled(e) {
+		a.log.Info(i18n.Tf("IMAP server: imap://%s:%s, signed in as a local address (any password)", mail.Domain, mail.IMAPPort(e)))
+	}
 }
 
 // logDBAdmins shows the address of the database admin UIs that run.

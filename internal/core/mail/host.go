@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -11,13 +12,17 @@ import (
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
-// Host runs the SMTP server in this process (the daemon), and serves again
+// Host runs the SMTP server, and the IMAP server when it is on, in this
+// process (the daemon), and serves again
 // after a failure (port taken...), waiting longer each time.
 type Host struct {
 	Log io.Writer // the error output
 	// Saved is called for each message kept (the daemon tells the
 	// dashboards), may be nil
 	Saved func(Summary)
+	// Changed is called when an IMAP client marks messages read or unread,
+	// or deletes them (the daemon tells the dashboards), may be nil
+	Changed func()
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
@@ -79,8 +84,26 @@ func (h *Host) serve(ctx context.Context, s Settings) error {
 	if err != nil {
 		return err
 	}
+	if s.IMAPAddr == "" {
+		h.setErr("")
+		return serveListener(ctx, ln, st, s, h.Saved, h.Log)
+	}
+	imapLn, err := net.Listen("tcp", s.IMAPAddr)
+	if err != nil {
+		_ = ln.Close()
+		return fmt.Errorf("IMAP: %w", err)
+	}
 	h.setErr("")
-	return serveListener(ctx, ln, st, s, h.Saved, h.Log)
+	// Both serve the same messages: when one stops, the other stops too and
+	// the loop serves both again
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	errs := make(chan error, 2)
+	go func() { errs <- serveListener(ctx, ln, st, s, h.Saved, h.Log) }()
+	go func() { errs <- serveIMAP(ctx, imapLn, st, s, h.Changed, h.Log) }()
+	err = <-errs
+	cancel()
+	return errors.Join(err, <-errs)
 }
 
 func (h *Host) setErr(msg string) {

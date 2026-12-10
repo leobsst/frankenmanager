@@ -8,6 +8,11 @@
 // authentication (any user and password are accepted) and STARTTLS when the
 // certificate of the host exists. Each message is kept as an .eml file of
 // MAIL_DIR, indexed in MAIL_DIR/mail.sqlite.
+//
+// An IMAP server, off by default and only with the SMTP server
+// (MAIL_IMAP_ENABLED=true), shows the same messages to a mail client:
+// signed in as a local address (any password), its inbox and its sent
+// messages.
 package mail
 
 import (
@@ -27,12 +32,17 @@ const (
 	DirKey      = "MAIL_DIR"
 	MaxSizeKey  = "MAIL_MAX_SIZE"
 
+	IMAPEnabledKey = "MAIL_IMAP_ENABLED"
+	IMAPPortKey    = "MAIL_IMAP_PORT"
+
 	DefaultPort     = "1025"
 	DefaultListenIP = "127.0.0.1"
 	DefaultDir      = "./mail"
 	// DefaultMaxSize is the largest message accepted, in megabytes,
 	// attachments included.
 	DefaultMaxSize = "25"
+	// DefaultIMAPPort is the usual IMAP port (143) above 1024, like 1025
+	DefaultIMAPPort = "1143"
 )
 
 // Getter reads the configuration.
@@ -44,6 +54,19 @@ type Getter interface {
 func Enabled(c Getter) bool {
 	return strings.EqualFold(strings.TrimSpace(c.Get(EnabledKey)), "true")
 }
+
+// IMAPEnabled reports whether the IMAP server is on: MAIL_IMAP_ENABLED is
+// "true" and so is MAIL_ENABLED, the IMAP server showing the messages the
+// SMTP server keeps.
+func IMAPEnabled(c Getter) bool {
+	return Enabled(c) && strings.EqualFold(strings.TrimSpace(c.Get(IMAPEnabledKey)), "true")
+}
+
+// IMAPPort returns MAIL_IMAP_PORT, DefaultIMAPPort when empty.
+func IMAPPort(c Getter) string { return valueOr(c, IMAPPortKey, DefaultIMAPPort) }
+
+// IMAPAddr is the address the IMAP server listens on.
+func IMAPAddr(c Getter) string { return net.JoinHostPort(ListenIP(c), IMAPPort(c)) }
 
 // Port returns MAIL_SMTP_PORT, DefaultPort when empty.
 func Port(c Getter) string { return valueOr(c, PortKey, DefaultPort) }
