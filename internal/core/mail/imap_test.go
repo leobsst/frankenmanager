@@ -23,7 +23,7 @@ func imapClient(t *testing.T, st *Store, user string) (c *imapclient.Client, exp
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	go func() { _ = serveIMAP(ctx, ln, st, Settings{}, nil, nil); close(done) }()
+	go func() { _ = serveIMAP(ctx, ln, st, Settings{}, nil, nil, nil); close(done) }()
 	conn, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)

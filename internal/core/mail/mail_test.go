@@ -126,7 +126,7 @@ func TestServeAndDeliver(t *testing.T) {
 	defer cancel()
 	saved := make(chan Summary, 2)
 	go func() {
-		_ = serveListener(ctx, ln, st, Settings{MaxBytes: 1 << 20}, func(s Summary) { saved <- s }, nil)
+		_ = serveListener(ctx, ln, st, Settings{MaxBytes: 1 << 20}, func(s Summary) { saved <- s }, nil, nil)
 	}()
 
 	raw, err := Build(Outgoing{From: Address{Address: "app@app.test"}, To: []Address{{Address: "alice@app.test"}}, Subject: "hi", Text: "hello"}, time.Now())

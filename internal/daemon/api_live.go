@@ -193,8 +193,17 @@ func (s *Server) logs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = ws.Close() }()
-	names := r.URL.Query()["container"]
-	if len(names) == 0 {
+	// The containers, then the logs read from files (see fileLogs)
+	sources := r.URL.Query()["container"]
+	var names, files []string
+	for _, n := range sources {
+		if isFileSource(n) {
+			files = append(files, n)
+		} else {
+			names = append(names, n)
+		}
+	}
+	if len(sources) == 0 {
 		all, err := ws.Stack.Containers(r.Context())
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -209,6 +218,10 @@ func (s *Server) logs(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, err.Error())
 			return
 		}
+	}
+	var fileLogList []fileLog
+	if len(sources) == 0 || len(files) > 0 {
+		fileLogList = fileLogs(ws, files)
 	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
@@ -230,6 +243,13 @@ func (s *Server) logs(w http.ResponseWriter, r *http.Request) {
 			lw := &lineWriter{container: n, lines: lines, ctx: ctx}
 			_ = ws.Stack.Docker.FollowLogs(ctx, n, tail, lw)
 			lw.flush()
+		}()
+	}
+	for _, l := range fileLogList {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			l.follow(ctx, tail, lines)
 		}()
 	}
 

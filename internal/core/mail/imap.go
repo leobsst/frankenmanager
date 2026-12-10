@@ -89,21 +89,23 @@ func (f *imapFlags) set(uid uint32, flags []imap.Flag) {
 	}
 }
 
-// serveIMAP runs the IMAP server of st on ln until ctx is done.
-func serveIMAP(ctx context.Context, ln net.Listener, st *Store, settings Settings, changed func(), logw io.Writer) error {
+// serveIMAP runs the IMAP server of st on ln until ctx is done, reporting
+// its activity to j (may be nil).
+func serveIMAP(ctx context.Context, ln net.Listener, st *Store, settings Settings, changed func(), logw io.Writer,
+	j *Journal) error {
 	flags := &imapFlags{flags: map[uint32][]imap.Flag{}}
 	if changed == nil {
 		changed = func() {}
 	}
 	opts := &imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return &imapSession{store: st, flags: flags, changed: changed}, &imapserver.GreetingData{}, nil
+			return &imapSession{store: st, flags: flags, changed: changed, journal: j}, &imapserver.GreetingData{}, nil
 		},
 		Caps: imap.CapSet{imap.CapIMAP4rev1: {}, imap.CapMove: {}, imap.CapSpecialUse: {}, imap.CapNamespace: {}},
 		// A local server for tests: any password, in clear text too
 		InsecureAuth: true,
 		TLSConfig:    settings.tlsConfig(),
-		Logger:       imapLogger{logw},
+		Logger:       imapLogger{logw, j},
 	}
 	srv := imapserver.New(opts)
 	errs := make(chan error, 1)
@@ -119,12 +121,18 @@ func serveIMAP(ctx context.Context, ln net.Listener, st *Store, settings Setting
 	}
 }
 
-type imapLogger struct{ w io.Writer }
+// imapLogger writes the errors of the server to the error output and the
+// journal, both optional.
+type imapLogger struct {
+	w io.Writer
+	j *Journal
+}
 
 func (l imapLogger) Printf(format string, v ...any) {
 	if l.w != nil {
 		_, _ = fmt.Fprintf(l.w, time.Now().Format("2006-01-02T15:04:05")+" imap: "+format+"\n", v...)
 	}
+	l.j.Printf("imap: error: "+format, v...)
 }
 
 // imapSession is the connection of a client.
@@ -132,6 +140,7 @@ type imapSession struct {
 	store   *Store
 	flags   *imapFlags
 	changed func() // a message read, unread or deleted
+	journal *Journal
 	user    *Mailbox
 	sel     *imapSelected
 }
@@ -164,8 +173,10 @@ func (s *imapSession) Login(username, _ string) error {
 		return err
 	}
 	if !ok {
+		s.journal.Printf("imap: login refused for %s (no such address)", username)
 		return imapserver.ErrAuthFailed
 	}
+	s.journal.Printf("imap: %s logged in", username)
 	s.user = &m
 	return nil
 }

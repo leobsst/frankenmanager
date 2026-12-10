@@ -52,9 +52,11 @@ func (h *Host) Apply(s Settings) bool {
 
 func (h *Host) loop(ctx context.Context, done chan struct{}, s Settings) {
 	defer close(done)
+	j := NewJournal(s.Dir)
 	for attempt := 0; ; attempt++ {
-		err := h.serve(ctx, s)
+		err := h.serve(ctx, s, j)
 		if ctx.Err() != nil {
+			j.Printf("stopped")
 			return
 		}
 		if err == nil {
@@ -62,6 +64,7 @@ func (h *Host) loop(ctx context.Context, done chan struct{}, s Settings) {
 		}
 		h.setErr(err.Error())
 		delay := retryDelays[min(attempt, len(retryDelays)-1)]
+		j.Printf("error: server stopped (%v), retrying in %s", err, delay)
 		if h.Log != nil {
 			_, _ = fmt.Fprintf(h.Log, "%s %s\n", time.Now().Format("2006-01-02T15:04:05"),
 				i18n.Tf("Mail server stopped (%v): retrying in %s", err, delay))
@@ -74,7 +77,7 @@ func (h *Host) loop(ctx context.Context, done chan struct{}, s Settings) {
 	}
 }
 
-func (h *Host) serve(ctx context.Context, s Settings) error {
+func (h *Host) serve(ctx context.Context, s Settings, j *Journal) error {
 	st, err := Open(s.Dir)
 	if err != nil {
 		return err
@@ -86,7 +89,8 @@ func (h *Host) serve(ctx context.Context, s Settings) error {
 	}
 	if s.IMAPAddr == "" {
 		h.setErr("")
-		return serveListener(ctx, ln, st, s, h.Saved, h.Log)
+		j.Printf("smtp: listening on %s", s.Addr)
+		return serveListener(ctx, ln, st, s, h.Saved, h.Log, j)
 	}
 	imapLn, err := net.Listen("tcp", s.IMAPAddr)
 	if err != nil {
@@ -94,13 +98,14 @@ func (h *Host) serve(ctx context.Context, s Settings) error {
 		return fmt.Errorf("IMAP: %w", err)
 	}
 	h.setErr("")
+	j.Printf("smtp: listening on %s, imap on %s", s.Addr, s.IMAPAddr)
 	// Both serve the same messages: when one stops, the other stops too and
 	// the loop serves both again
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	errs := make(chan error, 2)
-	go func() { errs <- serveListener(ctx, ln, st, s, h.Saved, h.Log) }()
-	go func() { errs <- serveIMAP(ctx, imapLn, st, s, h.Changed, h.Log) }()
+	go func() { errs <- serveListener(ctx, ln, st, s, h.Saved, h.Log, j) }()
+	go func() { errs <- serveIMAP(ctx, imapLn, st, s, h.Changed, h.Log, j) }()
 	err = <-errs
 	cancel()
 	return errors.Join(err, <-errs)

@@ -379,13 +379,20 @@ paths:
         with their last `tail` lines, until the client leaves. The lines of several
         containers interleave as they come. Like `/api/v1/events`, the token may be
         passed as `access_token`, and a stream opened with a session ends with it.
+
+        Besides the containers, two logs are read from files: `mail`, the activity of
+        the mail server (`MAIL_DIR/mail.log`), and the output of the workers, one source
+        per process (`worker-<id>_<process>`, e.g. `worker-3_00`). Their lines without a
+        time of their own get the time they are read at.
       security:
         - token: []
         - tokenQuery: []
       parameters:
         - name: container
           in: query
-          description: A container of the stack, repeated; all of them when absent.
+          description: >-
+            A container of the stack, `mail`, or `worker-<id>` (every process of a worker), repeated;
+            all of them when absent.
           schema:
             type: array
             items: { type: string }

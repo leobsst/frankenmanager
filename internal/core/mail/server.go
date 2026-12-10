@@ -66,12 +66,14 @@ func Serve(ctx context.Context, st *Store, settings Settings, saved func(Summary
 	if err != nil {
 		return err
 	}
-	return serveListener(ctx, ln, st, settings, saved, logw)
+	return serveListener(ctx, ln, st, settings, saved, logw, nil)
 }
 
-// serveListener is Serve on a listener of settings.Addr, closed when done.
-func serveListener(ctx context.Context, ln net.Listener, st *Store, settings Settings, saved func(Summary), logw io.Writer) error {
-	srv := smtp.NewServer(&backend{store: st, saved: saved})
+// serveListener is Serve on a listener of settings.Addr, closed when done,
+// reporting its activity to j (may be nil).
+func serveListener(ctx context.Context, ln net.Listener, st *Store, settings Settings, saved func(Summary),
+	logw io.Writer, j *Journal) error {
+	srv := smtp.NewServer(&backend{store: st, saved: saved, journal: j})
 	srv.Domain = Domain
 	srv.MaxMessageBytes = settings.MaxBytes
 	srv.MaxRecipients = 500
@@ -80,8 +82,8 @@ func serveListener(ctx context.Context, ln net.Listener, st *Store, settings Set
 	srv.WriteTimeout = 2 * time.Minute
 	srv.EnableSMTPUTF8 = true
 	srv.TLSConfig = settings.tlsConfig()
-	if logw != nil {
-		srv.ErrorLog = logger{logw}
+	if logw != nil || j != nil {
+		srv.ErrorLog = logger{logw, j}
 	}
 	errs := make(chan error, 1)
 	go func() { errs <- srv.Serve(ln) }()
@@ -99,23 +101,34 @@ func serveListener(ctx context.Context, ln net.Listener, st *Store, settings Set
 	}
 }
 
-type logger struct{ w io.Writer }
+// logger writes the errors of the server to the error output and the
+// journal, both optional.
+type logger struct {
+	w io.Writer
+	j *Journal
+}
 
 func (l logger) Printf(format string, v ...any) {
-	_, _ = fmt.Fprintf(l.w, time.Now().Format("2006-01-02T15:04:05")+" smtp: "+format+"\n", v...)
+	if l.w != nil {
+		_, _ = fmt.Fprintf(l.w, time.Now().Format("2006-01-02T15:04:05")+" smtp: "+format+"\n", v...)
+	}
+	l.j.Printf("smtp: error: "+format, v...)
 }
 
 func (l logger) Println(v ...any) {
-	_, _ = fmt.Fprintln(l.w, append([]any{time.Now().Format("2006-01-02T15:04:05"), "smtp:"}, v...)...)
+	l.Printf("%s", strings.TrimSuffix(fmt.Sprintln(v...), "\n"))
 }
 
 type backend struct {
-	store *Store
-	saved func(Summary)
+	store   *Store
+	saved   func(Summary)
+	journal *Journal
 }
 
 func (b *backend) NewSession(c *smtp.Conn) (smtp.Session, error) {
-	return &session{backend: b, conn: c}, nil
+	s := &session{backend: b, conn: c}
+	b.journal.Printf("smtp: connection from %s", s.remote())
+	return s, nil
 }
 
 // session accepts every sender and recipient: no message leaves the
@@ -136,11 +149,11 @@ func (s *session) Auth(mech string) (sasl.Server, error) {
 	switch mech {
 	case sasl.Plain:
 		return sasl.NewPlainServer(func(identity, username, _ string) error {
-			s.user = username
+			s.authenticated(username)
 			return nil
 		}), nil
 	case sasl.Login:
-		return &loginServer{done: func(username string) { s.user = username }}, nil
+		return &loginServer{done: s.authenticated}, nil
 	}
 	return nil, smtp.ErrAuthUnknownMechanism
 }
@@ -152,6 +165,7 @@ func (s *session) Mail(from string, _ *smtp.MailOptions) error {
 
 func (s *session) Rcpt(to string, _ *smtp.RcptOptions) error {
 	if _, _, ok := strings.Cut(to, "@"); !ok {
+		s.journal.Printf("smtp: %s: recipient %s refused", s.remote(), to)
 		return &smtp.SMTPError{Code: 553, EnhancedCode: smtp.EnhancedCode{5, 1, 3}, Message: "Invalid recipient address"}
 	}
 	s.recipients = append(s.recipients, to)
@@ -173,12 +187,29 @@ func (s *session) Data(r io.Reader) error {
 	}
 	sum, err := s.store.Save(withTrace(body, env), env)
 	if err != nil {
+		s.journal.Printf("smtp: %s: message from %s not kept: %v", s.remote(), s.from, err)
 		return &smtp.SMTPError{Code: 451, EnhancedCode: smtp.EnhancedCode{4, 3, 0}, Message: "Message not kept: " + err.Error()}
 	}
+	s.journal.Printf("smtp: %s: message from <%s> to %s kept (%d bytes)", s.remote(), s.from,
+		strings.Join(s.recipients, ", "), len(body))
 	if s.saved != nil {
 		s.saved(sum)
 	}
 	return nil
+}
+
+// authenticated records the user a client logged in as.
+func (s *session) authenticated(username string) {
+	s.user = username
+	s.journal.Printf("smtp: %s: authenticated as %s", s.remote(), username)
+}
+
+// remote is the address of the client.
+func (s *session) remote() string {
+	if addr := s.conn.Conn().RemoteAddr(); addr != nil {
+		return addr.String()
+	}
+	return "?"
 }
 
 func (s *session) Reset() {
