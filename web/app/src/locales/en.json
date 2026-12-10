@@ -389,7 +389,50 @@
     "deleteEyebrow": "Destructive action",
     "deleteTitle": "Delete {name}?",
     "deleteDescription": "Object {key} will be deleted from {bucket}. This can’t be undone.",
-    "deleteConfirm": "Delete object"
+    "deleteConfirm": "Delete object",
+    "publicPolicy": "Public (policy)",
+    "publicRule": "Public (rule)",
+    "folderOpen": "Open",
+    "folderMakePublic": "Make public (rule)…",
+    "folderRemoveRule": "Remove the public rule",
+    "folderObjectsPublic": "Make its objects public (ACL)",
+    "folderObjectsPrivate": "Make its objects private (ACL)",
+    "folderPublicEyebrow": "Bucket policy",
+    "folderPublicTitle": "Make {name} public?",
+    "folderPublicDescription": "A rule of the bucket policy will let anyone read every object of {folder} without credentials, the subfolders and the files added later included.",
+    "folderPublicHint": "To make only the objects already there public, use “Make its objects public (ACL)” instead.",
+    "folderPublicConfirm": "Make public"
+  },
+  "s3Policy": {
+    "title": "Policy of {bucket}",
+    "description": "Who reads without credentials: the JSON format of AWS, for the anonymous requests.",
+    "modeList": "Rules",
+    "modeJson": "JSON",
+    "readFailed": "Couldn’t read the bucket policy",
+    "notAList": "This policy uses elements the list of rules can’t show: edit it as JSON.",
+    "unsaved": "Unsaved",
+    "active": "Active",
+    "none": "No policy",
+    "empty": "No rule: the ACL of each object decides. Add a rule, or start from a common one.",
+    "effect": "Effect",
+    "sid": "Sid",
+    "sidPlaceholder": "Sid (optional)",
+    "removeRule": "Remove the rule",
+    "actions": "Actions",
+    "actionsHelp": "Only {actions} open anything; the wildcards * and ? are allowed.",
+    "resources": "Resources",
+    "resourcesHelp": "After {prefix}: {bucket} for the bucket (listing), {bucket}/folder/* for objects.",
+    "required": "Required",
+    "addRule": "Add a rule",
+    "presets": "Common rules",
+    "presetPublicFolder": "Public folder (read)",
+    "presetListing": "Public listing of the bucket",
+    "presetDenyFolder": "Folder always private (Deny)",
+    "help": "Principal \"*\" only: the access keys stay the ones of the server. A Deny refuses the request whatever the ACLs, even in a public bucket. Condition, NotPrincipal, NotAction and NotResource are refused.",
+    "delete": "Delete the policy",
+    "confirmDelete": "Confirm deletion",
+    "format": "Format",
+    "save": "Save"
   },
   "stateBadge": {
     "online": "Online",
@@ -1079,7 +1122,8 @@
       "showSecret": "Show secret",
       "hideSecret": "Hide secret",
       "copyId": "Copy key ID",
-      "copySecret": "Copy secret"
+      "copySecret": "Copy secret",
+      "policy": "Bucket policy"
     },
     "empty": {
       "buckets": "No buckets. Create one with the form.",
@@ -1091,7 +1135,8 @@
       "public": "Public",
       "private": "Private",
       "readOnly": "Read-only",
-      "readWrite": "Read and write"
+      "readWrite": "Read and write",
+      "policy": "Policy"
     },
     "bucketForm": {
       "title": "Create a bucket",
@@ -1796,7 +1841,9 @@
       "emptyAction": "Empty {name}",
       "emptied": "{name} is empty.",
       "delete": "Deleting the bucket",
-      "deleted": "{name} and its keys were deleted."
+      "deleted": "{name} and its keys were deleted.",
+      "policy": "Saving the bucket policy",
+      "policyDelete": "Deleting the bucket policy"
     },
     "s3Key": {
       "create": "Creating the key",
@@ -1856,6 +1903,12 @@
       "deleteAction": "Delete messages",
       "deleted": "{n} message deleted. | {n} messages deleted.",
       "emptied": "The folder is empty."
+    },
+    "folder": {
+      "objectsPublic": "Making the objects of the folder public",
+      "objectsPrivate": "Making the objects of the folder private",
+      "public": "Making the folder public",
+      "private": "Removing the public rule of the folder"
     }
   },
   "errors": {

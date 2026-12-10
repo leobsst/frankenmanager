@@ -9,11 +9,12 @@ import ConfirmModal from '../shared/ConfirmModal.vue'
 import { formatBytes, formatDateTime, formatNumber } from '../../i18n'
 import { shell } from '../../lib/shell'
 import { httpUrl } from '../../lib/safeUrl'
-import { actions, bucketObjects, downloadFile, loadObjects, objectDownloadUrl, objectLink, objectPublic, state, toast, type S3Object } from '../../composables/useFm'
+import { actions, bucketObjects, downloadFile, folderPublic, loadObjects, objectDownloadUrl, objectLink, objectPublic, state, toast, type S3Object } from '../../composables/useFm'
 
 // Object browser (v0.11.0): `GET /api/v1/s3/buckets/{bucket}/objects?prefix=` (one folder at a time),
 // `PUT|GET …/object?key=` (upload, streamed download), `…/object/link` (public URL or presigned link),
-// `…/objects/delete` and `…/objects/public` (public-read or private ACL).
+// `…/objects/delete` and `…/objects/public` (public-read or private ACL, of objects or of a whole folder),
+// `…/folders/public` (the bucket policy rule of a folder, which covers the objects stored later too).
 const bucket = defineModel<string>('bucket', { required: true })
 const { t } = useI18n()
 
@@ -99,6 +100,30 @@ const expiries = computed(() => [
 const copyLink = () => { navigator.clipboard?.writeText(linkFor.value!.url); toast('info', t('s3Objects.linkCopied'), linkFor.value!.public ? t('s3Objects.linkCopiedPublic') : t('s3Objects.linkCopiedPresigned')) }
 
 const drop = ref<string | null>(null)
+// A folder made public by a rule asks first: everything stored there later is public too.
+const publicFolder = ref<string | null>(null)
+/** The visibility of a folder row: through the policy (its own rule or a broader one), the public bucket, or none. */
+function folderVisibility(folder: string) {
+  const f = folderPublic(bucket.value, folder)
+  if (f) return f.rule ? 'rule' : 'policy'
+  return b.value?.public ? 'bucket' : null
+}
+function folderMenu(r: Row): DropdownMenuItem[][] {
+  const folder = prefix.value + r.name
+  const f = folderPublic(bucket.value, folder)
+  return [
+    [
+      { label: t('s3Objects.folderOpen'), icon: 'i-lucide-folder-open', onSelect: () => { prefix.value = folder } },
+      f?.rule
+        ? { label: t('s3Objects.folderRemoveRule'), icon: 'i-lucide-lock', onSelect: () => actions.setFolderPublic(bucket.value, folder, false, prefix.value) }
+        : { label: t('s3Objects.folderMakePublic'), icon: 'i-lucide-globe', onSelect: () => { publicFolder.value = folder } },
+    ],
+    [
+      { label: t('s3Objects.folderObjectsPublic'), icon: 'i-lucide-file-check', onSelect: () => actions.setFolderObjectsPublic(bucket.value, folder, true, prefix.value) },
+      { label: t('s3Objects.folderObjectsPrivate'), icon: 'i-lucide-file-lock', onSelect: () => actions.setFolderObjectsPublic(bucket.value, folder, false, prefix.value) },
+    ],
+  ]
+}
 function menu(r: Row): DropdownMenuItem[][] {
   const o = r.obj!
   const pub = objectPublic(bucket.value, o)
@@ -164,13 +189,23 @@ async function submitUpload() {
     <template #visibility-cell="{ row }">
       <template v-if="!row.original.folder">
         <UBadge
-          v-if="objectPublic(bucket, row.original.obj!)" :label="b?.public ? t('s3Objects.publicBucket') : t('s3Objects.public')" color="warning" variant="soft"
+          v-if="objectPublic(bucket, row.original.obj!)" color="warning" variant="soft"
+          :label="b?.public ? t('s3Objects.publicBucket') : row.original.obj!.publicVia === 'policy' ? t('s3Objects.publicPolicy') : t('s3Objects.public')"
         />
         <UBadge v-else :label="t('s3Objects.private')" color="neutral" variant="soft" />
+      </template>
+      <template v-else-if="!row.original.parent && folderVisibility(prefix + row.original.name)">
+        <UBadge
+          color="warning" variant="soft"
+          :label="t({ rule: 's3Objects.publicRule', policy: 's3Objects.publicPolicy', bucket: 's3Objects.publicBucket' }[folderVisibility(prefix + row.original.name)!])"
+        />
       </template>
     </template>
     <template #actions-cell="{ row }">
       <UDropdownMenu v-if="!row.original.folder" :items="menu(row.original)" :content="{ align: 'end' }">
+        <UButton color="neutral" variant="ghost" icon="i-lucide-ellipsis" :aria-label="t('common.actions')" />
+      </UDropdownMenu>
+      <UDropdownMenu v-else-if="!row.original.parent" :items="folderMenu(row.original)" :content="{ align: 'end' }">
         <UButton color="neutral" variant="ghost" icon="i-lucide-ellipsis" :aria-label="t('common.actions')" />
       </UDropdownMenu>
     </template>
@@ -228,5 +263,15 @@ async function submitUpload() {
     :confirm="t('s3Objects.deleteConfirm')"
     @update:open="(v: boolean) => { if (!v) drop = null }"
     @confirm="actions.deleteObjects(bucket, [drop!], prefix)"
+  />
+  <ConfirmModal
+    :open="!!publicFolder"
+    :eyebrow="t('s3Objects.folderPublicEyebrow')"
+    :title="t('s3Objects.folderPublicTitle', { name: publicFolder ?? '' })"
+    :description="t('s3Objects.folderPublicDescription', { folder: `${bucket}/${publicFolder ?? ''}` })"
+    :hint="t('s3Objects.folderPublicHint')"
+    :confirm="t('s3Objects.folderPublicConfirm')"
+    @update:open="(v: boolean) => { if (!v) publicFolder = null }"
+    @confirm="actions.setFolderPublic(bucket, publicFolder!, true, prefix)"
   />
 </template>

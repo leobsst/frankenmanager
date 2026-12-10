@@ -389,7 +389,50 @@
     "deleteEyebrow": "Action destructive",
     "deleteTitle": "Supprimer {name} ?",
     "deleteDescription": "L’objet {key} sera supprimé de {bucket}. Cette action est irréversible.",
-    "deleteConfirm": "Supprimer l’objet"
+    "deleteConfirm": "Supprimer l’objet",
+    "publicPolicy": "Public (policy)",
+    "publicRule": "Public (règle)",
+    "folderOpen": "Ouvrir",
+    "folderMakePublic": "Rendre public (règle)…",
+    "folderRemoveRule": "Retirer la règle publique",
+    "folderObjectsPublic": "Rendre ses objets publics (ACL)",
+    "folderObjectsPrivate": "Rendre ses objets privés (ACL)",
+    "folderPublicEyebrow": "Policy du bucket",
+    "folderPublicTitle": "Rendre {name} public ?",
+    "folderPublicDescription": "Une règle de la policy du bucket permettra à n’importe qui de lire tous les objets de {folder} sans identifiants, sous-dossiers et fichiers ajoutés plus tard compris.",
+    "folderPublicHint": "Pour ne rendre publics que les objets déjà présents, utilisez plutôt « Rendre ses objets publics (ACL) ».",
+    "folderPublicConfirm": "Rendre public"
+  },
+  "s3Policy": {
+    "title": "Policy de {bucket}",
+    "description": "Qui lit sans identifiants : le format JSON d’AWS, pour les requêtes anonymes.",
+    "modeList": "Règles",
+    "modeJson": "JSON",
+    "readFailed": "Impossible de lire la policy du bucket",
+    "notAList": "Cette policy utilise des éléments que la liste de règles ne peut pas afficher : modifiez-la en JSON.",
+    "unsaved": "Non enregistrée",
+    "active": "Active",
+    "none": "Aucune policy",
+    "empty": "Aucune règle : l’ACL de chaque objet décide. Ajoutez une règle, ou partez d’une règle courante.",
+    "effect": "Effet",
+    "sid": "Sid",
+    "sidPlaceholder": "Sid (facultatif)",
+    "removeRule": "Retirer la règle",
+    "actions": "Actions",
+    "actionsHelp": "Seules {actions} ouvrent un accès ; les jokers * et ? sont acceptés.",
+    "resources": "Ressources",
+    "resourcesHelp": "Après {prefix} : {bucket} pour le bucket (listing), {bucket}/dossier/* pour des objets.",
+    "required": "Requis",
+    "addRule": "Ajouter une règle",
+    "presets": "Règles courantes",
+    "presetPublicFolder": "Dossier public (lecture)",
+    "presetListing": "Listing public du bucket",
+    "presetDenyFolder": "Dossier toujours privé (Deny)",
+    "help": "Principal \"*\" uniquement : les clés d’accès restent celles du serveur. Un Deny refuse la requête quelles que soient les ACL, même dans un bucket public. Condition, NotPrincipal, NotAction et NotResource sont refusés.",
+    "delete": "Supprimer la policy",
+    "confirmDelete": "Confirmer la suppression",
+    "format": "Formater",
+    "save": "Enregistrer"
   },
   "stateBadge": {
     "online": "En ligne",
@@ -1079,7 +1122,8 @@
       "showSecret": "Afficher le secret",
       "hideSecret": "Masquer le secret",
       "copyId": "Copier l’identifiant",
-      "copySecret": "Copier le secret"
+      "copySecret": "Copier le secret",
+      "policy": "Policy du bucket"
     },
     "empty": {
       "buckets": "Aucun bucket. Créez-en un avec le formulaire.",
@@ -1091,7 +1135,8 @@
       "public": "Public",
       "private": "Privé",
       "readOnly": "Lecture seule",
-      "readWrite": "Lecture et écriture"
+      "readWrite": "Lecture et écriture",
+      "policy": "Policy"
     },
     "bucketForm": {
       "title": "Créer un bucket",
@@ -1796,7 +1841,9 @@
       "emptyAction": "Vider {name}",
       "emptied": "{name} est vide.",
       "delete": "Suppression du bucket",
-      "deleted": "{name} et ses clés sont supprimés."
+      "deleted": "{name} et ses clés sont supprimés.",
+      "policy": "Enregistrement de la policy du bucket",
+      "policyDelete": "Suppression de la policy du bucket"
     },
     "s3Key": {
       "create": "Création de la clé",
@@ -1856,6 +1903,12 @@
       "deleteAction": "Supprimer des messages",
       "deleted": "{n} message supprimé. | {n} messages supprimés.",
       "emptied": "Le dossier est vide."
+    },
+    "folder": {
+      "objectsPublic": "Passage des objets du dossier en public",
+      "objectsPrivate": "Passage des objets du dossier en privé",
+      "public": "Passage du dossier en public",
+      "private": "Retrait de la règle publique du dossier"
     }
   },
   "errors": {

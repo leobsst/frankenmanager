@@ -142,7 +142,7 @@ const blank = () => ({
   dbUsers: [] as DbUser[],
   /** phpMyAdmin and pgAdmin as this device reaches them, those that run and are in its reach only. */
   adminUrls: {} as Partial<Record<'phpmyadmin' | 'pgadmin', string>>,
-  s3: { buckets: [] as S3Bucket[], keys: [] as S3Key[], objects: {} as Record<string, S3Object[]>, folders: {} as Record<string, string[]> },
+  s3: { buckets: [] as S3Bucket[], keys: [] as S3Key[], objects: {} as Record<string, S3Object[]>, folders: {} as Record<string, string[]>, publicFolders: {} as Record<string, S3PublicFolder[]> },
   /**
    * Local mail server (`GET /api/v1/mail`). `info` is read with the page; `running` and `error` with the other
    * services. `changes` counts the `mail` events of the daemon (a message kept, read, deleted…): the lists read again.
@@ -810,9 +810,12 @@ export interface RedisKey { key: string; type: string; size: string; ttl: number
 export type DbEngine = 'MariaDB' | 'MySQL' | 'PostgreSQL'
 export interface Db { name: string; engine: DbEngine; size: number; user: string }
 export interface DbUser { name: string; engine: DbEngine; host: string; database?: string }
-export interface S3Bucket { name: string; public: boolean; objects: number; publicObjects: number; size: number }
+export interface S3Bucket { name: string; public: boolean; objects: number; publicObjects: number; policy: boolean; size: number }
 export interface S3Key { id: string; name: string; bucket: string; readOnly: boolean; secret: string }
-export interface S3Object { key: string; size: number; modified: number; public: boolean; url?: string }
+/** `publicVia`: what makes it public (the public bucket, the bucket policy or its ACL). */
+export interface S3Object { key: string; size: number; modified: number; public: boolean; publicVia?: 'bucket' | 'policy' | 'acl'; url?: string }
+/** A folder everyone reads through the bucket policy: `rule` when it has its own rule (removable), else a broader statement covers it. */
+export interface S3PublicFolder { prefix: string; rule: boolean }
 export interface Session { id: string; device: string; ip: string; remote: boolean; created: number; lastSeen: number; current?: boolean }
 export interface AccessEvent { at: number; ip: string; event: string; device?: string; remote: boolean }
 
@@ -958,7 +961,7 @@ async function loadS3() {
     api.get<ApiResponse<'/api/v1/s3/keys'>>('/api/v1/s3/keys'),
   ])
   // In place: S3Page keeps a reference to state.s3.
-  state.s3.buckets = buckets.map((b) => ({ name: b.name, public: b.public, objects: b.objects, publicObjects: b.public_objects, size: Math.round((b.bytes / 1e6) * 10) / 10 }))
+  state.s3.buckets = buckets.map((b) => ({ name: b.name, public: b.public, objects: b.objects, publicObjects: b.public_objects, policy: b.policy, size: Math.round((b.bytes / 1e6) * 10) / 10 }))
   const own = keys.filter((k) => !k.global && k.grants.length)
   const secrets = await Promise.all(own.map((k) => api!.get<ApiResponse<'/api/v1/s3/keys/{id}'>>(`/api/v1/s3/keys/${k.id}`).catch(() => ({ secret: '' }))))
   state.s3.keys = own.map((k, i) => ({ id: k.id, name: k.name, bucket: k.grants[0]!.bucket, readOnly: !k.grants[0]!.write, secret: secrets[i]!.secret ?? '' }))
@@ -971,8 +974,17 @@ export async function loadObjects(bucket: string, prefix: string) {
     `/api/v1/s3/buckets/${encodeURIComponent(bucket)}/objects?prefix=${encodeURIComponent(prefix)}`)
   state.s3.objects[bucket] = [
     ...(page.folders ?? []).map((f) => ({ key: f.endsWith('/') ? f : `${f}/`, size: 0, modified: 0, public: false })),
-    ...(page.objects ?? []).map((o) => ({ key: o.key, size: o.size, modified: Date.parse(o.last_modified), public: o.public, url: o.url })),
+    ...(page.objects ?? []).map((o) => ({ key: o.key, size: o.size, modified: Date.parse(o.last_modified), public: o.public, publicVia: o.public_via, url: o.url })),
   ]
+  // The folders of the open one only: the others are read again when opened.
+  state.s3.publicFolders[bucket] = page.public_folders ?? []
+}
+/** The visibility of a folder through the bucket policy, null when the policy does not make it public. */
+export const folderPublic = (bucket: string, prefix: string) => (state.s3.publicFolders[bucket] ?? []).find((f) => f.prefix === prefix) ?? null
+/** The policy of a bucket as written (`…/policy`), '' when it has none. */
+export async function bucketPolicy(bucket: string) {
+  if (!api) throw new Error(t('errors.noInstance'))
+  return (await api.get<ApiResponse<'/api/v1/s3/buckets/{bucket}/policy'>>(`/api/v1/s3/buckets/${encodeURIComponent(bucket)}/policy`)).policy
 }
 export const bucketObjects = (bucket: string) => state.s3.objects[bucket] ?? []
 export const objectPublic = (bucket: string, o: S3Object) => !!state.s3.buckets.find((b) => b.name === bucket)?.public || o.public
@@ -1169,6 +1181,22 @@ async function setObjectsPublic(bucket: string, keys: string[], pub: boolean, pr
   await operate(t(pub ? 'store.objects.public' : 'store.objects.private', keys.length), (c) => c.post(`/api/v1/s3/buckets/${encodeURIComponent(bucket)}/objects/public`, { keys, public: pub }), pub ? 'public-read' : 'private')
   await Promise.all([loadObjects(bucket, prefix), loadS3()])
 }
+/** The ACL of every object already under `folder` (its subfolders included); `prefix` is the open folder, reloaded. */
+async function setFolderObjectsPublic(bucket: string, folder: string, pub: boolean, prefix = '') {
+  await operate(t(pub ? 'store.folder.objectsPublic' : 'store.folder.objectsPrivate'), (c) => c.post(`/api/v1/s3/buckets/${encodeURIComponent(bucket)}/objects/public`, { prefix: folder, public: pub }), pub ? 'public-read' : 'private')
+  await Promise.all([loadObjects(bucket, prefix), loadS3()])
+}
+/** The bucket policy rule that lets everyone read `folder`, the objects stored later included. */
+async function setFolderPublic(bucket: string, folder: string, pub: boolean, prefix = '') {
+  await operate(t(pub ? 'store.folder.public' : 'store.folder.private'), (c) => c.post(`/api/v1/s3/buckets/${encodeURIComponent(bucket)}/folders/public`, { prefix: folder, public: pub }), `${bucket}/${folder}`)
+  await Promise.all([loadObjects(bucket, prefix), loadS3()])
+}
+/** Replaces the bucket policy ('' deletes it): the error, null once saved. */
+async function setBucketPolicy(bucket: string, policy: string): Promise<string | null> {
+  const err = await operate(t(policy.trim() ? 'store.bucket.policy' : 'store.bucket.policyDelete'), (c) => c.put(`/api/v1/s3/buckets/${encodeURIComponent(bucket)}/policy`, { policy }), bucket)
+  await loadS3()
+  return err
+}
 
 /** `PUT /api/v1/settings/{key}`; a service key (REDIS_ENABLED…) acts as service enable|disable. */
 async function setConfig(key: string, raw: string): Promise<string | null> {
@@ -1361,7 +1389,7 @@ export const actions = {
   switchPhp, regenerateCert, setCertificate, resetCertificate, setService, savePrefs,
   addRoute, setWebsocket, checkCaddyfile, saveCaddyfile, resetCaddyfile, saveDns, restartDns, setCaShared,
   flushRedis, deleteRedisKeys, scanRedis, createDb, dropDb, createDbUser, dropDbUser,
-  createBucket, setBucketPublic, emptyBucket, deleteBucket, createS3Key, deleteS3Key, uploadObjects, deleteObjects, setObjectsPublic,
+  createBucket, setBucketPublic, emptyBucket, deleteBucket, createS3Key, deleteS3Key, uploadObjects, deleteObjects, setObjectsPublic, setFolderObjectsPublic, setFolderPublic, setBucketPolicy,
   saveMailbox, deleteMailbox, sendMail, resendMail, deleteMails,
   setConfig, resetConfig, setAccess, uploadAccessCertificate, setPassword, revokeSession,
   /** With the app, sign-in happens from the instance list. */

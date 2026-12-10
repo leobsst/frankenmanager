@@ -1,5 +1,6 @@
 import { ApiError, type Schema } from '@app/lib/api'
 import { defaultRoot, generateSiteCaddyfile, generateStaticCaddyfile, siteCaddyfilePath, validateCaddyfile } from '@app/composables/caddyfile'
+import { fromRules, toRules } from '@app/composables/s3policy'
 import { t } from '@app/i18n'
 import {
   ACCESS_LOG, ARCHIVED, BUCKETS, DATABASES, DEMO_HOSTNAME, DEMO_LAN_IP, DEMO_REMOTE_PORT, DEMO_VERSION, DNS_CLIENTS, HOSTS,
@@ -140,7 +141,7 @@ function hostSystem(): Schema<'HostSystem'> {
 
 function bucketInfo(b: DemoBucket): Schema<'Bucket'> {
   return {
-    name: b.name, public: b.public, objects: b.objects.length, public_objects: b.objects.filter((o) => b.public || o.public).length,
+    name: b.name, public: b.public, objects: b.objects.length, public_objects: b.objects.filter((o) => b.public || o.public).length, policy: !!b.policy,
     bytes: b.objects.reduce((a, o) => a + o.size, 0), keys: world.keys.filter((k) => k.grants.some((g) => g.bucket === b.name)).length,
     url: `https://${b.name}.s3.frankenmanager.test`,
   }
@@ -379,14 +380,21 @@ function get(path: string, q: URLSearchParams): unknown {
     const prefix = q.get('prefix') ?? ''
     const inside = b.objects.filter((o) => o.key.startsWith(prefix))
     const folders = [...new Set(inside.map((o) => o.key.slice(prefix.length)).filter((k) => k.includes('/')).map((k) => `${prefix}${k.split('/')[0]}/`))]
+    const rule = (folder: string) => folderRule(b, folder)
     return {
       bucket: b.name, prefix, folders,
-      objects: inside.filter((o) => !o.key.slice(prefix.length).includes('/')).map((o) => ({
-        key: o.key, size: o.size, last_modified: new Date(o.modified).toISOString(), etag: `"${o.key.length.toString(16)}${o.size.toString(16)}"`,
-        public: b.public || o.public, url: b.public || o.public ? `https://${b.name}.s3.frankenmanager.test/${o.key}` : undefined,
-      })),
+      // The demo only knows the rules of the folders themselves (`folders/public`), not the broader statements.
+      public_folders: folders.filter(rule).map((f) => ({ prefix: f, rule: true })),
+      objects: inside.filter((o) => !o.key.slice(prefix.length).includes('/')).map((o) => {
+        const via = b.public ? 'bucket' as const : folders.concat(prefix).some((f) => f && o.key.startsWith(f) && rule(f)) ? 'policy' as const : o.public ? 'acl' as const : undefined
+        return {
+          key: o.key, size: o.size, last_modified: new Date(o.modified).toISOString(), etag: `"${o.key.length.toString(16)}${o.size.toString(16)}"`,
+          public: !!via, public_via: via, url: via ? `https://${b.name}.s3.frankenmanager.test/${o.key}` : undefined,
+        }
+      }),
     }
   }
+  if ((m = /^\/api\/v1\/s3\/buckets\/([^/]+)\/policy$/.exec(path))) return { policy: bucket(m[1]!).policy ?? '' }
   if ((m = /^\/api\/v1\/s3\/buckets\/([^/]+)\/object\/link$/.exec(path))) {
     const b = bucket(m[1]!)
     const key = q.get('key') ?? ''
@@ -396,6 +404,11 @@ function get(path: string, q: URLSearchParams): unknown {
     return { url: `https://s3.frankenmanager.test/${b.name}/${key}?X-Amz-Expires=${expires}&X-Amz-Signature=demo`, public: false, expires_at: new Date(Date.now() + expires * 1000).toISOString() }
   }
   return notFound(path)
+}
+
+/** Whether the policy of a demo bucket has the rule of a folder (`folders/public`). */
+function folderRule(b: DemoBucket, folder: string) {
+  return !!toRules(b.policy ?? '')?.rules.some((r) => r.effect === 'Allow' && r.actions.includes('s3:GetObject') && r.resources.includes(`${b.name}/${folder}*`))
 }
 
 function bucket(name: string) {
@@ -650,9 +663,37 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
         return operation('db-user-drop', { ms: 700, apply: () => { server.users = server.users.filter((u) => !names.includes(u.name)) } })
     }
   }
+  if ((m = /^\/api\/v1\/s3\/buckets\/([^/]+)\/policy$/.exec(path)) && method === 'PUT') {
+    const b = bucket(m[1]!)
+    const policy = String(body.policy ?? '').trim()
+    if (policy) {
+      try { JSON.parse(policy) } catch (e) { throw new ApiError(400, `Invalid bucket policy: ${e instanceof Error ? e.message : String(e)}`) }
+    }
+    return operation('s3-bucket-policy', { ms: 500, apply: () => { b.policy = policy } })
+  }
+  if ((m = /^\/api\/v1\/s3\/buckets\/([^/]+)\/folders\/public$/.exec(path))) {
+    const b = bucket(m[1]!)
+    const folder = String(body.prefix ?? '')
+    return operation('s3-folder-public', {
+      ms: 500,
+      apply: () => {
+        const doc = toRules(b.policy ?? '') ?? (() => { throw new Error('the policy of the bucket is not a list of rules') })()
+        const resource = `${b.name}/${folder}*`
+        if (body.public) {
+          if (!folderRule(b, folder)) doc.rules.push({ sid: '', effect: 'Allow', actions: ['s3:GetObject'], resources: [resource] })
+        } else {
+          doc.rules = doc.rules
+            .map((r) => (r.effect === 'Allow' && r.actions.includes('s3:GetObject') ? { ...r, resources: r.resources.filter((x) => x !== resource) } : r))
+            .filter((r) => r.resources.length)
+        }
+        b.policy = fromRules(doc)
+      },
+    })
+  }
   if ((m = /^\/api\/v1\/s3\/buckets\/([^/]+)\/objects\/(delete|public)$/.exec(path))) {
     const b = bucket(m[1]!)
-    const keys = (body.keys ?? []) as string[]
+    // objects/public also takes a whole folder (`prefix`)
+    const keys = (body.keys ?? (body.prefix ? [body.prefix] : [])) as string[]
     const hit = (key: string) => keys.some((k) => key === k || (k.endsWith('/') && key.startsWith(k)))
     return m[2] === 'delete'
       ? operation('s3-objects-delete', { ms: 700, apply: () => { b.objects = b.objects.filter((o) => !hit(o.key)) } })

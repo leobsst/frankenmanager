@@ -13,6 +13,7 @@ import SideForm from '../../components/shared/SideForm.vue'
 import InfoBanner from '../../components/shared/InfoBanner.vue'
 import ConfirmModal from '../../components/shared/ConfirmModal.vue'
 import S3Objects from '../../components/s3/S3Objects.vue'
+import S3PolicyEditor from '../../components/s3/S3PolicyEditor.vue'
 import {
   S3_DOMAIN, actions, s3Up, serviceEnabled, state, toast, validateBucket,
   type FieldErrors, type S3Bucket, type S3Key,
@@ -101,6 +102,7 @@ function bucketMenu(b: S3Bucket): DropdownMenuItem[][] {
       b.public
         ? { label: t('s3.menu.makePrivate'), icon: 'i-lucide-lock', onSelect: () => actions.setBucketPublic(b.name, false) }
         : { label: t('s3.menu.makePublic'), icon: 'i-lucide-globe', onSelect: () => ask('public', b.name) },
+      { label: t('s3.menu.policy'), icon: 'i-lucide-file-json', onSelect: () => Object.assign(policy, { open: true, bucket: b.name }) },
       { label: t('s3.keyForm.title'), icon: 'i-lucide-key-round', onSelect: () => { tab.value = 'keys'; keyForm.bucket = b.name } },
     ],
     [
@@ -109,6 +111,9 @@ function bucketMenu(b: S3Bucket): DropdownMenuItem[][] {
     ],
   ]
 }
+
+// Bucket policy editor (as JSON text or as a list of rules), from the menu of a bucket.
+const policy = reactive({ open: false, bucket: '' })
 
 const bucketForm = reactive({ name: '', public: false })
 const bucketError = ref<string>()
@@ -301,10 +306,14 @@ const INTEGRATIONS = computed<Integration[]>(() => {
           />
         </template>
         <template #visibility-cell="{ row }">
-          <UBadge v-if="row.original.public" :label="t('s3.badges.public')" color="warning" variant="soft" />
-          <span v-else class="inline-flex flex-wrap items-center gap-1.5">
-            <UBadge :label="t('s3.badges.private')" color="neutral" variant="soft" />
-            <span v-if="row.original.publicObjects" class="text-[11px]">{{ t('s3.publicObjects', { n: formatNumber(row.original.publicObjects) }, row.original.publicObjects) }}</span>
+          <span class="inline-flex flex-wrap items-center gap-1.5">
+            <UBadge v-if="row.original.public" :label="t('s3.badges.public')" color="warning" variant="soft" />
+            <UBadge v-else :label="t('s3.badges.private')" color="neutral" variant="soft" />
+            <UButton
+              v-if="row.original.policy" :label="t('s3.badges.policy')" color="primary" variant="soft" size="xs" icon="i-lucide-file-json"
+              @click.stop="Object.assign(policy, { open: true, bucket: row.original.name })"
+            />
+            <span v-if="!row.original.public && row.original.publicObjects" class="text-[11px]">{{ t('s3.publicObjects', { n: formatNumber(row.original.publicObjects) }, row.original.publicObjects) }}</span>
           </span>
         </template>
         <template #keys-cell="{ row }">{{ keysOf(row.original.name) }}</template>
@@ -417,6 +426,8 @@ const INTEGRATIONS = computed<Integration[]>(() => {
   </TwoColumns>
 
   <InfoBanner>{{ t('s3.banner.enabled') }}</InfoBanner>
+
+  <S3PolicyEditor v-model:open="policy.open" :bucket="policy.bucket" />
 
   <ConfirmModal
     v-model:open="confirm.open"

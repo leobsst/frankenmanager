@@ -2584,7 +2584,7 @@ export interface paths {
         put?: never;
         /**
          * Make objects public-read or private (ACL)
-         * @description Operation `s3.objects.public`, no result.
+         * @description Operation `s3.objects.public`: the `keys`, or every object under `prefix` (the subfolders included; the result is then `{"changed": <count>}`). The objects stored there later keep their own ACL: see `folders/public` for a rule that covers them too.
          */
         post: {
             parameters: {
@@ -2597,13 +2597,112 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ObjectsRequest"];
+                    "application/json": components["schemas"]["ObjectsPublicRequest"];
                 };
             };
             responses: {
                 202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/s3/buckets/{bucket}/folders/public": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a folder public or private (bucket policy rule)
+         * @description Operation `s3.folders.public`, no result. Public adds to the bucket policy an Allow of `s3:GetObject` to everyone on `arn:aws:s3:::<bucket>/<prefix>*`: the objects stored later are public too. Private removes that resource from the policy (a broader statement, the ACL of an object or a public bucket may still make objects public).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    bucket: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FolderPublicRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/s3/buckets/{bucket}/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The bucket policy, as written */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    bucket: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The policy, `""` when the bucket has none. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BucketPolicy"];
+                    };
+                };
+            };
+        };
+        /**
+         * Replace the bucket policy, or delete it
+         * @description Operation `s3.buckets.policy`, no result. The JSON format of AWS, for the anonymous requests only: `Effect` Allow or Deny, `Principal` `"*"`, `Action` and `Resource` with the `*` and `?` wildcards (only `s3:GetObject` and `s3:ListBucket` open anything). A Deny refuses the request whatever the ACLs and a public bucket. `Condition`, `NotPrincipal`, `NotAction`, `NotResource` and other principals are refused. A blank policy deletes it.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    bucket: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BucketPolicy"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4300,6 +4399,8 @@ export interface components {
             objects: number;
             /** @description Objects stored public-read, -1 for a public bucket (all). */
             public_objects: number;
+            /** @description It has a bucket policy. */
+            policy: boolean;
             /** Format: int64 */
             bytes: number;
             /** @description Its own keys */
@@ -4418,8 +4519,13 @@ export interface components {
             /** Format: date-time */
             last_modified: string;
             etag: string;
-            /** @description Readable by everyone (its ACL */
+            /** @description Readable by everyone (its ACL, the bucket policy, or a public bucket). */
             public: boolean;
+            /**
+             * @description What makes it public, public objects only (a Deny of the policy wins over the others).
+             * @enum {string}
+             */
+            public_via?: "bucket" | "policy" | "acl";
             /** @description Where everyone reads it */
             url?: string;
         };
@@ -4427,6 +4533,8 @@ export interface components {
             bucket: string;
             prefix: string;
             folders: string[];
+            /** @description The folders whose objects everyone reads through the bucket policy. */
+            public_folders: components["schemas"]["PublicFolder"][];
             objects: components["schemas"]["ObjectInfo"][];
             next_token?: string;
         };
@@ -4443,6 +4551,27 @@ export interface components {
             keys: string[];
             /** @description objects/public: public-read, or private. */
             public?: boolean;
+        };
+        ObjectsPublicRequest: {
+            keys?: string[];
+            /** @description Every object under this folder (ending with /), instead of keys. */
+            prefix?: string;
+            /** @description public-read, or private. */
+            public?: boolean;
+        };
+        FolderPublicRequest: {
+            /** @description The folder */
+            prefix: string;
+            public?: boolean;
+        };
+        PublicFolder: {
+            prefix: string;
+            /** @description It has its own rule (folders/public removes it); false: a broader statement covers it. */
+            rule: boolean;
+        };
+        BucketPolicy: {
+            /** @description The policy JSON, "" for none. */
+            policy: string;
         };
         AuthState: {
             /** @enum {string} */

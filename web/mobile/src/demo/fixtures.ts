@@ -161,7 +161,8 @@ export const DATABASES = (): Schema<'DatabasesState'>['servers'] => [
 ]
 
 export interface DemoObject { key: string; size: number; modified: number; public: boolean }
-export interface DemoBucket { name: string; public: boolean; objects: DemoObject[] }
+/** `policy`: the bucket policy as written, '' for none. */
+export interface DemoBucket { name: string; public: boolean; objects: DemoObject[]; policy?: string }
 
 export const BUCKETS = (): DemoBucket[] => {
   const now = Date.now()
