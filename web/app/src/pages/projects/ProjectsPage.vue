@@ -11,6 +11,7 @@ import StateBadge from '../../components/shared/StateBadge.vue'
 import SideForm from '../../components/shared/SideForm.vue'
 import InfoBanner from '../../components/shared/InfoBanner.vue'
 import DomainActions from '../../components/projects/DomainActions.vue'
+import WorkersPanel from '../../components/projects/WorkersPanel.vue'
 import { focusField } from '../../composables/focus'
 import { defaultRoot } from '../../composables/caddyfile'
 import type { DropdownMenuItem } from '@nuxt/ui'
@@ -23,7 +24,9 @@ const { t } = useI18n()
 const plural = (key: string, n: number) => t(key, { n: formatNumber(n) }, n)
 
 const tab = ref('active')
-const tabs = computed(() => [{ label: t('projects.tabs.active'), value: 'active' }, { label: t('projects.tabs.archived'), value: 'archived' }])
+const tabs = computed(() => [
+  { label: t('projects.tabs.active'), value: 'active' }, { label: t('projects.tabs.archived'), value: 'archived' }, { label: t('projects.tabs.workers'), value: 'workers' },
+])
 
 // Nothing filled in in advance (examples as placeholders), except the PHP version: the one of the configuration.
 const form = reactive({ name: '', type: 'php' as NewProject['type'], root: '', php: defaultPhp(), spa: false, alias: '', ssl: true })
@@ -96,7 +99,8 @@ const columns = computed<TableColumn<Domain>[]>(() => [
   <MiniStats :items="stats" />
   <PageTabs v-model="tab" :items="tabs" />
 
-  <TwoColumns>
+  <WorkersPanel v-if="tab === 'workers'" />
+  <TwoColumns v-else>
     <ResourceTable
       storage-key="projects"
       :title="tab === 'active' ? t('projects.table.active') : t('projects.table.archived')"
@@ -151,7 +155,8 @@ const columns = computed<TableColumn<Domain>[]>(() => [
     </SideForm>
   </TwoColumns>
 
-  <InfoBanner v-if="tab === 'archived'">
+  <template v-if="tab === 'workers'" />
+  <InfoBanner v-else-if="tab === 'archived'">
     <i18n-t keypath="projects.banner.archived" tag="span" scope="global">
       <template #command>{{ archived[0] ? `frankenmanager ${restoreCommand(archived[0])}` : 'restore-host --php <version>' }}</template>
       <template #flag><span class="font-mono">--static</span></template>

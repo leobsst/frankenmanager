@@ -148,6 +148,8 @@ const blank = () => ({
    * services. `changes` counts the `mail` events of the daemon (a message kept, read, deleted…): the lists read again.
    */
   mail: { running: false, error: '', info: null as MailInfo | null, changes: 0 },
+  /** Workers of the PHP projects (`GET /api/v1/workers`): `enabled` is PHP_WORKERS, `projects` the PHP domains. */
+  workers: { enabled: false, list: [] as Worker[], projects: [] as WorkerProject[] },
   access: { sessions: [] as Session[], log: [] as AccessEvent[], passwordSet: false, remoteActive: false, remoteUrl: '', remoteUrls: [] as string[] },
   /** Site Caddyfiles read by the editor (`GET /api/v1/hosts/{name}/caddyfile`). */
   siteFiles: {} as Record<string, { path: string; content: string; template: string; modified: boolean }>,
@@ -388,7 +390,14 @@ let logSeq = 0
 /** Last timestamp read per container: a reopened stream sends back its last lines, already displayed. */
 let lastLogAt: Record<string, string> = {}
 
+/** Source of a log line: a container, the mail server (`mail`), or a worker process (`worker-<id>_<process>`). */
 const sourceOf = (name: string) => {
+  if (name === 'mail') return t('logs.sources.mail')
+  const worker = /^worker-(\d+)_\d+$/.exec(name)
+  if (worker) {
+    const w = state.workers.list.find((x) => x.id === Number(worker[1]))
+    return w ? `${w.domain} · ${w.name}` : t('logs.sources.worker', { id: worker[1] })
+  }
   const c = state.containers.find((x) => x.id === name)
   return !c ? name : c.kind === 'php' ? `PHP ${c.php}` : c.kind === 'caddy' ? 'Caddy' : c.label
 }
@@ -512,7 +521,10 @@ let logsReadyTimer: ReturnType<typeof setTimeout> | undefined
 function openLogs() {
   logStream?.close()
   clearTimeout(logsReadyTimer)
-  if (!api || state.stack !== 'running') { state.logsReady = true; return }
+  // The mail server runs with the daemon, the stack stopped too
+  if (!api || (state.stack !== 'running' && !state.mail.running)) { state.logsReady = true; return }
+  // The names of the workers, for the sources of their lines
+  if (state.config.PHP_WORKERS === 'true') void loadWorkers().catch(() => {})
   logStream = api.stream('/api/v1/logs', { tail: '30' })
   // The last lines come at once; a quiet stack sends none: the lists stop waiting after a moment.
   logsReadyTimer = setTimeout(() => { state.logsReady = true }, 2500)
@@ -857,7 +869,7 @@ const GROUPS: [RegExp, ConfigSection][] = [
   [/^(REDIS_ENABLED|SOKETI_ENABLED|S3_ENABLED|MAIL_ENABLED|DNS_SERVER|PMA_ENABLED|PGADMIN_ENABLED)$/, 'services'],
   [/^(DB_|MARIADB_|MYSQL_|POSTGRES_|PMA_|PGADMIN_)/, 'databases'], [/^REDIS_/, 'redis'], [/^SOKETI_/, 'websocket'],
   [/^S3_/, 's3'], [/^MAIL_/, 'mail'], [/^DNS_/, 'dns'], [/^(DASHBOARD_|DAEMON_)/, 'dashboard'], [/^WEB_/, 'web'],
-  [/^(PHP_IMAGE|INSTALL_|EXTRA_)/, 'phpImages'],
+  [/^(PHP_IMAGE|PHP_WORKERS|INSTALL_|EXTRA_)/, 'phpImages'],
 ]
 /** Settings from the daemon registry: their description and possible values come from it. */
 export const CONFIG_DEFS = reactive<ConfigDef[]>([])
@@ -887,6 +899,7 @@ export async function loadPage(name: string) {
     dns: loadDns, ssl: refreshExtras, redis: loadRedis, databases: loadDatabases, s3: loadS3, access: loadAccess, overview: loadDatabases,
     mail: loadMail,
     machine: loadSystem,
+    projects: loadWorkers,
   }
   const failed = await loaders[name]?.().then(() => null, (e: unknown) => e)
   if (failed instanceof ApiError && failed.status === 0) {
@@ -1198,6 +1211,37 @@ async function setBucketPolicy(bucket: string, policy: string): Promise<string |
   return err
 }
 
+// ---------- Workers (supervisord in the PHP containers, PHP_WORKERS) ----------
+export type Worker = Schema<'Worker'>
+export type WorkerProject = Schema<'WorkerProject'>
+export type WorkerInput = Schema<'WorkerRequest'>
+export type WorkerAction = 'start' | 'stop' | 'restart'
+export const WORKER_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/
+
+async function loadWorkers() {
+  if (!api) return
+  const r = await api.get<ApiResponse<'/api/v1/workers'>>('/api/v1/workers')
+  // In place: the pages keep a reference to state.workers.
+  Object.assign(state.workers, { enabled: r.enabled, list: r.workers, projects: r.projects })
+}
+/** Creates a worker (no id) or replaces one: the PHP container of its domain reloads its workers. */
+async function saveWorker(w: WorkerInput, id?: number): Promise<string | null> {
+  const err = await operate(t(id ? 'store.worker.save' : 'store.worker.create'),
+    (c) => (id ? c.put(`/api/v1/workers/${id}`, w) : c.post('/api/v1/workers', w)), w.name)
+  await loadWorkers().catch(() => {})
+  return err
+}
+async function deleteWorker(w: Worker): Promise<string | null> {
+  const err = await operate(t('store.worker.delete'), (c) => c.post('/api/v1/workers/delete', { ids: [w.id] }), w.name)
+  await loadWorkers().catch(() => {})
+  return err
+}
+async function workerAction(w: Worker, action: WorkerAction): Promise<string | null> {
+  const err = await operate(t(`store.worker.${action}`), (c) => c.post(`/api/v1/workers/${w.id}/${action}`, {}), w.name)
+  await loadWorkers().catch(() => {})
+  return err
+}
+
 /** `PUT /api/v1/settings/{key}`; a service key (REDIS_ENABLED…) acts as service enable|disable. */
 async function setConfig(key: string, raw: string): Promise<string | null> {
   const def = CONFIG_DEFS.find((d) => d.key === key)
@@ -1391,6 +1435,7 @@ export const actions = {
   flushRedis, deleteRedisKeys, scanRedis, createDb, dropDb, createDbUser, dropDbUser,
   createBucket, setBucketPublic, emptyBucket, deleteBucket, createS3Key, deleteS3Key, uploadObjects, deleteObjects, setObjectsPublic, setFolderObjectsPublic, setFolderPublic, setBucketPolicy,
   saveMailbox, deleteMailbox, sendMail, resendMail, deleteMails,
+  loadWorkers, saveWorker, deleteWorker, workerAction,
   setConfig, resetConfig, setAccess, uploadAccessCertificate, setPassword, revokeSession,
   /** With the app, sign-in happens from the instance list. */
   signIn: async (_password: string): Promise<string | null> => null,

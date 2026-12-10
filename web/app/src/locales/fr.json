@@ -575,7 +575,8 @@
     "add": "Ajouter un projet",
     "tabs": {
       "active": "Domaines actifs",
-      "archived": "Archives"
+      "archived": "Archives",
+      "workers": "Workers"
     },
     "types": {
       "php": "Projet PHP",
@@ -631,6 +632,73 @@
       "archived": "Restaurez un projet PHP avec la version de votre choix ({command}), un site statique avec {flag} : son dossier servi et son repli SPA sont relus dans son Caddyfile.",
       "deprecated": "PHP {versions} est déprécié. Passez {domains} à une version plus récente.",
       "upToDate": "Toutes vos versions PHP sont à jour."
+    }
+  },
+  "workers": {
+    "processesCount": "{running}/{n} actifs",
+    "states": {
+      "running": "Actif",
+      "partial": "Partiel",
+      "starting": "Démarrage",
+      "stopped": "Arrêté",
+      "error": "Erreur",
+      "pending": "En attente",
+      "unavailable": "Indisponible",
+      "disabled": "Désactivé"
+    },
+    "columns": {
+      "name": "Worker",
+      "processes": "Processus"
+    },
+    "table": {
+      "title": "Workers",
+      "empty": "Aucun worker pour l’instant : ajoutez-en un avec le formulaire.",
+      "noProject": "Ajoutez d’abord un projet PHP : un worker tourne dans le conteneur de son domaine."
+    },
+    "actions": {
+      "start": "Démarrer",
+      "stop": "Arrêter",
+      "restart": "Redémarrer",
+      "edit": "Modifier",
+      "delete": "Supprimer"
+    },
+    "form": {
+      "title": "Nouveau worker",
+      "titleEdit": "Modifier {name}",
+      "description": "Une commande de longue durée d’un projet PHP (file d’attente, planificateur…), lancée par supervisord dans le conteneur PHP de son domaine, avec l’utilisateur du conteneur.",
+      "hint": "Sa sortie est dans les journaux, et dans {dir}.",
+      "project": "Projet",
+      "projectPlaceholder": "Choisissez un projet PHP",
+      "name": "Nom",
+      "nameHelp": "Unique dans le projet : lettres minuscules, chiffres, - et _.",
+      "command": "Commande",
+      "directory": "Dossier de travail",
+      "directoryHelp": "Relatif à {root}. Vide : le dossier du projet.",
+      "projectsRoot": "(racine des projets)",
+      "processes": "Processus",
+      "autostart": "Démarrage automatique",
+      "autostartHelp": "Démarre avec le conteneur PHP.",
+      "autorestart": "Redémarrage automatique",
+      "autorestartHelp": "Repart quand il s’arrête ou plante.",
+      "create": "Ajouter le worker",
+      "save": "Enregistrer",
+      "domainArg": "<domaine>",
+      "nameArg": "<nom>"
+    },
+    "errors": {
+      "domain": "Choisissez un projet PHP.",
+      "name": "1 à 40 lettres minuscules, chiffres, - et _, commençant par une lettre ou un chiffre.",
+      "command": "La commande est obligatoire.",
+      "processes": "1 à {max} processus."
+    },
+    "banner": {
+      "disabled": "Les workers sont désactivés : ils peuvent être configurés mais ne tournent pas. Activez {key} dans Configuration › Images PHP, puis redémarrez la stack (les images PHP reçoivent supervisord).",
+      "enabled": "supervisord fait tourner les workers dans les conteneurs PHP : ils démarrent avec leur conteneur, et les changements s’appliquent aussitôt."
+    },
+    "delete": {
+      "eyebrow": "Supprimer un worker",
+      "title": "Supprimer {name} ?",
+      "description": "Ses processus s’arrêtent et ses journaux sont supprimés. Le projet n’est pas touché."
     }
   },
   "containers": {
@@ -1455,6 +1523,10 @@
     "exported": "Export terminé",
     "exportedLines": "{n} ligne exportée. | {n} lignes exportées.",
     "exportFailed": "Export impossible",
+    "sources": {
+      "mail": "Serveur mail",
+      "worker": "Worker {id}"
+    },
     "tabs": {
       "live": "Flux en direct",
       "history": "Historique"
@@ -1909,6 +1981,14 @@
       "objectsPrivate": "Passage des objets du dossier en privé",
       "public": "Passage du dossier en public",
       "private": "Retrait de la règle publique du dossier"
+    },
+    "worker": {
+      "create": "Création du worker",
+      "save": "Enregistrement du worker",
+      "delete": "Suppression du worker",
+      "start": "Démarrage du worker",
+      "stop": "Arrêt du worker",
+      "restart": "Redémarrage du worker"
     }
   },
   "errors": {

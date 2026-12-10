@@ -33,6 +33,7 @@ declare module 'vue' {
     UIcon: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/vue/components/Icon.vue')['default']
     UInput: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/Input.vue')['default']
     UInputMenu: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/InputMenu.vue')['default']
+    UInputTags: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/InputTags.vue')['default']
     UKbd: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/Kbd.vue')['default']
     ULink: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/vue/overrides/vue-router/Link.vue')['default']
     UModal: typeof import('./../node_modules/.pnpm/@nuxt+ui@4.12.0_a50b459873bc368f53f7678f3ff7c574/node_modules/@nuxt/ui/dist/runtime/components/Modal.vue')['default']

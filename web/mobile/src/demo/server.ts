@@ -4,7 +4,7 @@ import { fromRules, toRules } from '@app/composables/s3policy'
 import { t } from '@app/i18n'
 import {
   ACCESS_LOG, ARCHIVED, BUCKETS, DATABASES, DEMO_HOSTNAME, DEMO_LAN_IP, DEMO_REMOTE_PORT, DEMO_VERSION, DNS_CLIENTS, HOSTS,
-  LOAD, LOG_LINES, MAILBOXES, MAILS, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, type DemoBucket, type DemoMail,
+  LOAD, LOG_LINES, MAILBOXES, MAILS, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, WORKERS, type DemoBucket, type DemoMail,
 } from './fixtures'
 import { DemoEventStream } from './stream'
 import { PAIR_LINK_HOST } from '../lib/pairing'
@@ -48,6 +48,9 @@ function createWorld() {
     caddyfiles: {} as Record<string, string>,
     mailboxes: MAILBOXES(),
     mails: MAILS(),
+    workers: WORKERS(),
+    /** Workers whose processes were stopped (or never started: no autostart). */
+    stoppedWorkers: new Set(WORKERS().filter((w) => !w.autostart).map((w) => w.id)),
   }
 }
 let world = createWorld()
@@ -82,6 +85,46 @@ function containers(): Schema<'Container'>[] {
   })
 }
 const isUp = (name: string) => containers().some((c) => c.name === name && c.state === 'running')
+
+// ---------- Workers ----------
+type DemoWorker = Schema<'WorkerConfig'>
+const workersOn = () => world.settings.PHP_WORKERS === 'true'
+/** A worker with its state, as supervisord in its PHP container would tell it. */
+function workerState(w: DemoWorker): Schema<'Worker'> {
+  const state = !workersOn() ? 'disabled' : !isUp(`frankenphp-${w.php}`) ? 'unavailable' : world.stoppedWorkers.has(w.id) ? 'stopped' : 'running'
+  const procs = ['running', 'stopped'].includes(state)
+    ? Array.from({ length: w.processes }, (_, i) => ({
+      name: `worker-${w.id}_${String(i).padStart(2, '0')}`,
+      state: state === 'running' ? 'RUNNING' : 'STOPPED',
+      detail: state === 'running' ? `pid ${120 + w.id * 10 + i}, uptime 2:14:${String(10 + i).padStart(2, '0')}` : 'Not started',
+    }))
+    : []
+  return { ...w, state, procs }
+}
+function workersList(): Schema<'WorkerList'> {
+  const projects = world.hosts.filter((h) => h.kind === 'php').map((h) => ({ domain: h.name, php: h.php!, directory: (h.root ?? '').replace(/\/?public$/, '') }))
+  return { enabled: workersOn(), workers: world.workers.map(workerState), projects }
+}
+/** A worker as the form sends it, checked like the daemon does. */
+function workerOf(body: Record<string, unknown>, id: number): DemoWorker {
+  const domain = String(body.domain ?? '')
+  const host = world.hosts.find((h) => h.name === domain && h.kind === 'php')
+  if (!host) throw new Error(`'${domain}' is not a PHP domain.`)
+  const name = String(body.name ?? '')
+  if (world.workers.some((w) => w.domain === domain && w.name === name && w.id !== id)) throw new Error(`${domain} already has a worker named ${name}.`)
+  const project = (host.root ?? '').replace(/\/?public$/, '')
+  return {
+    id, domain, name, command: String(body.command ?? ''), directory: String(body.directory ?? '') || project, processes: Number(body.processes) || 1,
+    autostart: body.autostart !== false, autorestart: body.autorestart !== false, php: host.php!,
+  }
+}
+/** The log sources read from files by the daemon: up with the mail server, or with a running worker. */
+function fileSourceUp(source: string) {
+  if (source === 'mail') return enabled('mail')
+  const m = /^worker-(\d+)_(\d+)$/.exec(source)
+  const w = m && world.workers.find((x) => x.id === Number(m[1]))
+  return !!w && Number(m![2]) < w.processes && workerState(w).state === 'running'
+}
 
 const jitter = (base: number, spread: number) => Math.max(0.1, base + (Math.random() * 2 - 1) * spread)
 
@@ -174,7 +217,7 @@ function log(container: string, line: string, at = new Date()) {
 }
 
 function randomLine(): [string, string] | null {
-  const live = Object.keys(LOG_LINES).filter(isUp)
+  const live = Object.keys(LOG_LINES).filter((c) => isUp(c) || fileSourceUp(c))
   if (!live.length) return null
   const c = live[Math.floor(Math.random() * live.length)]!
   const lines = LOG_LINES[c]!
@@ -341,6 +384,7 @@ function get(path: string, q: URLSearchParams): unknown {
     case '/api/v1/mail': return mailInfo()
     case '/api/v1/mail/server': return { enabled: enabled('mail'), running: enabled('mail') }
     case '/api/v1/mail/messages': return mailPage(q)
+    case '/api/v1/workers': return workersList()
     case '/api/v1/certificates':
       // Nothing is read in the demo: every provided certificate looks the same.
       return Object.entries(world.certificates).map(([host, c]) => ({ host, ...c, issuer: 'Demo CA', names: [host], expires: new Date(Date.now() + 90 * 86_400_000).toISOString() }))
@@ -548,6 +592,19 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
           world.mailboxes.push({ id: Math.max(0, ...world.mailboxes.map((b) => b.id)) + 1, address, name: String(body.name ?? ''), aliases: (body.aliases ?? []) as string[], inbox: 0, unread: 0, sent: 0 })
         },
       })
+    case 'POST /api/v1/workers':
+      return operation('workers.create', {
+        ms: 700,
+        apply: () => {
+          const w = workerOf(body, Math.max(0, ...world.workers.map((x) => x.id)) + 1)
+          world.workers.push(w)
+          if (!w.autostart) world.stoppedWorkers.add(w.id)
+        },
+      })
+    case 'POST /api/v1/workers/delete': {
+      const ids = (body.ids ?? []) as number[]
+      return operation('workers.delete', { ms: 500, apply: () => { world.workers = world.workers.filter((w) => !ids.includes(w.id)) } })
+    }
     case 'POST /api/v1/mail/mailboxes/delete':
       return operation('mail.mailboxes.delete', { ms: 400, apply: () => { world.mailboxes = world.mailboxes.filter((b) => !(body.ids as number[]).includes(b.id)) } })
     case 'POST /api/v1/mail/send':
@@ -627,6 +684,22 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
     const name = m[1] as ServiceName
     if (!SERVICE_KEYS[name]) notFound(path)
     return operation(`service ${body.enabled ? 'enable' : 'disable'} ${name}`, { ms: 2_000, apply: () => { world.settings[SERVICE_KEYS[name]] = String(!!body.enabled) } })
+  }
+  if ((m = /^\/api\/v1\/workers\/(\d+)$/.exec(path)) && method === 'PUT') {
+    const w = world.workers.find((x) => x.id === Number(m![1])) ?? notFound(path)
+    return operation('workers.update', { ms: 700, apply: () => Object.assign(w, workerOf(body, w.id)) })
+  }
+  if ((m = /^\/api\/v1\/workers\/(\d+)\/(start|stop|restart)$/.exec(path)) && method === 'POST') {
+    const w = world.workers.find((x) => x.id === Number(m![1])) ?? notFound(path)
+    const action = m[2]!
+    return operation(`workers.${action}`, {
+      ms: 600,
+      apply: () => {
+        if (workerState(w).state === 'disabled') throw new Error('The workers are off: turn PHP_WORKERS on in the settings.')
+        if (action === 'stop') world.stoppedWorkers.add(w.id)
+        else world.stoppedWorkers.delete(w.id)
+      },
+    })
   }
   if ((m = /^\/api\/v1\/mail\/mailboxes\/(\d+)$/.exec(path)) && method === 'PUT') {
     const b = world.mailboxes.find((x) => x.id === Number(m![1])) ?? notFound(path)

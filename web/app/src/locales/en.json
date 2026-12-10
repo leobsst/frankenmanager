@@ -575,7 +575,8 @@
     "add": "Add a project",
     "tabs": {
       "active": "Active domains",
-      "archived": "Archive"
+      "archived": "Archive",
+      "workers": "Workers"
     },
     "types": {
       "php": "PHP project",
@@ -631,6 +632,73 @@
       "archived": "Restore a PHP project with the version of your choice ({command}), or a static site with {flag}: its served folder and SPA fallback are read back from its Caddyfile.",
       "deprecated": "PHP {versions} is deprecated. Move {domains} to a newer version.",
       "upToDate": "All your PHP versions are up to date."
+    }
+  },
+  "workers": {
+    "processesCount": "{running}/{n} running",
+    "states": {
+      "running": "Running",
+      "partial": "Partial",
+      "starting": "Starting",
+      "stopped": "Stopped",
+      "error": "Error",
+      "pending": "Pending",
+      "unavailable": "Unavailable",
+      "disabled": "Disabled"
+    },
+    "columns": {
+      "name": "Worker",
+      "processes": "Processes"
+    },
+    "table": {
+      "title": "Workers",
+      "empty": "No worker yet: add one with the form.",
+      "noProject": "Add a PHP project first: a worker runs in the container of its domain."
+    },
+    "actions": {
+      "start": "Start",
+      "stop": "Stop",
+      "restart": "Restart",
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "form": {
+      "title": "New worker",
+      "titleEdit": "Edit {name}",
+      "description": "A long-running command of a PHP project (queue, scheduler…), run by supervisord in the PHP container of its domain, as the user of the container.",
+      "hint": "Its output is in the logs, and in {dir}.",
+      "project": "Project",
+      "projectPlaceholder": "Pick a PHP project",
+      "name": "Name",
+      "nameHelp": "Unique in the project: lowercase letters, digits, - and _.",
+      "command": "Command",
+      "directory": "Working directory",
+      "directoryHelp": "Relative to {root}. Empty: the folder of the project.",
+      "projectsRoot": "(projects root)",
+      "processes": "Processes",
+      "autostart": "Autostart",
+      "autostartHelp": "Starts with the PHP container.",
+      "autorestart": "Autorestart",
+      "autorestartHelp": "Starts again when it exits or crashes.",
+      "create": "Add the worker",
+      "save": "Save",
+      "domainArg": "<domain>",
+      "nameArg": "<name>"
+    },
+    "errors": {
+      "domain": "Pick a PHP project.",
+      "name": "1 to 40 lowercase letters, digits, - and _, starting with a letter or digit.",
+      "command": "The command is required.",
+      "processes": "1 to {max} processes."
+    },
+    "banner": {
+      "disabled": "The workers are off: they can be configured but do not run. Turn {key} on in Configuration › PHP images, then restart the stack (the PHP images get supervisord).",
+      "enabled": "supervisord runs the workers in the PHP containers: they start with their container, and the changes apply at once."
+    },
+    "delete": {
+      "eyebrow": "Delete a worker",
+      "title": "Delete {name}?",
+      "description": "Its processes stop and its logs are deleted. The project is not touched."
     }
   },
   "containers": {
@@ -1455,6 +1523,10 @@
     "exported": "Export complete",
     "exportedLines": "{n} line exported. | {n} lines exported.",
     "exportFailed": "Export failed",
+    "sources": {
+      "mail": "Mail server",
+      "worker": "Worker {id}"
+    },
     "tabs": {
       "live": "Live stream",
       "history": "History"
@@ -1909,6 +1981,14 @@
       "objectsPrivate": "Making the objects of the folder private",
       "public": "Making the folder public",
       "private": "Removing the public rule of the folder"
+    },
+    "worker": {
+      "create": "Creating the worker",
+      "save": "Saving the worker",
+      "delete": "Deleting the worker",
+      "start": "Starting the worker",
+      "stop": "Stopping the worker",
+      "restart": "Restarting the worker"
     }
   },
   "errors": {

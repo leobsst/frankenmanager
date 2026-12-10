@@ -88,6 +88,7 @@ const ROWS: Row[] = [
   ['DNS_UPSTREAM', '1.1.1.1 9.9.9.9', '1.1.1.1 8.8.8.8', 'Space-separated resolvers for the other queries', undefined, false, 'restart_dns'],
   ['PHP_IMAGE_DISTRO', 'alpine', 'alpine', 'Base distribution of the PHP images', ['alpine', 'trixie'], false, 'rebuild'],
   ['INSTALL_PDFTK', 'false', 'false', 'Install pdftk in the PHP images (adds a Java runtime, ~200 MB)', B, false, 'rebuild'],
+  ['PHP_WORKERS', 'true', 'false', 'Run the workers of the PHP projects (installs supervisord in the PHP images)', B, false, 'rebuild'],
   ['EXTRA_APK_PACKAGES', 'imagemagick', '', 'Extra Alpine packages of every PHP image, space-separated', undefined, false, 'rebuild'],
 ]
 
@@ -249,4 +250,26 @@ export const LOG_LINES: Record<string, string[]> = {
   franken_postgresql: ['LOG: checkpoint starting: time', 'LOG: checkpoint complete: wrote 42 buffers (0.3%)'],
   franken_s3: ['INFO garage_api: PUT media/chat/media/42/photo.jpg 200', 'INFO garage_block: resync queue empty'],
   franken_s3_gateway: ['GET docs-site/index.html 200 (public-read)'],
+  // Read from files by the daemon: the mail server and the worker processes (see FILE_SOURCES)
+  mail: [
+    'smtp: connection from 127.0.0.1:52144',
+    'smtp: 127.0.0.1:52144: message from <orders@shop.test> to alice@shop.test kept (14210 bytes)',
+    'imap: alice@shop.test logged in',
+  ],
+  'worker-1_00': [
+    '  2026-12-10 09:42:17 App\\Jobs\\SendOrderConfirmation ........ RUNNING',
+    '  2026-12-10 09:42:17 App\\Jobs\\SendOrderConfirmation ...... 54ms DONE',
+  ],
+  'worker-1_01': ['  2026-12-10 09:42:19 App\\Jobs\\SyncStock ...... 212ms DONE'],
+  'worker-2_00': ['  2026-12-10 09:43:00 Running [App\\Console\\Commands\\PruneCarts] .... 31ms DONE'],
 }
+
+/** Workers of the PHP projects; the third one stopped (see the demo server). */
+export const WORKERS = (): Schema<'WorkerConfig'>[] => [
+  { id: 1, domain: 'shop.test', name: 'queue', command: 'php artisan queue:work --tries=3', directory: 'shop', processes: 2, autostart: true, autorestart: true, php: '8.4' },
+  { id: 2, domain: 'shop.test', name: 'schedule', command: 'php artisan schedule:work', directory: 'shop', processes: 1, autostart: true, autorestart: true, php: '8.4' },
+  {
+    id: 3, domain: 'api.test', name: 'messenger', command: 'php bin/console messenger:consume async --time-limit=3600', directory: 'monorepo/apps/api',
+    processes: 1, autostart: false, autorestart: true, php: '8.5',
+  },
+]

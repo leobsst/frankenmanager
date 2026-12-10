@@ -726,11 +726,16 @@ export interface paths {
          *     with their last `tail` lines, until the client leaves. The lines of several
          *     containers interleave as they come. Like `/api/v1/events`, the token may be
          *     passed as `access_token`, and a stream opened with a session ends with it.
+         *
+         *     Besides the containers, two logs are read from files: `mail`, the activity of
+         *     the mail server (`MAIL_DIR/mail.log`), and the output of the workers, one source
+         *     per process (`worker-<id>_<process>`, e.g. `worker-3_00`). Their lines without a
+         *     time of their own get the time they are read at.
          */
         get: {
             parameters: {
                 query?: {
-                    /** @description A container of the stack, repeated; all of them when absent. */
+                    /** @description A container of the stack, `mail`, or `worker-<id>` (every process of a worker), repeated; all of them when absent. */
                     container?: string[];
                     tail?: number;
                 };
@@ -1693,6 +1698,176 @@ export interface paths {
             responses: {
                 202: components["responses"]["Queued"];
                 400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The workers of the PHP projects, with their state
+         * @description The state is read from supervisord in the running PHP containers. `enabled` is `PHP_WORKERS`: off, the workers can be configured but do not run. `projects` lists the PHP domains with the directory their workers run in by default.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The workers. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkerList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a worker
+         * @description Operation `workers.create`, result `WorkerConfig`. The running PHP container of its domain reloads its workers: it starts with `autostart`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WorkerRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a worker
+         * @description Operation `workers.update`, result `WorkerConfig`. The worker restarts when it runs.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WorkerRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workers/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete workers
+         * @description Operation `workers.delete`, result `{deleted}`. Their processes stop, their logs are deleted.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: number[];
+                    };
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workers/{id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start, stop or restart the processes of a worker
+         * @description Operation `workers.<action>`, no result. Needs `PHP_WORKERS` and the PHP container running.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    action: "start" | "stop" | "restart";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
             };
         };
         delete?: never;
@@ -4830,6 +5005,73 @@ export interface components {
             inbox: number;
             unread: number;
             sent: number;
+        };
+        WorkerRequest: {
+            /** @description A PHP domain. */
+            domain: string;
+            /** @description Unique in its domain. */
+            name: string;
+            /** @description A shell command line, e.g. `php artisan queue:work`. */
+            command: string;
+            /** @description Where the command runs, relative to the projects root (or absolute under it). Empty: the project of the domain, the root of its site without `public/`. */
+            directory?: string;
+            /** @default 1 */
+            processes: number;
+            /**
+             * @description Starts with its PHP container.
+             * @default true
+             */
+            autostart: boolean;
+            /**
+             * @description Starts again when it exits.
+             * @default true
+             */
+            autorestart: boolean;
+        };
+        WorkerConfig: {
+            /** Format: int64 */
+            id: number;
+            domain: string;
+            name: string;
+            command: string;
+            /** @description Relative to the projects root. */
+            directory: string;
+            processes: number;
+            autostart: boolean;
+            autorestart: boolean;
+            /** @description The PHP version of its domain */
+            php: string;
+        };
+        WorkerProcess: {
+            /** @example worker-3_00 */
+            name: string;
+            /**
+             * @description As supervisord says: RUNNING, STOPPED, FATAL, BACKOFF...
+             * @example RUNNING
+             */
+            state: string;
+            /** @example pid 41, uptime 0:00:12 */
+            detail: string;
+        };
+        Worker: components["schemas"]["WorkerConfig"] & {
+            /**
+             * @description `pending`: supervisord does not have it yet (image without supervisord, not reloaded); `unavailable`: its container or supervisord does not run; `disabled`: `PHP_WORKERS` is off.
+             * @enum {string}
+             */
+            state: "running" | "partial" | "starting" | "stopped" | "error" | "pending" | "unavailable" | "disabled";
+            procs: components["schemas"]["WorkerProcess"][];
+        };
+        WorkerProject: {
+            domain: string;
+            php: string;
+            /** @description The directory of its workers by default */
+            directory: string;
+        };
+        WorkerList: {
+            /** @description `PHP_WORKERS`. */
+            enabled: boolean;
+            workers: components["schemas"]["Worker"][];
+            projects: components["schemas"]["WorkerProject"][];
         };
         MailboxRequest: {
             address: string;
