@@ -3,12 +3,15 @@ package s3
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/leobsst/frankenmanager/internal/s3policy"
 )
 
 // The ACL gateway (cmd/s3gateway) serves the S3 API in front of Garage:
@@ -39,12 +42,13 @@ const (
 func GaragePort(c Getter) string { return getOr(c, GaragePortKey, DefaultGaragePort) }
 
 // gatewayGoMod is the go.mod of the build context: the gateway only
-// imports the standard library and internal/sigv4.
+// imports the standard library, internal/sigv4 and internal/s3policy.
 const gatewayGoMod = "module github.com/leobsst/frankenmanager\n\ngo 1.26\n"
 
 // WriteGatewayContext writes the build context of the gateway image to
 // <dataDir>/GatewayContextPath from sources (the embedded files: the
-// Dockerfile, cmd/s3gateway and internal/sigv4), test files left out. It
+// Dockerfile, cmd/s3gateway, internal/sigv4 and internal/s3policy), test
+// files left out. It
 // returns the context directory and the hash of its content, which labels
 // the image so that it is rebuilt when the sources change.
 func WriteGatewayContext(sources fs.FS, dataDir string) (string, string, error) {
@@ -187,4 +191,40 @@ func ObjectPublic(dir, bucketID, key string) bool {
 	sum := sha256.Sum256([]byte(key))
 	_, err := os.Stat(filepath.Join(ACLDir(dir), bucketID, hex.EncodeToString(sum[:])))
 	return err == nil
+}
+
+// policyPath is the policy of a bucket in the ACL store, "" for an
+// invalid bucket ID.
+func policyPath(dir, bucketID string) string {
+	if bucketID == "" || strings.ContainsAny(bucketID, `/\.`) {
+		return ""
+	}
+	return filepath.Join(ACLDir(dir), bucketID, s3policy.FileName)
+}
+
+// HasPolicy reports whether a bucket has a policy.
+func HasPolicy(dir, bucketID string) bool {
+	path := policyPath(dir, bucketID)
+	if path == "" {
+		return false
+	}
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+// BucketPolicy reads the policy of a bucket from the ACL store, empty
+// when it has none.
+func BucketPolicy(dir, bucketID, bucket string) (s3policy.Policy, error) {
+	path := policyPath(dir, bucketID)
+	if path == "" {
+		return s3policy.Policy{}, nil
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return s3policy.Policy{}, nil
+	}
+	if err != nil {
+		return s3policy.Policy{}, err
+	}
+	return s3policy.Parse(data, bucket)
 }

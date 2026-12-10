@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -18,6 +20,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/s3policy"
 	"github.com/leobsst/frankenmanager/internal/ui"
 )
 
@@ -224,8 +227,103 @@ func newS3BucketCmd(a *app) *cobra.Command {
 	}
 	cmd.AddCommand(list, create, del, empty,
 		visibility("public", i18n.T("Let anyone read every object of buckets, without credentials."), true),
-		visibility("private", i18n.T("Require credentials to read the objects of buckets."), false))
+		visibility("private", i18n.T("Require credentials to read the objects of buckets."), false),
+		newS3PolicyCmd(a))
 	return cmd
+}
+
+func newS3PolicyCmd(a *app) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "policy",
+		Short: i18n.T("Show, set or delete the policy of a bucket."),
+		Long: i18n.T(`Show, set or delete the policy of a bucket: the JSON format of AWS, for
+the anonymous requests (Principal "*"). Effect Allow or Deny, Action and
+Resource with the * and ? wildcards; only s3:GetObject and s3:ListBucket
+open anything. A Deny refuses the request whatever the ACLs and a public
+bucket. Condition, NotPrincipal, NotAction and NotResource are refused.
+
+Examples:
+    frankenmanager s3 bucket policy show media
+    frankenmanager s3 bucket policy set media policy.json
+    cat policy.json | frankenmanager s3 bucket policy set media -
+    frankenmanager s3 bucket policy delete media`),
+		Args: noArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	show := &cobra.Command{
+		Use:               "show BUCKET",
+		Short:             i18n.T("Print the policy of a bucket."),
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeBuckets,
+		RunE:              func(cmd *cobra.Command, args []string) error { return a.s3ShowPolicy(cmd.Context(), args[0]) },
+	}
+	set := &cobra.Command{
+		Use:               "set BUCKET FILE",
+		Short:             i18n.T("Replace the policy of a bucket with a JSON file ('-': the standard input)."),
+		Args:              cobra.ExactArgs(2),
+		ValidArgsFunction: a.completeBuckets,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.s3SetPolicy(cmd.Context(), args[0], args[1])
+		},
+	}
+	del := &cobra.Command{
+		Use:               "delete BUCKET",
+		Short:             i18n.T("Delete the policy of a bucket."),
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: a.completeBuckets,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.s3PutPolicy(cmd.Context(), args[0], "")
+		},
+	}
+	cmd.AddCommand(show, set, del)
+	return cmd
+}
+
+func (a *app) s3ShowPolicy(ctx context.Context, bucket string) (err error) {
+	x, err := a.openS3(ctx)
+	if err != nil {
+		return err
+	}
+	defer closeStore(x.s, &err)
+	text, err := x.svc.Policy(ctx, bucket)
+	if err != nil {
+		return err
+	}
+	if text == "" {
+		a.log.Info(i18n.Tf("Bucket %s has no policy.", bucket))
+		return nil
+	}
+	_, err = fmt.Fprintln(a.out, strings.TrimSpace(text))
+	return err
+}
+
+func (a *app) s3SetPolicy(ctx context.Context, bucket, file string) error {
+	var data []byte
+	var err error
+	if file == "-" {
+		data, err = io.ReadAll(io.LimitReader(a.deps.Stdin, s3policy.MaxSize+1))
+	} else {
+		data, err = os.ReadFile(file)
+	}
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(data)) == "" {
+		return usageError{i18n.Errorf("The policy is empty: use 'frankenmanager s3 bucket policy delete %s' to remove it.", bucket)}
+	}
+	if _, err := s3policy.Parse(data, bucket); err != nil {
+		return usageError{i18n.Errorf("Invalid bucket policy: %s", err)}
+	}
+	return a.s3PutPolicy(ctx, bucket, string(data))
+}
+
+func (a *app) s3PutPolicy(ctx context.Context, bucket, policy string) error {
+	dir, _, err := a.prepare()
+	if err != nil {
+		return err
+	}
+	return reported(a.runOp(ctx, dir, http.MethodPut, "/api/v1/s3/buckets/"+url.PathEscape(bucket)+"/policy",
+		map[string]any{"policy": policy}, nil))
 }
 
 func (a *app) s3ListBuckets(ctx context.Context) (err error) {
@@ -244,7 +342,7 @@ func (a *app) s3ListBuckets(ctx context.Context) (err error) {
 	}
 	t := ui.Table{Title: i18n.T("S3 buckets"), Columns: []ui.Column{
 		{Header: i18n.T("Bucket"), Color: ui.Cyan}, {Header: i18n.T("Public")}, {Header: i18n.T("Objects")},
-		{Header: i18n.T("Public objects")}, {Header: i18n.T("Size")}, {Header: i18n.T("Bucket keys")},
+		{Header: i18n.T("Public objects")}, {Header: i18n.T("Policy")}, {Header: i18n.T("Size")}, {Header: i18n.T("Bucket keys")},
 		{Header: "URL", Faint: true},
 	}}
 	for _, b := range list {
@@ -253,7 +351,7 @@ func (a *app) s3ListBuckets(ctx context.Context) (err error) {
 			public = strconv.Itoa(b.PublicObjects)
 		}
 		t.Rows = append(t.Rows, []string{b.Name, yesNo(b.Public), strconv.FormatInt(b.Objects, 10),
-			public, humanBytes(b.Bytes), strconv.Itoa(b.Keys), b.URL})
+			public, yesNo(b.Policy), humanBytes(b.Bytes), strconv.Itoa(b.Keys), b.URL})
 	}
 	a.con.PrintTable(t)
 	return nil

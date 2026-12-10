@@ -68,6 +68,7 @@ type Bucket struct {
 	// PublicObjects counts the objects stored with the public-read ACL,
 	// -1 for a public bucket (all of them)
 	PublicObjects int
+	Policy        bool // has a bucket policy
 	Bytes         int64
 	Keys          int // its own keys, without the global one
 	URL           string
@@ -93,7 +94,7 @@ func (s *Service) List(ctx context.Context) ([]Bucket, error) {
 			public = s3.PublicObjects(s.objectsDir(), b.ID)
 		}
 		out = append(out, Bucket{Name: b.Name(), Public: b.WebsiteAccess, Objects: b.Objects,
-			PublicObjects: public, Bytes: b.Bytes, Keys: keys, URL: s3.PublicURL(b.Name())})
+			PublicObjects: public, Policy: s3.HasPolicy(s.objectsDir(), b.ID), Bytes: b.Bytes, Keys: keys, URL: s3.PublicURL(b.Name())})
 	}
 	return out, nil
 }

@@ -136,6 +136,16 @@ func (o *Objects) abortUploads(ctx context.Context, bucket string) error {
 // do sends a signed request to /<path> and decodes the XML answer into
 // out (nil to ignore it).
 func (o *Objects) do(ctx context.Context, method, path string, query url.Values, body []byte, out any) error {
+	data, err := o.request(ctx, method, path, query, body, "application/xml")
+	if err != nil || out == nil || len(data) == 0 {
+		return err
+	}
+	return xml.Unmarshal(data, out)
+}
+
+// request sends a signed request to /<path>, its body of contentType, and
+// returns the answer; an *ObjectError for a failure status.
+func (o *Objects) request(ctx context.Context, method, path string, query url.Values, body []byte, contentType string) ([]byte, error) {
 	uri := "/" + sigv4.EncodePath(path)
 	rawQuery := sigv4.CanonicalQuery(query)
 	u := o.Endpoint + uri
@@ -144,22 +154,22 @@ func (o *Objects) do(ctx context.Context, method, path string, query url.Values,
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if body != nil {
 		sum := md5.Sum(body) //nolint:gosec // see the import
 		req.Header.Set("Content-MD5", base64.StdEncoding.EncodeToString(sum[:]))
-		req.Header.Set("Content-Type", "application/xml")
+		req.Header.Set("Content-Type", contentType)
 	}
 	o.sign(req, uri, rawQuery, body)
 	res, err := o.HTTP.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(res.Body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if res.StatusCode >= 300 {
 		var e struct {
@@ -167,12 +177,9 @@ func (o *Objects) do(ctx context.Context, method, path string, query url.Values,
 			Message string `xml:"Message"`
 		}
 		_ = xml.Unmarshal(data, &e)
-		return fmt.Errorf("S3: %s %s (HTTP %d)", e.Code, e.Message, res.StatusCode)
+		return nil, &ObjectError{Status: res.StatusCode, Code: e.Code, Message: e.Message}
 	}
-	if out == nil || len(data) == 0 {
-		return nil
-	}
-	return xml.Unmarshal(data, out)
+	return data, nil
 }
 
 // sign adds the AWS Signature Version 4 headers to req.

@@ -1181,16 +1181,72 @@ paths:
     post:
       tags: [s3]
       summary: Make objects public-read or private (ACL)
-      description: "Operation `s3.objects.public`, no result."
+      description: >-
+        Operation `s3.objects.public`: the `keys`, or every object under `prefix` (the subfolders included; the
+        result is then `{"changed": <count>}`). The objects stored there later keep their own ACL: see
+        `folders/public` for a rule that covers them too.
       parameters:
         - { name: bucket, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/ObjectsRequest" }
+            schema: { $ref: "#/components/schemas/ObjectsPublicRequest" }
       responses:
         "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/s3/buckets/{bucket}/folders/public:
+    post:
+      tags: [s3]
+      summary: Make a folder public or private (bucket policy rule)
+      description: >-
+        Operation `s3.folders.public`, no result. Public adds to the bucket policy an Allow of `s3:GetObject` to
+        everyone on `arn:aws:s3:::<bucket>/<prefix>*`: the objects stored later are public too. Private removes that
+        resource from the policy (a broader statement, the ACL of an object or a public bucket may still make
+        objects public).
+      parameters:
+        - { name: bucket, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FolderPublicRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/s3/buckets/{bucket}/policy:
+    get:
+      tags: [s3]
+      summary: The bucket policy, as written
+      parameters:
+        - { name: bucket, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The policy, `""` when the bucket has none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BucketPolicy" }
+    put:
+      tags: [s3]
+      summary: Replace the bucket policy, or delete it
+      description: >-
+        Operation `s3.buckets.policy`, no result. The JSON format of AWS, for the anonymous requests only:
+        `Effect` Allow or Deny, `Principal` `"*"`, `Action` and `Resource` with the `*` and `?` wildcards (only
+        `s3:GetObject` and `s3:ListBucket` open anything). A Deny refuses the request whatever the ACLs and a
+        public bucket. `Condition`, `NotPrincipal`, `NotAction`, `NotResource` and other principals are refused.
+        A blank policy deletes it.
+      parameters:
+        - { name: bucket, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BucketPolicy" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
 
   /api/v1/host:
     get:
@@ -2340,12 +2396,13 @@ components:
 
     Bucket:
       type: object
-      required: [name, public, objects, public_objects, bytes, keys, url]
+      required: [name, public, objects, public_objects, policy, bytes, keys, url]
       properties:
         name: { type: string }
         public: { type: boolean }
         objects: { type: integer, format: int64 }
         public_objects: { type: integer, description: "Objects stored public-read, -1 for a public bucket (all)." }
+        policy: { type: boolean, description: It has a bucket policy. }
         bytes: { type: integer, format: int64 }
         keys: { type: integer, description: Its own keys, without the global one. }
         url: { type: string }
@@ -2514,18 +2571,26 @@ components:
         size: { type: integer }
         last_modified: { type: string, format: date-time }
         etag: { type: string }
-        public: { type: boolean, description: Readable by everyone (its ACL, or a public bucket). }
+        public: { type: boolean, description: "Readable by everyone (its ACL, the bucket policy, or a public bucket)." }
+        public_via:
+          type: string
+          enum: [bucket, policy, acl]
+          description: What makes it public, public objects only (a Deny of the policy wins over the others).
         url: { type: string, description: Where everyone reads it, public objects only. }
 
     ObjectPage:
       type: object
-      required: [bucket, prefix, folders, objects]
+      required: [bucket, prefix, folders, public_folders, objects]
       properties:
         bucket: { type: string }
         prefix: { type: string }
         folders:
           type: array
           items: { type: string }
+        public_folders:
+          type: array
+          description: The folders whose objects everyone reads through the bucket policy.
+          items: { $ref: "#/components/schemas/PublicFolder" }
         objects:
           type: array
           items: { $ref: "#/components/schemas/ObjectInfo" }
@@ -2547,6 +2612,35 @@ components:
           type: array
           items: { type: string }
         public: { type: boolean, description: "objects/public: public-read, or private." }
+
+    ObjectsPublicRequest:
+      type: object
+      properties:
+        keys:
+          type: array
+          items: { type: string }
+        prefix: { type: string, description: "Every object under this folder (ending with /), instead of keys." }
+        public: { type: boolean, description: "public-read, or private." }
+
+    FolderPublicRequest:
+      type: object
+      required: [prefix]
+      properties:
+        prefix: { type: string, description: The folder, ending with /. }
+        public: { type: boolean }
+
+    PublicFolder:
+      type: object
+      required: [prefix, rule]
+      properties:
+        prefix: { type: string }
+        rule: { type: boolean, description: "It has its own rule (folders/public removes it); false: a broader statement covers it." }
+
+    BucketPolicy:
+      type: object
+      required: [policy]
+      properties:
+        policy: { type: string, description: "The policy JSON, \"\" for none." }
 
     AuthState:
       type: object

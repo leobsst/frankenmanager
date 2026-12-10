@@ -3,6 +3,7 @@ package s3
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -104,6 +105,67 @@ func (o *Objects) Public(ctx context.Context, bucket, key string) (bool, error) 
 		}
 	}
 	return false, nil
+}
+
+// Keys calls fn with the keys of every object under prefix (the
+// subfolders included), up to 1000 at a time.
+func (o *Objects) Keys(ctx context.Context, bucket, prefix string, fn func([]string) error) error {
+	token := ""
+	for {
+		q := url.Values{"list-type": {"2"}, "max-keys": {"1000"}}
+		if prefix != "" {
+			q.Set("prefix", prefix)
+		}
+		if token != "" {
+			q.Set("continuation-token", token)
+		}
+		var out struct {
+			Contents []struct {
+				Key string `xml:"Key"`
+			} `xml:"Contents"`
+			IsTruncated           bool   `xml:"IsTruncated"`
+			NextContinuationToken string `xml:"NextContinuationToken"`
+		}
+		if err := o.do(ctx, http.MethodGet, bucket, q, nil, &out); err != nil {
+			return err
+		}
+		keys := make([]string, len(out.Contents))
+		for i, c := range out.Contents {
+			keys[i] = c.Key
+		}
+		if len(keys) > 0 {
+			if err := fn(keys); err != nil {
+				return err
+			}
+		}
+		if !out.IsTruncated || out.NextContinuationToken == "" {
+			return nil
+		}
+		token = out.NextContinuationToken
+	}
+}
+
+// Policy returns the policy of a bucket as written, nil when it has none
+// (GetBucketPolicy, answered by the gateway).
+func (o *Objects) Policy(ctx context.Context, bucket string) ([]byte, error) {
+	data, err := o.request(ctx, http.MethodGet, bucket, url.Values{"policy": {""}}, nil, "")
+	var e *ObjectError
+	if errors.As(err, &e) && e.Code == "NoSuchBucketPolicy" {
+		return nil, nil
+	}
+	return data, err
+}
+
+// PutPolicy replaces the policy of a bucket (PutBucketPolicy).
+func (o *Objects) PutPolicy(ctx context.Context, bucket string, policy []byte) error {
+	_, err := o.request(ctx, http.MethodPut, bucket, url.Values{"policy": {""}}, policy, "application/json")
+	return err
+}
+
+// DeletePolicy removes the policy of a bucket (DeleteBucketPolicy).
+func (o *Objects) DeletePolicy(ctx context.Context, bucket string) error {
+	_, err := o.request(ctx, http.MethodDelete, bucket, url.Values{"policy": {""}}, nil, "")
+	return err
 }
 
 // SetPublic makes an object public-read or private (canned ACL).

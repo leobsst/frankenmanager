@@ -112,5 +112,6 @@
   "This browser's push subscription is not supported.": "L'abonnement aux notifications de ce navigateur n'est pas pris en charge.",
   "FrankenManager %s is available": "FrankenManager %s est disponible",
   "This machine runs version %s: open the dashboard to see what is new.": "Cette machine utilise la version %s : ouvrez le dashboard pour voir les nouveautés.",
-  "%s runs version %s: open the dashboard to see what is new.": "%s utilise la version %s : ouvrez le dashboard pour voir les nouveautés."
+  "%s runs version %s: open the dashboard to see what is new.": "%s utilise la version %s : ouvrez le dashboard pour voir les nouveautés.",
+  "Give either keys or a prefix, not both.": "Indiquez soit des clés, soit un préfixe, pas les deux."
 }

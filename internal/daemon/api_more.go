@@ -191,6 +191,7 @@ type Bucket struct {
 	// PublicObjects counts the objects stored public-read, -1 for a public
 	// bucket (all of them)
 	PublicObjects int    `json:"public_objects"`
+	Policy        bool   `json:"policy"` // has a bucket policy
 	Bytes         int64  `json:"bytes"`
 	Keys          int    `json:"keys"`
 	URL           string `json:"url"`
@@ -205,7 +206,7 @@ func (s *Server) listBuckets(w http.ResponseWriter, r *http.Request) {
 		out := []Bucket{}
 		for _, b := range list {
 			out = append(out, Bucket{Name: b.Name, Public: b.Public, Objects: b.Objects, PublicObjects: b.PublicObjects,
-				Bytes: b.Bytes, Keys: b.Keys, URL: b.URL})
+				Policy: b.Policy, Bytes: b.Bytes, Keys: b.Keys, URL: b.URL})
 		}
 		return out, nil
 	})

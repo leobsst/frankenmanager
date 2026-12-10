@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"path"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/leobsst/frankenmanager/internal/core/buckets"
 	"github.com/leobsst/frankenmanager/internal/core/events"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/i18n"
+	"github.com/leobsst/frankenmanager/internal/s3policy"
 )
 
 // --- S3 objects --------------------------------------------------------------
@@ -138,8 +140,10 @@ func (s *Server) objectLink(w http.ResponseWriter, r *http.Request) {
 
 // objectsRequest is a request on several objects of a bucket.
 type objectsRequest struct {
-	Keys   []string `json:"keys"`
-	Public bool     `json:"public"`
+	Keys []string `json:"keys"`
+	// Prefix: every object under it, instead of keys (objects/public)
+	Prefix string `json:"prefix"`
+	Public bool   `json:"public"`
 }
 
 func readObjects(w http.ResponseWriter, r *http.Request) (objectsRequest, bool) {
@@ -166,14 +170,87 @@ func (s *Server) deleteObjects(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// setObjectsPublic makes objects public-read or private.
+// setObjectsPublic makes objects public-read or private: the keys, or
+// every object under prefix (the result then counts them).
 func (s *Server) setObjectsPublic(w http.ResponseWriter, r *http.Request) {
-	req, ok := readObjects(w, r)
-	if !ok {
+	var req objectsRequest
+	if !readJSON(w, r, &req) {
 		return
 	}
 	bucket := r.PathValue("bucket")
-	s.submitS3(w, r, "s3.objects.public", func(ctx context.Context, svc *buckets.Service) (any, error) {
-		return nil, svc.SetObjectsPublic(ctx, bucket, req.Keys, req.Public)
+	switch {
+	case req.Prefix != "" && len(req.Keys) > 0:
+		writeError(w, http.StatusBadRequest, i18n.T("Give either keys or a prefix, not both."))
+	case req.Prefix != "":
+		s.submitS3(w, r, "s3.objects.public", func(ctx context.Context, svc *buckets.Service) (any, error) {
+			n, err := svc.SetPrefixPublic(ctx, bucket, req.Prefix, req.Public)
+			return changedObjects{Changed: n}, err
+		})
+	case len(req.Keys) == 0:
+		writeError(w, http.StatusBadRequest, i18n.Tf("Missing field '%s'.", "keys"))
+	default:
+		s.submitS3(w, r, "s3.objects.public", func(ctx context.Context, svc *buckets.Service) (any, error) {
+			return nil, svc.SetObjectsPublic(ctx, bucket, req.Keys, req.Public)
+		})
+	}
+}
+
+// changedObjects is the result of setObjectsPublic with a prefix.
+type changedObjects struct {
+	Changed int `json:"changed"`
+}
+
+// folderRequest is a request on a folder of a bucket.
+type folderRequest struct {
+	Prefix string `json:"prefix"`
+	Public bool   `json:"public"`
+}
+
+// setFolderPublic adds the bucket policy rule that lets everyone read the
+// objects under a folder, the ones stored later included, or removes it.
+func (s *Server) setFolderPublic(w http.ResponseWriter, r *http.Request) {
+	var req folderRequest
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Prefix == "" {
+		writeError(w, http.StatusBadRequest, i18n.Tf("Missing field '%s'.", "prefix"))
+		return
+	}
+	bucket := r.PathValue("bucket")
+	s.submitS3(w, r, "s3.folders.public", func(ctx context.Context, svc *buckets.Service) (any, error) {
+		return nil, svc.SetFolderPublic(ctx, bucket, req.Prefix, req.Public)
+	})
+}
+
+// bucketPolicy is the policy of a bucket, as written: "" when it has none.
+type bucketPolicy struct {
+	Policy string `json:"policy"`
+}
+
+// getBucketPolicy returns the policy of a bucket.
+func (s *Server) getBucketPolicy(w http.ResponseWriter, r *http.Request) {
+	s.readS3(w, r, func(svc *buckets.Service) (any, error) {
+		text, err := svc.Policy(r.Context(), r.PathValue("bucket"))
+		return bucketPolicy{Policy: text}, err
+	})
+}
+
+// setBucketPolicy replaces the policy of a bucket, or deletes it when
+// blank. A policy FrankenManager cannot evaluate is refused at once.
+func (s *Server) setBucketPolicy(w http.ResponseWriter, r *http.Request) {
+	var req bucketPolicy
+	if !readJSON(w, r, &req) {
+		return
+	}
+	bucket := r.PathValue("bucket")
+	if text := strings.TrimSpace(req.Policy); text != "" {
+		if _, err := s3policy.Parse([]byte(text), bucket); err != nil {
+			writeError(w, http.StatusBadRequest, i18n.Tf("Invalid bucket policy: %s", err))
+			return
+		}
+	}
+	s.submitS3(w, r, "s3.buckets.policy", func(ctx context.Context, svc *buckets.Service) (any, error) {
+		return nil, svc.SetPolicy(ctx, bucket, req.Policy)
 	})
 }
