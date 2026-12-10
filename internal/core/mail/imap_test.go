@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -35,6 +36,19 @@ func imapClient(t *testing.T, st *Store, user string) (c *imapclient.Client, exp
 	t.Cleanup(func() { _ = c.Close(); cancel(); <-done })
 	expunged = func() []uint32 { mu.Lock(); defer mu.Unlock(); return slices.Clone(seqs) }
 	return c, expunged, c.Login(user, "anything").Wait()
+}
+
+// saveAt keeps a message received at, so that the order of the UIDs is
+// known: messages of the same millisecond get theirs in the random order
+// of their IDs.
+func saveAt(t *testing.T, st *Store, at time.Time, from string, to ...string) Summary {
+	t.Helper()
+	raw := "From: " + from + "\r\nTo: " + strings.Join(to, ", ") + "\r\nSubject: hello\r\n\r\nbody\r\n"
+	m, err := st.Save([]byte(raw), Envelope{MailFrom: from, Recipients: to, ReceivedAt: at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }
 
 // A mail client signs in as a local address or an alias, any password, and
@@ -88,8 +102,9 @@ func TestIMAPReadMoveAndPoll(t *testing.T) {
 	if _, err := st.SaveMailbox(0, "alice@app.test", "", nil); err != nil {
 		t.Fatal(err)
 	}
-	first := save(t, st, "app@app.test", "alice@app.test")
-	second := save(t, st, "app@app.test", "alice@app.test")
+	now := time.Now()
+	first := saveAt(t, st, now.Add(-2*time.Second), "app@app.test", "alice@app.test")
+	second := saveAt(t, st, now.Add(-time.Second), "app@app.test", "alice@app.test")
 
 	c, expunged, err := imapClient(t, st, "alice@app.test")
 	if err != nil {
@@ -124,7 +139,7 @@ func TestIMAPReadMoveAndPoll(t *testing.T) {
 	}
 
 	// Received meanwhile, and the other one deleted from the dashboard
-	third := save(t, st, "app@app.test", "alice@app.test")
+	third := saveAt(t, st, now, "app@app.test", "alice@app.test")
 	if _, err := st.Delete([]string{second.ID}); err != nil {
 		t.Fatal(err)
 	}

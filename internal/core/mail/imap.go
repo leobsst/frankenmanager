@@ -111,8 +111,9 @@ func serveIMAP(ctx context.Context, ln net.Listener, st *Store, settings Setting
 	select {
 	case <-ctx.Done():
 		_ = srv.Close()
-		<-errs
-		return nil
+		// Closed too when Close came before Serve took it
+		_ = ln.Close()
+		return <-errs
 	case err := <-errs:
 		return err
 	}
