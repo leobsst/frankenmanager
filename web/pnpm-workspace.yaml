@@ -15,5 +15,10 @@ overrides:
   # @capacitor/cli asks for tar ^7, affected by the UnpackSync stream hang
   # (fixed in 8.0.0); it only calls the async tar.extract({ file, cwd })
   tar: 8.0.5
+  # css-select 4 (node-html-parser, through @capacitor/assets) asks for
+  # css-what ^6, affected by GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff and
+  # GHSA-4x64-245j-54h4 (fixed in 8.1.0). It only uses parse() and
+  # SelectorType, unchanged; 8 is ESM, required from CJS (Node >= 20.19)
+  css-what: 8.1.0
 patchedDependencies:
   '@onesignal/capacitor-plugin@1.2.3': patches/@onesignal__capacitor-plugin@1.2.3.patch
