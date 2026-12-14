@@ -16,6 +16,7 @@ What you can do
 • Renew SSL certificates and share the local certificate authority with your devices
 • Manage databases and users (MariaDB, MySQL, PostgreSQL), Redis keys and S3 buckets
 • Read the emails caught by the local mail server (HTML, text, source, attachments), manage its addresses, reply and send again
+• Schedule commands on your machines (cron tasks), run them on demand, and check their history and output
 • Edit and validate site Caddyfiles
 • Get a notification when a new version of FrankenManager is out for one of your machines
 
@@ -23,7 +24,7 @@ Private by design
 The app talks only to the FrankenManager instances you add, over HTTPS. No account, no ads, no tracking. The update notifications only carry version numbers: never the address or the name of your machines.
 
 Requirements
-• FrankenManager 0.15.0 or later on the machine to manage
+• FrankenManager 1.6.0 or later on the machine to manage
 • Its remote access turned on (DASHBOARD_ACCESS=lan, with a password)
 • Your phone trusts the machine's local certificate authority (shared from the dashboard)
 
