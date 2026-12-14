@@ -67,16 +67,16 @@ func (a *app) status(ctx context.Context) (err error) {
 		return err
 	}
 	if listen != "" {
-		recordsIP, err := dns.ResolveIP(e)
+		recordsIPs, err := dns.ResolveIPs(e)
 		if err != nil {
 			return err
 		}
-		c.Println(i18n.Tf("LAN DNS server: %s (domains resolve to %s)", listen, recordsIP))
+		c.Println(i18n.Tf("LAN DNS server: %s (domains resolve to %s)", listen, strings.Join(recordsIPs, ", ")))
 		addrs, err := dns.ServerAddresses(e)
 		if err != nil {
 			return err
 		}
-		for _, line := range dns.DescribeServerAddresses(addrs, recordsIP) {
+		for _, line := range dns.DescribeServerAddresses(addrs, recordsIPs) {
 			c.Println(line)
 		}
 		if running {

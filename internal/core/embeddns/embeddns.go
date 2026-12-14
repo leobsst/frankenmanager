@@ -1,7 +1,8 @@
 // Package embeddns runs the LAN DNS server: CoreDNS embedded in the
 // frankenmanager process, with only the plugins the Corefile uses (see
 // dns.Corefile) plus "clients", which refuses the queries from outside the
-// local networks and reports the address of the others.
+// local networks, reports the address of the others, and answers each
+// device with the IP of this machine it can reach.
 //
 // It runs on the host, not in a container: behind Docker's VM on macOS and
 // Windows, a container only sees the VM gateway as the client of every
@@ -33,7 +34,8 @@ import (
 
 // directives is the plugin chain order (CoreDNS's plugin.cfg order, which
 // the Corefile order does not change), restricted to the plugins used:
-// clients before cache, so that cached answers are reported too.
+// clients before cache, so that cached answers are reported too, and cached
+// before the choice of the IP, which depends on the device.
 var directives = []string{"bind", "errors", "clients", "cache", "hosts", "forward"}
 
 // ReloadInterval is how often the Corefile is checked for changes.

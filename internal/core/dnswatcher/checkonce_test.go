@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ import (
 )
 
 // checkDir is a data directory with the DNS server on and one domain; the
-// LAN IP is lanIP.
+// only LAN IP is lanIP.
 func checkDir(t *testing.T, envContent string, lanIP *string) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -39,9 +40,10 @@ func checkDir(t *testing.T, envContent string, lanIP *string) string {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	old := dns.LANIP
+	oldIP, oldIfaces := dns.LANIP, dns.Interfaces
 	dns.LANIP = func() string { return *lanIP }
-	t.Cleanup(func() { dns.LANIP = old })
+	dns.Interfaces = func() ([]dns.Address, error) { return nil, nil }
+	t.Cleanup(func() { dns.LANIP, dns.Interfaces = oldIP, oldIfaces })
 	return dir
 }
 
@@ -50,13 +52,14 @@ func TestCheckOnceFollowsTheLANIP(t *testing.T) {
 	dir := checkDir(t, "DNS_SERVER=true\n", &ip)
 	records := filepath.Join(dns.Dir(dir), "hosts")
 	var log bytes.Buffer
+	first := []string{"192.168.1.30"}
 
-	got, err := CheckOnce(dir, "", &log)
-	if err != nil || got != "192.168.1.30" {
+	got, err := CheckOnce(dir, nil, &log)
+	if err != nil || !slices.Equal(got, first) {
 		t.Fatalf("CheckOnce = %q, %v", got, err)
 	}
 	data, _ := os.ReadFile(records)
-	if string(data) != dns.Records("192.168.1.30", []string{"app.test"}) {
+	if string(data) != dns.Records(first, []string{"app.test"}) {
 		t.Errorf("records:\n%s", data)
 	}
 	if !regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d LAN IP changed: None -> 192\.168\.1\.30, DNS records updated\n$`).Match(log.Bytes()) {
@@ -67,7 +70,7 @@ func TestCheckOnceFollowsTheLANIP(t *testing.T) {
 	if err := os.Remove(records); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := CheckOnce(dir, "192.168.1.30", &log); got != "192.168.1.30" {
+	if got, _ := CheckOnce(dir, first, &log); !slices.Equal(got, first) {
 		t.Errorf("same IP: %q", got)
 	}
 	if _, err := os.Stat(records); err == nil {
@@ -77,18 +80,31 @@ func TestCheckOnceFollowsTheLANIP(t *testing.T) {
 	// No network (switching Wi-Fi to Ethernet): the records stay as they are
 	ip = "127.0.0.1"
 	log.Reset()
-	if got, _ := CheckOnce(dir, "192.168.1.30", &log); got != "192.168.1.30" || log.Len() != 0 {
+	if got, _ := CheckOnce(dir, first, &log); !slices.Equal(got, first) || log.Len() != 0 {
 		t.Errorf("offline: %q, log %q", got, log.String())
 	}
 
 	// A new IP: rewritten, old -> new logged
 	ip = "10.0.0.7"
-	if got, _ := CheckOnce(dir, "192.168.1.30", &log); got != "10.0.0.7" ||
+	if got, _ := CheckOnce(dir, first, &log); !slices.Equal(got, []string{"10.0.0.7"}) ||
 		!strings.Contains(log.String(), "LAN IP changed: 192.168.1.30 -> 10.0.0.7") {
 		t.Errorf("changed: %q, log %q", got, log.String())
 	}
 	data, _ = os.ReadFile(records)
 	if !strings.Contains(string(data), "10.0.0.7 app.test") {
+		t.Errorf("records:\n%s", data)
+	}
+
+	// A second network joined, the default route unchanged: both are served
+	dns.Interfaces = func() ([]dns.Address, error) {
+		return []dns.Address{{Interface: "en0", IP: "10.0.0.7"}, {Interface: "en5", IP: "192.168.1.31"}}, nil
+	}
+	both := []string{"10.0.0.7", "192.168.1.31"}
+	if got, _ := CheckOnce(dir, []string{"10.0.0.7"}, &log); !slices.Equal(got, both) {
+		t.Errorf("second network: %q", got)
+	}
+	data, _ = os.ReadFile(records)
+	if string(data) != dns.Records(both, []string{"app.test"}) {
 		t.Errorf("records:\n%s", data)
 	}
 }
@@ -98,7 +114,7 @@ func TestCheckOnceLeavesAFixedDNSIPAlone(t *testing.T) {
 	ip := "192.168.1.30"
 	dir := checkDir(t, "DNS_SERVER=true\nDNS_IP=192.168.1.10\n", &ip)
 	var log bytes.Buffer
-	if got, err := CheckOnce(dir, "", &log); got != "" || err != nil || log.Len() != 0 {
+	if got, err := CheckOnce(dir, nil, &log); got != nil || err != nil || log.Len() != 0 {
 		t.Errorf("CheckOnce = %q, %v, log %q", got, err, log.String())
 	}
 	if _, err := os.Stat(dns.Dir(dir)); err == nil {

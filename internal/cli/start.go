@@ -169,7 +169,7 @@ func (a *app) start(ctx context.Context, domains []string, o startOptions) error
 		a.log.Info(i18n.Tf("Dashboard: %s", dashboard))
 	}
 	if res.DNSListen != "" {
-		ip, err := dns.ResolveIP(e)
+		ips, err := dns.ResolveIPs(e)
 		if err != nil {
 			return err
 		}
@@ -178,13 +178,13 @@ func (a *app) start(ctx context.Context, domains []string, o startOptions) error
 		if err != nil {
 			return err
 		}
-		for _, line := range dns.DescribeServerAddresses(addrs, ip) {
+		for _, line := range dns.DescribeServerAddresses(addrs, ips) {
 			a.log.Info(line)
 		}
 		if res.Watched {
 			a.log.Info(i18n.T("  The domains follow this machine's LAN IP when it changes."))
 		}
-		if strings.HasPrefix(ip, "127.") {
+		if dns.Loopback(ips[0]) {
 			a.log.Warning(i18n.T("No LAN IP detected: the domains resolve to this machine only. " +
 				"Set DNS_IP to this machine's LAN IP: frankenmanager configuration set DNS_IP <ip>"))
 		}

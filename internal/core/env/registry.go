@@ -453,7 +453,7 @@ func buildDefinitions() []Definition {
 
 		{Key: "DNS_SERVER", Description: i18n.N("Run a LAN DNS server resolving every domain to this machine"),
 			Default: static("false"), Values: booleans, Apply: ApplyLive, Service: "dns"},
-		{Key: "DNS_IP", Description: i18n.N("IP the domains resolve to (empty: this machine's LAN IP, followed)"),
+		{Key: "DNS_IP", Description: i18n.N("IP the domains resolve to (empty: every LAN IP of this machine, followed)"),
 			Validate: validateIP, Apply: ApplyRestartDNS},
 		{Key: "DNS_LISTEN_IP", Description: i18n.N("Address the DNS server listens on (empty: every interface)"),
 			Validate: validateIP, Apply: ApplyRestartDNS},

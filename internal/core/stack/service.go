@@ -831,17 +831,17 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 	return nil
 }
 
-// refreshDNS rewrites the records with the current LAN IP and removes the
+// refreshDNS rewrites the records with the current LAN IPs and removes the
 // DNS container of earlier releases, which would hold port 53.
 func (s *Service) refreshDNS(ctx context.Context) error {
 	if err := dns.Sync(s.Dir, s.Env, s.Store); err != nil {
 		return err
 	}
 	RemoveLegacyDNS(ctx, s.Docker)
-	ip, err := dns.ResolveIP(s.Env)
+	ips, err := dns.ResolveIPs(s.Env)
 	if err != nil {
 		return err
 	}
-	s.Log.Info(i18n.Tf("LAN DNS server: domains resolve to %s", ip))
+	s.Log.Info(i18n.Tf("LAN DNS server: domains resolve to %s", strings.Join(ips, ", ")))
 	return nil
 }

@@ -2423,10 +2423,23 @@ components:
 
     DNSState:
       type: object
-      required: [enabled, running]
+      required: [enabled, running, records, addresses]
       properties:
         enabled: { type: boolean, description: DNS_SERVER. }
         running: { type: boolean, description: The daemon serves it. }
+        records:
+          type: array
+          description: "The IPs the domains resolve to: DNS_IP, or every LAN IP of the host when unset. A device gets the one of its own network."
+          items: { type: string }
+        addresses:
+          type: array
+          description: The LAN IPs of the host, the choices of DNS_IP.
+          items:
+            type: object
+            required: [interface, ip]
+            properties:
+              interface: { type: string, example: en0 }
+              ip: { type: string }
 
     DNSClient:
       type: object

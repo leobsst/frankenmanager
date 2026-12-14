@@ -127,7 +127,7 @@ func (a *app) reportService(e *env.Env, res stack.OptionalResult) error {
 	}
 	switch name {
 	case "dns":
-		ip, err := dns.ResolveIP(e)
+		ips, err := dns.ResolveIPs(e)
 		if err != nil {
 			return err
 		}
@@ -135,7 +135,7 @@ func (a *app) reportService(e *env.Env, res stack.OptionalResult) error {
 		if err != nil {
 			return err
 		}
-		a.log.Info(i18n.Tf("LAN DNS server listening on %s (domains resolve to %s)", listen, ip))
+		a.log.Info(i18n.Tf("LAN DNS server listening on %s (domains resolve to %s)", listen, strings.Join(ips, ", ")))
 	case "soketi":
 		a.log.Info(i18n.Tf("Soketi WebSocket server: wss://%s (apps: 127.0.0.1:%s)", soketi.Domain, soketi.Port(e)))
 	case "s3":

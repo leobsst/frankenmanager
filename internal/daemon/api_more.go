@@ -74,11 +74,33 @@ func (s *Server) dnsClients(w http.ResponseWriter, r *http.Request) {
 type DNSState struct {
 	Enabled bool `json:"enabled"`
 	Running bool `json:"running"`
+	// Records are the IPs the domains resolve to: DNS_IP, or every LAN IP
+	Records []string `json:"records"`
+	// Addresses are the LAN IPs of this machine, the choices of DNS_IP
+	Addresses []DNSAddress `json:"addresses"`
+}
+
+// DNSAddress is a LAN IP of this machine.
+type DNSAddress struct {
+	Interface string `json:"interface"`
+	IP        string `json:"ip"`
+}
+
+func newDNSState(c dns.Config, running bool) (DNSState, error) {
+	records, err := dns.ResolveIPs(c)
+	if err != nil {
+		return DNSState{}, err
+	}
+	st := DNSState{Enabled: dns.Enabled(c), Running: running, Records: records, Addresses: []DNSAddress{}}
+	for _, a := range dns.InterfaceIPs() {
+		st.Addresses = append(st.Addresses, DNSAddress(a))
+	}
+	return st, nil
 }
 
 func (s *Server) dnsState(w http.ResponseWriter, r *http.Request) {
 	s.read(w, func(ws *Workspace) (any, error) {
-		return DNSState{Enabled: dns.Enabled(ws.Env), Running: ws.Stack.DNS.Running(r.Context())}, nil
+		return newDNSState(ws.Env, ws.Stack.DNS.Running(r.Context()))
 	})
 }
 
@@ -87,7 +109,10 @@ func (s *Server) dnsState(w http.ResponseWriter, r *http.Request) {
 func (s *Server) applyDNS(w http.ResponseWriter, r *http.Request) {
 	s.submit(w, r, "dns.apply", func(ctx context.Context, ws *Workspace) (any, error) {
 		running, err := ws.Stack.DNS.Apply(ctx)
-		return DNSState{Enabled: dns.Enabled(ws.Env), Running: running}, err
+		if err != nil {
+			return nil, err
+		}
+		return newDNSState(ws.Env, running)
 	})
 }
 
@@ -95,7 +120,7 @@ func (s *Server) applyDNS(w http.ResponseWriter, r *http.Request) {
 func (s *Server) stopDNS(w http.ResponseWriter, r *http.Request) {
 	s.submit(w, r, "dns.stop", func(ctx context.Context, ws *Workspace) (any, error) {
 		ws.Stack.DNS.Stop(ctx)
-		return DNSState{Enabled: dns.Enabled(ws.Env)}, nil
+		return newDNSState(ws.Env, false)
 	})
 }
 

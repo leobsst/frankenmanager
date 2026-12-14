@@ -40,7 +40,7 @@ func TestGeneratedFilesMatchReference(t *testing.T) {
 	if got != string(golden(t, "Corefile")) {
 		t.Errorf("Corefile:\n%s", got)
 	}
-	got = Records("192.168.1.20", []string{"b.test", "a.test", "ws.frankenmanager.test", "a.test"})
+	got = Records([]string{"192.168.1.20"}, []string{"b.test", "a.test", "ws.frankenmanager.test", "a.test"})
 	if got != string(golden(t, "records")) {
 		t.Errorf("records:\n%s", got)
 	}
@@ -55,7 +55,7 @@ func TestGeneratedFilesMatchReference(t *testing.T) {
 		"many": {{"en0", "192.168.1.20"}, {"en5", "10.0.0.4"}, {"", "172.16.0.2"}},
 	}
 	for name, addrs := range cases {
-		got := DescribeServerAddresses(addrs, "192.168.1.20")
+		got := DescribeServerAddresses(addrs, []string{"192.168.1.20"})
 		if !slices.Equal(got, describe[name]) {
 			t.Errorf("%s: got %q, want %q", name, got, describe[name])
 		}
@@ -75,14 +75,37 @@ func TestResolveAndListen(t *testing.T) {
 		{memConfig{"DNS_SERVER": "true", "DNS_LISTEN_IP": "1.2.3"}, "192.168.1.20", "",
 			"Invalid DNS_LISTEN_IP '1.2.3': '1.2.3' does not appear to be an IPv4 or IPv6 address"},
 	} {
-		ip, _ := ResolveIP(tc.c)
+		ips, _ := ResolveIPs(tc.c)
 		listen, err := ListenAddress(tc.c)
-		if ip != tc.ip || listen != tc.listen || (err != nil) != (tc.er != "") || (err != nil && err.Error() != tc.er) {
-			t.Errorf("%v: ip %q listen %q err %v", tc.c, ip, listen, err)
+		if !slices.Equal(ips, []string{tc.ip}) || listen != tc.listen || (err != nil) != (tc.er != "") || (err != nil && err.Error() != tc.er) {
+			t.Errorf("%v: ips %q listen %q err %v", tc.c, ips, listen, err)
 		}
 	}
-	if _, err := ResolveIP(memConfig{"DNS_IP": "01.2.3.4"}); err == nil {
+	if _, err := ResolveIPs(memConfig{"DNS_IP": "01.2.3.4"}); err == nil {
 		t.Error("leading zero accepted")
+	}
+}
+
+// Without DNS_IP, the domains resolve to every LAN IP, the default route's
+// first; DNS_IP pins one.
+func TestResolveIPsCoversEveryInterface(t *testing.T) {
+	addrs := []Address{{"lo0", "127.0.0.1"}, {"en0", "192.168.1.20"}, {"docker0", "172.17.0.1"}, {"utun1", "10.8.0.2"}}
+	fakeNetwork(t, "10.8.0.2", addrs)
+	if got, err := ResolveIPs(memConfig{}); err != nil || !slices.Equal(got, []string{"10.8.0.2", "192.168.1.20"}) {
+		t.Errorf("every IP: %v, %v", got, err)
+	}
+	if got, _ := ResolveIPs(memConfig{"DNS_IP": "192.168.1.20"}); !slices.Equal(got, []string{"192.168.1.20"}) {
+		t.Errorf("pinned: %v", got)
+	}
+
+	// A LAN without default route is still a LAN
+	fakeNetwork(t, "127.0.0.1", addrs)
+	if got, _ := ResolveIPs(memConfig{}); !slices.Equal(got, []string{"192.168.1.20", "10.8.0.2"}) {
+		t.Errorf("no default route: %v", got)
+	}
+	fakeNetwork(t, "127.0.0.1", addrs[:1])
+	if got, _ := ResolveIPs(memConfig{}); !slices.Equal(got, []string{"127.0.0.1"}) {
+		t.Errorf("offline: %v", got)
 	}
 }
 
@@ -129,7 +152,7 @@ func (fakeRegistry) Proxies() ([]store.Proxy, error) {
 func (fakeRegistry) StaticHostNames() ([]string, error) { return []string{"site.test"}, nil }
 
 func TestSync(t *testing.T) {
-	fakeNetwork(t, "192.168.1.20", nil)
+	fakeNetwork(t, "192.168.1.20", []Address{{"en0", "192.168.1.20"}, {"en5", "10.0.0.4"}})
 	dir := t.TempDir()
 	if err := Sync(dir, memConfig{}, fakeRegistry{}); err != nil {
 		t.Fatal(err)
@@ -148,7 +171,7 @@ func TestSync(t *testing.T) {
 	if string(core) != Corefile(Server{Records: records, ListenIP: DefaultListenIP, Port: "53", Upstream: "8.8.8.8"}) {
 		t.Errorf("Corefile:\n%s", core)
 	}
-	want := Records("192.168.1.20", []string{"a.test", "b.test", "c.test", "api.test", "site.test", "ws.frankenmanager.test"})
+	want := Records([]string{"192.168.1.20", "10.0.0.4"}, []string{"a.test", "b.test", "c.test", "api.test", "site.test", "ws.frankenmanager.test"})
 	if string(hosts) != want {
 		t.Errorf("hosts:\n%s", hosts)
 	}

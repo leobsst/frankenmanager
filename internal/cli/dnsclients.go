@@ -80,7 +80,7 @@ func (a *app) dnsClients(all, asJSON bool, now time.Time) (err error) {
 	c := a.con
 	if len(stored) == 0 {
 		c.Println(i18n.T("\nNo device has queried the LAN DNS server yet."))
-		recordsIP, err := dns.ResolveIP(e)
+		recordsIPs, err := dns.ResolveIPs(e)
 		if err != nil {
 			return err
 		}
@@ -88,7 +88,7 @@ func (a *app) dnsClients(all, asJSON bool, now time.Time) (err error) {
 		if err != nil {
 			return err
 		}
-		for _, line := range dns.DescribeServerAddresses(addrs, recordsIP) {
+		for _, line := range dns.DescribeServerAddresses(addrs, recordsIPs) {
 			c.Println(line)
 		}
 		c.Println()

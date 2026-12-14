@@ -1,7 +1,7 @@
 // Package dnswatcher runs the LAN DNS server in the background: CoreDNS
 // embedded in a `_watch-dns-internal` process (see embeddns), which also
 // records the devices querying it (see dnsclients) and keeps the records
-// pointed at this host's current LAN IP when DNS_IP is unset.
+// pointed at this host's current LAN IPs when DNS_IP is unset.
 //
 // It runs on the host rather than in a container so that it sees the real
 // address of each device. It runs whenever DNS_SERVER=true.
@@ -21,6 +21,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -40,7 +41,7 @@ import (
 const (
 	// Command is the hidden command running the server.
 	Command = "_watch-dns-internal"
-	// PollInterval is how often the LAN IP is checked and the devices
+	// PollInterval is how often the LAN IPs are checked and the devices
 	// written to the database.
 	PollInterval = 5 * time.Second
 	// PruneInterval is how often the devices no longer seen are removed.
@@ -74,7 +75,7 @@ type Config interface {
 // server is on.
 func Needed(c Config) bool { return dns.Enabled(c) }
 
-// FollowsIP reports whether the records follow the detected LAN IP: DNS_IP
+// FollowsIP reports whether the records follow the detected LAN IPs: DNS_IP
 // unset.
 func FollowsIP(c Config) bool { return dns.Enabled(c) && c.Get("DNS_IP") == "" }
 
@@ -159,38 +160,38 @@ func SystemdUnitContent(dataDir string, command []string) string {
 
 // --- Watcher process ---
 
-// CheckOnce rewrites the records when the LAN IP changed since lastIP, and
-// returns the IP they now point to. A loopback IP means no network for now
+// CheckOnce rewrites the records when the LAN IPs changed since lastIPs, and
+// returns the ones they now point to. A loopback IP means no network for now
 // (e.g. switching from Wi-Fi to Ethernet): the records are left alone. The
 // configuration and the domains are read again on each change, to include the
 // domains added since the watcher started.
-func CheckOnce(dataDir, lastIP string, stderr io.Writer) (string, error) {
-	ip := dns.LANIP()
-	if ip == lastIP || strings.HasPrefix(ip, "127.") {
-		return lastIP, nil
+func CheckOnce(dataDir string, lastIPs []string, stderr io.Writer) ([]string, error) {
+	ips := dns.LANIPs()
+	if slices.Equal(ips, lastIPs) || dns.Loopback(ips[0]) {
+		return lastIPs, nil
 	}
 	e, _, err := env.Open(dataDir)
 	if err != nil {
-		return lastIP, err
+		return lastIPs, err
 	}
 	if !FollowsIP(e) {
-		return lastIP, nil
+		return lastIPs, nil
 	}
 	s, err := store.Open(filepath.Join(dataDir, "db.sqlite"))
 	if err != nil {
-		return lastIP, err
+		return lastIPs, err
 	}
 	defer func() { _ = s.Close() }()
 	if err := dns.Sync(dataDir, e, s); err != nil {
-		return lastIP, err
+		return lastIPs, err
 	}
-	previous := lastIP
+	previous := strings.Join(lastIPs, ", ")
 	if previous == "" {
 		previous = "None"
 	}
 	_, _ = fmt.Fprint(stderr, i18n.Tf("%s LAN IP changed: %s -> %s, DNS records updated\n",
-		time.Now().Format("2006-01-02T15:04:05"), previous, ip))
-	return ip, nil
+		time.Now().Format("2006-01-02T15:04:05"), previous, strings.Join(ips, ", ")))
+	return ips, nil
 }
 
 // Run is the background process of earlier releases: it writes its PID
@@ -283,7 +284,7 @@ type loop struct {
 	stderr   io.Writer
 	identity dnsclients.Identifier
 
-	lastIP      string
+	lastIPs     []string
 	lastPrune   time.Time
 	identifying sync.Mutex
 }
@@ -294,11 +295,11 @@ func (l *loop) logf(msg string) {
 }
 
 func (l *loop) tick(ctx context.Context) {
-	ip, err := CheckOnce(l.dataDir, l.lastIP, l.stderr)
+	ips, err := CheckOnce(l.dataDir, l.lastIPs, l.stderr)
 	if err != nil {
 		l.logf(i18n.Tf("DNS watcher error: %v", err))
 	}
-	l.lastIP = ip
+	l.lastIPs = ips
 	l.flush(ctx)
 	if now := time.Now(); now.Sub(l.lastPrune) >= PruneInterval {
 		if err := dnsclients.Prune(l.store, now); err != nil {

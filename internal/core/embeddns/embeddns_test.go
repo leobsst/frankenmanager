@@ -29,24 +29,27 @@ func freePort(t *testing.T) string {
 	return strconv.Itoa(pc.LocalAddr().(*net.UDPAddr).Port)
 }
 
-// writeConfig writes the records of app.test and a Corefile on 127.0.0.1
-// port; the upstream is unreachable, so nothing leaves the machine.
+// writeConfig writes the records of app.test, of multi.test (two IPs, one
+// reachable from the tests) and a Corefile on 127.0.0.1 port; the upstream is unreachable, so nothing leaves the machine.
 func writeConfig(t *testing.T, dir, port string) string {
 	t.Helper()
 	records := filepath.Join(dir, "hosts")
-	if err := os.WriteFile(records, []byte(fmdns.Records("192.168.1.20", []string{"app.test"})), 0o644); err != nil {
+	content := fmdns.Records([]string{"192.168.1.20"}, []string{"app.test"}) +
+		fmdns.Records([]string{"192.168.1.20", "127.0.0.1"}, []string{"multi.test"}) +
+		fmdns.Records([]string{"192.168.1.20", "10.0.0.4"}, []string{"unknown.test"})
+	if err := os.WriteFile(records, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	corefile := filepath.Join(dir, "Corefile")
-	content := fmdns.Corefile(fmdns.Server{Records: records, ListenIP: "127.0.0.1", Port: port, Upstream: "127.0.0.1:9"})
+	content = fmdns.Corefile(fmdns.Server{Records: records, ListenIP: "127.0.0.1", Port: port, Upstream: "127.0.0.1:9"})
 	if err := os.WriteFile(corefile, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return corefile
 }
 
-// query asks port for the A record of name and returns the answer, "" when
-// nothing answers.
+// query asks port for the A records of name and returns them, separated by
+// spaces, "" when nothing answers.
 func query(port, name string) string {
 	m := new(dns.Msg)
 	m.SetQuestion(dns.Fqdn(name), dns.TypeA)
@@ -55,10 +58,13 @@ func query(port, name string) string {
 	if err != nil || len(r.Answer) == 0 {
 		return ""
 	}
-	if a, ok := r.Answer[0].(*dns.A); ok {
-		return a.A.String()
+	var ips []string
+	for _, rr := range r.Answer {
+		if a, ok := rr.(*dns.A); ok {
+			ips = append(ips, a.A.String())
+		}
 	}
-	return ""
+	return strings.Join(ips, " ")
 }
 
 // eventually retries cond for up to 5 s.
@@ -100,6 +106,17 @@ func TestRunServesRecordsReportsClientsAndReloads(t *testing.T) {
 		t.Errorf("clients seen: %v", seen)
 	}
 	mu.Unlock()
+
+	// The client gets the IP of its network, from the cache too; every IP
+	// when none is
+	for range 2 {
+		if got := query(port, "multi.test"); got != "127.0.0.1" {
+			t.Errorf("multi.test = %q", got)
+		}
+		if got := strings.Fields(query(port, "unknown.test")); len(got) != 2 {
+			t.Errorf("unknown.test = %q", got)
+		}
+	}
 
 	// A second server in the same process is refused
 	if err := Run(context.Background(), Options{Corefile: corefile}); !errors.Is(err, ErrRunning) {

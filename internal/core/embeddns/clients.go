@@ -20,7 +20,8 @@ import (
 // outside the local networks: the server listens on every interface and
 // forwards to public resolvers, so a host with a public address would
 // otherwise be an open resolver. It reports the client IP of the other
-// queries to Options.OnQuery, then hands them on. Takes no argument.
+// queries to Options.OnQuery, then hands them on, narrowing their answers
+// (see reachable). Takes no argument.
 type clients struct{ next plugin.Handler }
 
 func registerClients() {
@@ -50,7 +51,59 @@ func (c clients) ServeDNS(ctx context.Context, w dns.ResponseWriter, r *dns.Msg)
 	if report := onQuery.Load(); report != nil {
 		(*report)(ip)
 	}
-	return plugin.NextOrFailure(c.Name(), c.next, ctx, w, r)
+	return plugin.NextOrFailure(c.Name(), c.next, ctx, reachable{w, ip}, r)
+}
+
+// reachable narrows the answers holding several IPs of this machine
+// (Wi-Fi, Ethernet, VPN...) to the one the client reaches: it may know no
+// route to the others, and would wait for a timeout on them. The other
+// answers are left alone.
+type reachable struct {
+	dns.ResponseWriter
+	client string
+}
+
+func (w reachable) WriteMsg(m *dns.Msg) error {
+	if len(m.Answer) > 1 {
+		if rr := addressRecord(m.Answer, localIPFor(w.client)); rr != nil {
+			narrowed := *m // the cache may keep m
+			narrowed.Answer = []dns.RR{rr}
+			m = &narrowed
+		}
+	}
+	return w.ResponseWriter.WriteMsg(m)
+}
+
+// addressRecord returns the record of ip when rrs are all A records and one
+// is ip, nil otherwise.
+func addressRecord(rrs []dns.RR, ip net.IP) dns.RR {
+	var found dns.RR
+	for _, rr := range rrs {
+		a, ok := rr.(*dns.A)
+		if !ok {
+			return nil
+		}
+		if a.A.Equal(ip) {
+			found = rr
+		}
+	}
+	return found
+}
+
+// localIPFor returns the IP of this machine on the network of client, nil
+// when unknown: the source address the system chooses to reach it, which
+// also covers the clients behind a VPN. The UDP "connection" sends no
+// packet.
+func localIPFor(client string) net.IP {
+	conn, err := net.Dial("udp", net.JoinHostPort(client, "53"))
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = conn.Close() }()
+	if addr, ok := conn.LocalAddr().(*net.UDPAddr); ok {
+		return addr.IP
+	}
+	return nil
 }
 
 // localClient reports whether ip may use the server: a local network

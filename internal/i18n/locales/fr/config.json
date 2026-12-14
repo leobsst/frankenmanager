@@ -103,7 +103,7 @@
   "Soketi app key (generated on start when empty)": "Clé de l'application Soketi (générée au démarrage si elle est vide)",
   "Soketi app secret (generated on start when empty)": "Secret de l'application Soketi (généré au démarrage s'il est vide)",
   "Run a LAN DNS server resolving every domain to this machine": "Lancer un serveur DNS sur le réseau local qui fait pointer chaque domaine vers cette machine",
-  "IP the domains resolve to (empty: this machine's LAN IP, followed)": "IP vers laquelle pointent les domaines (vide : l'IP de cette machine sur le réseau local, suivie)",
+  "IP the domains resolve to (empty: every LAN IP of this machine, followed)": "IP vers laquelle pointent les domaines (vide : toutes les IP de cette machine sur le réseau local, suivies)",
   "Address the DNS server listens on (empty: every interface)": "Adresse d'écoute du serveur DNS (vide : toutes les interfaces)",
   "Port of the DNS server": "Port du serveur DNS",
   "Space-separated resolvers for the other queries": "Résolveurs, séparés par des espaces, pour les autres requêtes",
