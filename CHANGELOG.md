@@ -5,10 +5,14 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-14
 
 ### Added
 
+- Scheduled tasks: commands the daemon runs on its machine, as its user, at the times of a cron expression (five fields, or `@hourly`, `@daily`…), in the time zone of the machine. They belong to no project and need neither Docker nor the stack, only the daemon, which starts at login. A task has a working directory (the home directory by default), an optional time limit, and an optional catch-up: a single run as soon as possible when runs were missed (machine asleep or off). It never runs twice at once, can be turned off, run now and stopped
+- The last 50 runs of each task are kept with their cause, result, exit code and the end of their output, which is also in the logs of the dashboard, one source per task, and in `cron/logs/` of the data directory (rotated at 5 MB)
+- The tasks are managed from a Scheduled tasks page in the dashboard and the mobile app, with the next runs shown while the schedule is chosen, with `cron list|add|remove|enable|disable|run|stop|logs` from the command line, and with `/api/v1/cron` in the API. The event stream announces each change with a `cron` event, and `GET /api/v1/logs` takes `cron-<id>` as a source
+- Creating, changing or deleting a task from the remote access asks for the dashboard password again
 - `GET /api/v1/dns` gives the IPs the domains resolve to (`records`) and the LAN IPs of the host (`addresses`)
 - macOS: `FrankenManager.app`, the app of the background services, has the FrankenManager logo as its icon, instead of the generic one
 
@@ -433,6 +437,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.6.0]: https://git.frankenmanager.dev/releases/tag/v1.6.0
 [1.5.0]: https://git.frankenmanager.dev/releases/tag/v1.5.0
 [1.4.0]: https://git.frankenmanager.dev/releases/tag/v1.4.0
 [1.3.0]: https://git.frankenmanager.dev/releases/tag/v1.3.0
