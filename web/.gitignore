@@ -2,3 +2,5 @@ node_modules/
 # The dashboard build is embedded by go:embed; only .gitkeep is tracked.
 embedded/dist/*
 !embedded/dist/.gitkeep
+# Generated from mobile/assets by embedded/scripts/assets.mjs.
+embedded/public/icons/

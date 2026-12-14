@@ -24,7 +24,7 @@ It is a member of the `web/` pnpm workspace: the pages, components and store com
 | `src/lib/externalLinks.ts` | External links (documentation, S3 objects, sites…) opened in the browser built into the app, not the phone's default browser: on iOS, Safari in a sheet over the app, full screen for GitHub (`InAppBrowserPlugin.swift`); on Android, Custom Tabs (`@capacitor/browser`) |
 | `ios/`, `android/` | Native projects, with the app's own plugins (`NativeTabBarPlugin.swift`, `NativeSegmentsPlugin.swift`, `InAppBrowserPlugin.swift`, `BackSwipePlugin.swift`, `SecureStorePlugin.swift`, `SecureStorePlugin.java`, `LocalNetworkPlugin.swift`, `LocalNetworkPlugin.java`, `FileSharePlugin.swift`, `FileSharePlugin.java`) |
 | `scripts/` | Version and build number, iOS signing, extra icons |
-| `assets/` | Sources of the icons and splash screens |
+| `assets/` | Sources of the icons and splash screens, also used for the icons of the dashboard (`pnpm --dir web dashboard:assets`) and of `FrankenManager.app` (`internal/release/icon.go`) |
 
 ## Documentation
 

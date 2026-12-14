@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && node -e \"require('node:fs').writeFileSync('dist/.gitkeep', '')\" && vue-tsc --noEmit",
-    "typecheck": "vue-tsc --noEmit"
+    "dev": "pnpm assets && vite",
+    "build": "pnpm assets && vite build && node -e \"require('node:fs').writeFileSync('dist/.gitkeep', '')\" && vue-tsc --noEmit",
+    "typecheck": "vue-tsc --noEmit",
+    "assets": "node scripts/assets.mjs"
   },
   "dependencies": {
     "@frankenmanager/app": "workspace:*",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@types/node": "^22.20.5",
     "@vitejs/plugin-vue": "6.0.10",
+    "sharp": "0.35.5",
     "typescript": "5.9.3",
     "vite": "8.2.6",
     "vue-tsc": "3.1.1"

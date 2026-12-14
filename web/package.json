@@ -8,6 +8,7 @@
     "typecheck": "pnpm --filter frankenmanager-dashboard --filter frankenmanager-mobile typecheck",
     "gen:api": "pnpm --filter @frankenmanager/app gen:api",
     "i18n:check": "node app/scripts/i18n-check.mjs",
+    "dashboard:assets": "pnpm --filter frankenmanager-dashboard assets",
     "mobile:dev": "pnpm --filter frankenmanager-mobile dev",
     "mobile:build": "pnpm --filter frankenmanager-mobile build",
     "mobile:ios": "pnpm --filter frankenmanager-mobile ios",
