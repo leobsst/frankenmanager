@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
 import PageHeader from '../../components/shared/PageHeader.vue'
 import MiniStats from '../../components/shared/MiniStats.vue'
@@ -21,14 +21,35 @@ const { t } = useI18n()
 
 const tab = ref('records')
 const tabs = computed(() => [{ label: t('dns.tabs.records'), value: 'records' }, { label: t('dns.tabs.clients'), value: 'clients' }, { label: t('dns.tabs.lan'), value: 'lan' }])
-const form = reactive({ ip: state.dns.ip, listen: state.dns.listen, upstream: state.dns.upstream, port: String(state.dns.port) })
+// DNS_IP empty: the select takes no empty value.
+const AUTO = 'auto'
+const saved = {
+  ip: () => state.config.DNS_IP || AUTO, listen: () => state.dns.listen, upstream: () => state.dns.upstream, port: () => String(state.dns.port),
+}
+const form = reactive({ ip: saved.ip(), listen: saved.listen(), upstream: saved.upstream(), port: saved.port() })
+// A refresh keeps what is being typed: a field only follows its own saved value.
+for (const key of Object.keys(saved) as (keyof typeof saved)[]) watch(saved[key], (v) => { form[key] = v })
 const error = ref<string>()
 const showIdle = ref(false)
 
 const busy = computed(() => state.dns.status === 'restarting' || isServiceBusy('dns'))
 const up = computed(() => state.dns.enabled && state.dns.status === 'running')
+const records = computed(() => state.dns.records.join(', '))
+const addressLabel = (a: { interface: string; ip: string }) => (a.interface ? `${a.interface} · ${a.ip}` : a.ip)
+const ipItems = computed(() => {
+  const items = [
+    { label: t('dns.form.ipAuto'), value: AUTO },
+    ...state.dns.addresses.map((a) => ({ label: addressLabel(a), value: a.ip })),
+    { label: t('dns.form.ipLoopback', { ip: '127.0.0.1' }), value: '127.0.0.1' },
+  ]
+  // A pinned address the host no longer has stays shown.
+  if (!items.some((i) => i.value === form.ip)) items.push({ label: form.ip, value: form.ip })
+  return items
+})
+/** The addresses the devices can use as DNS server. */
+const servers = computed(() => (form.listen && form.listen !== '0.0.0.0' ? form.listen : state.dns.addresses.map((a) => a.ip).join(', ') || state.dns.ip))
 const stats = computed(() => [
-  { label: t('dns.stats.lan'), value: state.dns.ip, sub: state.config.DNS_IP ? t('dns.stats.fixed', { variable: 'DNS_IP' }) : t('dns.stats.followsIp') },
+  { label: t('dns.stats.lan'), value: records.value || state.dns.ip, sub: state.config.DNS_IP ? t('dns.stats.fixed', { variable: 'DNS_IP' }) : t('dns.stats.followsIp') },
   { label: t('dns.stats.domains'), value: active.value.length, sub: t('dns.stats.records') },
   { label: t('dns.stats.devices'), value: up.value ? dnsClientsConnected.value.length : 0, sub: t('dns.stats.lastMinutes') },
 ])
@@ -36,11 +57,11 @@ const stats = computed(() => [
 function submit() {
   const port = Number(form.port)
   if (!Number.isInteger(port) || port < 1 || port > 65535) { error.value = t('dns.form.invalidPort', { min: 1, max: 65535 }); return }
-  actions.saveDns({ ...form, port })
+  actions.saveDns({ ...form, ip: form.ip === AUTO ? '' : form.ip, port })
 }
 
 function copy(d: Domain) {
-  const rec = `${d.name}. IN A ${state.dns.ip}`
+  const rec = state.dns.records.map((ip) => `${d.name}. IN A ${ip}`).join('\n')
   navigator.clipboard?.writeText(rec)
   toast('info', t('dns.copied'), rec)
 }
@@ -82,7 +103,7 @@ const clientColumns = computed<TableColumn<DnsClient>[]>(() => [
   <TwoColumns>
     <ResourceTable v-if="tab === 'records'" storage-key="dns-records" :title="t('dns.records.title', { tld: '.test' })" :data="active" :columns="recordColumns" search-key="name">
       <template #name-cell="{ row }"><NameCell icon="i-lucide-globe" :name="row.original.name" :sub="t('dns.records.sub')" /></template>
-      <template #ip-cell>{{ state.dns.ip }}</template>
+      <template #ip-cell><span class="whitespace-normal">{{ records }}</span></template>
       <template #state-cell><StateBadge :value="up ? 'online' : busy ? 'restarting' : 'offline'" :ok="t('dns.records.active')" /></template>
       <template #actions-cell="{ row }">
         <UDropdownMenu :items="[{ label: t('dns.records.copy'), icon: 'i-lucide-copy', onSelect: () => copy(row.original) }]" :content="{ align: 'end' }">
@@ -116,12 +137,10 @@ const clientColumns = computed<TableColumn<DnsClient>[]>(() => [
 
     <UCard v-else :ui="{ body: 'flex flex-col gap-3 text-xs text-muted' }">
       <h2 class="fm-card-title">{{ t('dns.tabs.lan') }}</h2>
-      <p>{{ t('dns.lan.interface', { name: 'en0 · Wi-Fi' }) }}</p>
-      <i18n-t keypath="dns.lan.ip" tag="p" scope="global">
-        <template #ip><b class="text-highlighted">{{ state.dns.ip }}</b></template>
-        <template #mask>255.255.255.0</template>
-      </i18n-t>
-      <p>{{ t('dns.lan.gateway', { ip: '192.168.1.1' }) }}</p>
+      <p>{{ t('dns.lan.addresses') }}</p>
+      <ul class="flex flex-col gap-1">
+        <li v-for="a in state.dns.addresses" :key="a.ip"><b class="text-highlighted">{{ a.ip }}</b><template v-if="a.interface"> · {{ a.interface }}</template></li>
+      </ul>
       <p>{{ t('dns.lan.upstream', { list: state.dns.upstream }) }}</p>
       <p class="text-[11px]">{{ t('dns.lan.ipChange') }}</p>
     </UCard>
@@ -134,11 +153,11 @@ const clientColumns = computed<TableColumn<DnsClient>[]>(() => [
       <SideForm
         :title="t('dns.form.title')"
         :description="t('dns.form.description')"
-        :hint="t('dns.form.hint', { ip: form.ip })"
+        :hint="t('dns.form.hint', { ip: servers })"
         @submit="submit"
       >
-        <UFormField :label="t('dns.form.ip')">
-          <USelect v-model="form.ip" size="lg" class="w-full" :items="[{ label: t('dns.form.ipAuto', { ip: '192.168.1.42' }), value: '192.168.1.42' }, { label: t('dns.form.ipLoopback', { ip: '127.0.0.1' }), value: '127.0.0.1' }]" />
+        <UFormField :label="t('dns.form.ip')" :help="form.ip === AUTO ? t('dns.form.ipAutoHelp') : undefined">
+          <USelect v-model="form.ip" size="lg" class="w-full" :items="ipItems" />
         </UFormField>
         <UFormField :label="t('dns.form.listen')"><UInput v-model="form.listen" size="lg" class="w-full" /></UFormField>
         <UFormField :label="t('dns.form.port')" :error="error">

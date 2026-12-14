@@ -901,18 +901,17 @@
       "showIdleHelp": "Conservés {days} jours ({command})."
     },
     "lan": {
-      "interface": "Interface : {name}",
-      "ip": "Adresse IP : {ip} · Masque {mask}",
-      "gateway": "Passerelle : {ip}",
+      "addresses": "Adresses de cette machine :",
       "upstream": "Résolveurs en amont : {list}",
-      "ipChange": "Si l’adresse IP change (nouveau réseau), FrankenManager met la zone à jour automatiquement."
+      "ipChange": "Si les adresses changent (nouveau réseau, VPN), FrankenManager met la zone à jour automatiquement."
     },
     "form": {
       "title": "Configuration DNS",
       "description": "Pris en compte en quelques secondes, sans redémarrage.",
-      "hint": "Configurez {ip} comme DNS sur vos appareils. Réservez une IP fixe dans le routeur.",
+      "hint": "Configurez {ip} comme DNS sur vos appareils : l’adresse sur leur réseau, s’il y en a plusieurs. Réservez une IP fixe dans le routeur.",
       "ip": "Adresse IP des domaines",
-      "ipAuto": "Automatique · {ip}",
+      "ipAuto": "Automatique · toutes les adresses LAN",
+      "ipAutoHelp": "Chaque appareil reçoit l’adresse de cette machine sur son propre réseau.",
       "ipLoopback": "Boucle locale · {ip}",
       "listen": "Adresse d’écoute",
       "port": "Port d’écoute",

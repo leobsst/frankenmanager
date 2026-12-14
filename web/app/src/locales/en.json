@@ -901,18 +901,17 @@
       "showIdleHelp": "Kept for {days} days ({command})."
     },
     "lan": {
-      "interface": "Interface: {name}",
-      "ip": "IP address: {ip} · Mask {mask}",
-      "gateway": "Gateway: {ip}",
+      "addresses": "Addresses of this machine:",
       "upstream": "Upstream resolvers: {list}",
-      "ipChange": "If the IP address changes (new network), FrankenManager updates the zone automatically."
+      "ipChange": "If the addresses change (new network, VPN), FrankenManager updates the zone automatically."
     },
     "form": {
       "title": "DNS configuration",
       "description": "Applied within seconds, no restart needed.",
-      "hint": "Set {ip} as the DNS server on your devices. Reserve a fixed IP in your router.",
+      "hint": "Set {ip} as the DNS server on your devices: the address on their network, if there are several. Reserve a fixed IP in your router.",
       "ip": "Domain IP address",
-      "ipAuto": "Automatic · {ip}",
+      "ipAuto": "Automatic · every LAN address",
+      "ipAutoHelp": "Each device gets this machine’s address on its own network.",
       "ipLoopback": "Loopback · {ip}",
       "listen": "Listen address",
       "port": "Listen port",

@@ -372,7 +372,9 @@ function get(path: string, q: URLSearchParams): unknown {
     case '/api/v1/hosts/archived': return world.archived.map((a) => ({ ...a }))
     case '/api/v1/services': return status().services
     case '/api/v1/settings': return SETTINGS().map((s) => ({ ...s, value: world.settings[s.key] ?? '', custom: (world.settings[s.key] ?? '') !== s.default }))
-    case '/api/v1/dns': return { enabled: enabled('dns'), running: enabled('dns') }
+    case '/api/v1/dns': return {
+      enabled: enabled('dns'), running: enabled('dns'), records: [world.settings.DNS_IP || DEMO_LAN_IP], addresses: [{ interface: 'en0', ip: DEMO_LAN_IP }],
+    }
     case '/api/v1/dns/clients': {
       // Devices seen lately keep querying while the page is open.
       for (const d of world.dnsClients) {

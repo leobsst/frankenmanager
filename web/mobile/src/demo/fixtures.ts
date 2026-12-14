@@ -82,7 +82,7 @@ const ROWS: Row[] = [
   ['MAIL_IMAP_ENABLED', 'true', 'false', 'Also run an IMAP server at smtp.frankenmanager.test, to read the messages in a mail client (with MAIL_ENABLED only)', B, false, 'live'],
   ['MAIL_IMAP_PORT', '1143', '1143', 'Port of the local IMAP server', undefined, false, 'live'],
   ['DNS_SERVER', 'true', 'false', 'Run a LAN DNS server resolving every domain to this machine', B, false, 'live'],
-  ['DNS_IP', '', '', "IP the domains resolve to (empty: this machine's LAN IP, followed)", undefined, false, 'restart_dns'],
+  ['DNS_IP', '', '', "IP the domains resolve to (empty: every LAN IP of this machine, followed)", undefined, false, 'restart_dns'],
   ['DNS_LISTEN_IP', '', '', 'Address the DNS server listens on (empty: every interface)', undefined, false, 'restart_dns'],
   ['DNS_PORT', '53', '53', 'Port of the DNS server', undefined, false, 'restart_dns'],
   ['DNS_UPSTREAM', '1.1.1.1 9.9.9.9', '1.1.1.1 8.8.8.8', 'Space-separated resolvers for the other queries', undefined, false, 'restart_dns'],

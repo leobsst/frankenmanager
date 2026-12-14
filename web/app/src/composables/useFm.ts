@@ -129,7 +129,11 @@ const blank = () => ({
   cpuHistory: Array(12).fill(0) as number[],
   memGo: 0,
   memTotalGo: 0,
-  dns: { enabled: false, status: 'stopped' as 'running' | 'stopped' | 'restarting', ip: '', port: 53, connected: 0, listen: '0.0.0.0', upstream: '' },
+  /** `ip` is the host's main LAN address, `records` the ones the domains resolve to, `addresses` all its LAN ones. */
+  dns: {
+    enabled: false, status: 'stopped' as 'running' | 'stopped' | 'restarting', ip: '', port: 53, connected: 0, listen: '0.0.0.0', upstream: '',
+    records: [] as string[], addresses: [] as { interface: string; ip: string }[],
+  },
   dnsClients: [] as DnsClient[],
   /** caUrl: where the other devices download the root CA while it is shared (daemon's caserver, any path serves it). */
   /** own: the hosts served with a certificate of their own, by name; the others have a mkcert one. */
@@ -482,7 +486,14 @@ async function refreshExtras() {
   ])
   if (mail) Object.assign(state.mail, { running: mail.running, error: mail.error ?? '' })
   if (certs) state.ssl.own = Object.fromEntries(certs.map((c) => [c.host, { issuer: c.issuer ?? '', expires: c.expires ? Date.parse(c.expires) : 0, path: c.cert_path, keyPath: c.key_path }]))
-  if (dns) Object.assign(state.dns, { enabled: dns.enabled, status: dns.running ? 'running' : 'stopped' })
+  if (dns) {
+    Object.assign(state.dns, {
+      enabled: dns.enabled, status: dns.running ? 'running' : 'stopped',
+      // An older daemon gives neither: one address, pinned or detected.
+      records: dns.records ?? [state.config.DNS_IP || state.dns.ip].filter(Boolean),
+      addresses: dns.addresses ?? (state.dns.ip ? [{ interface: '', ip: state.dns.ip }] : []),
+    })
+  }
   if (clients) state.dns.connected = clients.connected
   if (ca) {
     // The daemon gives the URL (its LAN address); an older one only the port: same URL, on the host's LAN address.
@@ -921,7 +932,7 @@ async function loadDns() {
   if (!api) return
   const r = await api.get<ApiResponse<'/api/v1/dns/clients'>>('/api/v1/dns/clients?all=true')
   state.dnsClients = r.devices.map((d) => ({ ip: d.ip, name: d.name || undefined, mac: d.mac || undefined, privateMac: d.randomized_mac, lastSeen: Date.parse(d.last_seen), queries: d.queries }))
-  Object.assign(state.dns, { listen: state.config.DNS_LISTEN_IP || '0.0.0.0', upstream: state.config.DNS_UPSTREAM ?? '', ip: state.config.DNS_IP || state.dns.ip })
+  Object.assign(state.dns, { listen: state.config.DNS_LISTEN_IP || '0.0.0.0', upstream: state.config.DNS_UPSTREAM ?? '' })
   await refreshExtras()
 }
 
@@ -1081,17 +1092,20 @@ async function resetCaddyfile(name: string) {
   await loadCaddyfile(name).catch(() => {})
 }
 
-/** DNS_* settings: saved one by one, then the DNS server reloads its configuration. */
+/** DNS_* settings (`ip` empty: every LAN address): saved one by one, then the DNS server reads them again. */
 async function saveDns(dns: { ip: string; listen: string; port: number; upstream: string }) {
   const values: Record<string, string> = {
-    DNS_IP: dns.ip === state.connection.address ? '' : dns.ip, DNS_LISTEN_IP: dns.listen === '0.0.0.0' ? '' : dns.listen,
+    DNS_IP: dns.ip, DNS_LISTEN_IP: dns.listen === '0.0.0.0' ? '' : dns.listen,
     DNS_PORT: String(dns.port), DNS_UPSTREAM: dns.upstream,
   }
+  let changed = false
   for (const [k, v] of Object.entries(values)) {
     if ((state.config[k] ?? '') === v) continue
     if (await operate(t('store.setting.title', { key: k }), (c) => c.put(`/api/v1/settings/${k}`, { value: v }), t('store.setting.saved', { key: k }))) return
+    changed = true
   }
-  await loadDns()
+  if (changed && state.dns.enabled) await restartDns()
+  else await loadDns()
 }
 async function restartDns() {
   state.dns.status = 'restarting'

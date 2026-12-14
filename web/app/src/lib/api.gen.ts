@@ -4522,6 +4522,14 @@ export interface components {
             enabled: boolean;
             /** @description The daemon serves it. */
             running: boolean;
+            /** @description The IPs the domains resolve to: DNS_IP, or every LAN IP of the host when unset. A device gets the one of its own network. */
+            records: string[];
+            /** @description The LAN IPs of the host, the choices of DNS_IP. */
+            addresses: {
+                /** @example en0 */
+                interface: string;
+                ip: string;
+            }[];
         };
         DNSClient: {
             ip: string;
