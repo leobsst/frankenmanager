@@ -19,6 +19,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/access"
 	"github.com/leobsst/frankenmanager/internal/core/buckets"
 	"github.com/leobsst/frankenmanager/internal/core/caserver"
+	"github.com/leobsst/frankenmanager/internal/core/cron"
 	"github.com/leobsst/frankenmanager/internal/core/dashboard"
 	"github.com/leobsst/frankenmanager/internal/core/desktop"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
@@ -213,10 +214,12 @@ func (a *app) runDaemon(ctx context.Context) error {
 	}
 	caserver.StopSharing(dir)
 	h := &daemonHosts{dns: &dnswatcher.Host{DataDir: dir, Log: a.errOut}, ca: &caserver.Host{},
-		mail: &mail.Host{Log: a.errOut}}
+		mail: &mail.Host{Log: a.errOut},
+		cron: &cron.Host{DataDir: dir, Log: a.errOut, OpenStore: func() (*store.Store, error) { return a.openStore(dir) }}}
 	defer h.dns.Stop()
 	defer h.ca.Stop()
 	defer h.mail.Stop()
+	defer h.cron.Stop()
 	if h.dns.Apply(e) {
 		a.log.Info(i18n.T("LAN DNS server started."))
 	}
@@ -224,13 +227,16 @@ func (a *app) runDaemon(ctx context.Context) error {
 	dnsServer := &inProcessDNS{host: h.dns, dir: dir}
 	mailServer := &inProcessMail{host: h.mail, dir: dir}
 	srv := daemon.New(func(log events.Log) (*daemon.Workspace, error) {
-		return a.workspace(dir, dnsServer, mailServer, h.ca, log)
+		return a.workspace(dir, dnsServer, mailServer, h.ca, h.cron, log)
 	}, token, port, version.Version)
 	// The dashboards show a message as soon as it is kept
 	h.mail.Saved = func(m mail.Summary) { srv.Bus.Publish("mail", map[string]string{"id": m.ID}) }
 	// And as soon as a mail client reads or deletes one
 	h.mail.Changed = func() { srv.Bus.Publish("mail", map[string]string{}) }
 	srv.MailError = h.mail.Err
+	// As soon as a scheduled task starts or ends
+	h.cron.Changed = func(task int64) { srv.Bus.Publish("cron", map[string]int64{"id": task}) }
+	h.cron.Start()
 	if settings, err := mailSettings(dir); err != nil {
 		a.log.Warning(i18n.Tf("Mail server is off: %v", err))
 	} else if h.mail.Apply(settings) {
@@ -304,14 +310,15 @@ type daemonHosts struct {
 	dns  *dnswatcher.Host
 	ca   *caserver.Host
 	mail *mail.Host
+	cron *cron.Host
 }
 
 // workspace opens the configuration, the database and the services of dir
 // for the daemon, reporting to log, with the dependencies of the commands:
 // dnsServer is its LAN DNS server, mailServer its mail server, ca shares
-// the root CA.
+// the root CA, cronHost runs the scheduled tasks (nil outside the daemon).
 func (a *app) workspace(dir string, dnsServer stack.DNS, mailServer stack.Mail, ca *caserver.Host,
-	log events.Log) (*daemon.Workspace, error) {
+	cronHost *cron.Host, log events.Log) (*daemon.Workspace, error) {
 	e, _, err := env.Open(dir)
 	if err != nil {
 		return nil, err
@@ -355,6 +362,7 @@ func (a *app) workspace(dir string, dnsServer stack.DNS, mailServer stack.Mail, 
 			}
 			return &workers.Service{Dir: dir, Env: e, Store: s, Docker: d, ProjectPath: customPath, Log: log}, nil
 		},
+		Cron:     &cron.Service{Dir: dir, Store: s, Host: cronHost, Log: log},
 		OpenMail: func() (*mail.Store, error) { return mail.Open(e.ResolveDir(mail.DirKey, mail.DefaultDir, dir)) },
 		CA: ca.Sharing(dir, func(ctx context.Context) (string, error) {
 			return ssl.RootCAPath(ctx, a.deps.Command)

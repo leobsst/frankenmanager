@@ -51,7 +51,8 @@
     "access": "Remote access",
     "logs": "Logs",
     "settings": "Settings",
-    "mail": "Mail"
+    "mail": "Mail",
+    "cron": "Scheduled tasks"
   },
   "tabs": {
     "overview": "Overview",
@@ -699,6 +700,111 @@
       "eyebrow": "Delete a worker",
       "title": "Delete {name}?",
       "description": "Its processes stop and its logs are deleted. The project is not touched."
+    }
+  },
+  "cron": {
+    "subtitle": "Run commands of the host machine on a schedule, without Docker nor a project.",
+    "add": "Add a task",
+    "off": "Disabled",
+    "nextAt": "Next: {date}",
+    "enable": "Enable {name}",
+    "banner": "The daemon runs the tasks on its machine, as its user and in its time zone: {timezone}. A task never runs twice at once.",
+    "stats": {
+      "tasks": "Tasks",
+      "enabled": "{n} enabled | {n} enabled",
+      "next": "Next run",
+      "noNext": "No enabled task",
+      "failed": "Failing",
+      "noFailed": "No failure in the last runs"
+    },
+    "columns": {
+      "name": "Task",
+      "schedule": "Schedule",
+      "last": "Last run",
+      "enabled": "On"
+    },
+    "table": {
+      "title": "Scheduled tasks",
+      "empty": "No task yet: add one with the form."
+    },
+    "actions": {
+      "run": "Run now",
+      "stop": "Stop",
+      "history": "History"
+    },
+    "statuses": {
+      "running": "Running",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "timeout": "Timed out",
+      "stopped": "Stopped",
+      "interrupted": "Interrupted"
+    },
+    "causes": {
+      "schedule": "Scheduled",
+      "catch_up": "Catch-up",
+      "manual": "Manual"
+    },
+    "frequencies": {
+      "minutes": "Every N minutes",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "custom": "Cron expression"
+    },
+    "schedule": {
+      "minutes": "Every minute | Every {n} minutes",
+      "hourly": "Every hour, at minute {minute}",
+      "daily": "Every day at {time}",
+      "weekly": "Every {day} at {time}",
+      "monthly": "On day {day} of the month at {time}"
+    },
+    "form": {
+      "title": "New task",
+      "titleEdit": "Edit {name}",
+      "description": "A shell command run on the host machine, as the user of the daemon.",
+      "hint": "Its output is in its history and in the logs. For a command of a PHP project, use a worker.",
+      "nameHelp": "Unique: lowercase letters, digits, - and _.",
+      "command": "Command",
+      "frequency": "Frequency",
+      "every": "Interval",
+      "minute": "Minute",
+      "weekday": "Day",
+      "day": "Day of the month",
+      "dayHelp": "The shorter months are skipped.",
+      "time": "Time",
+      "expression": "Cron expression",
+      "expressionHelp": "Minute, hour, day of the month, month, day of the week.",
+      "preview": "Next: {dates}",
+      "directory": "Working directory",
+      "directoryHelp": "An absolute path, or one starting with ~/. Empty: the home directory.",
+      "timeout": "Time limit (minutes)",
+      "timeoutHelp": "The task is stopped past it. 0: no limit.",
+      "catchUp": "Catch up on missed runs",
+      "catchUpHelp": "A single run when the machine wakes up or restarts.",
+      "create": "Add the task",
+      "nameArg": "<name>"
+    },
+    "errors": {
+      "name": "1 to 40 lowercase letters, digits, - and _, starting with a letter or digit.",
+      "command": "The command is required.",
+      "schedule": "Complete the schedule."
+    },
+    "history": {
+      "title": "History of {name}",
+      "description": "The last 50 runs and their output.",
+      "empty": "This task has not run yet.",
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s",
+      "exitCode": "exit code {code}",
+      "noOutput": "No output.",
+      "outputLater": "The output shows here at the end; follow it live in the logs."
+    },
+    "delete": {
+      "eyebrow": "Delete a task",
+      "title": "Delete {name}?",
+      "description": "Its run in progress stops, its history and logs are deleted."
     }
   },
   "containers": {
@@ -1524,7 +1630,8 @@
     "exportFailed": "Export failed",
     "sources": {
       "mail": "Mail server",
-      "worker": "Worker {id}"
+      "worker": "Worker {id}",
+      "cron": "Task {name}"
     },
     "tabs": {
       "live": "Live stream",
@@ -1988,6 +2095,17 @@
       "start": "Starting the worker",
       "stop": "Stopping the worker",
       "restart": "Restarting the worker"
+    },
+    "cron": {
+      "create": "Creating the task",
+      "save": "Saving the task",
+      "saveAction": "Save the task {name}, a command run on the machine",
+      "delete": "Deleting the task",
+      "deleteAction": "Delete the task {name}",
+      "enable": "Enabling the task",
+      "disable": "Disabling the task",
+      "run": "Starting the task",
+      "stop": "Stopping the task"
     }
   },
   "errors": {

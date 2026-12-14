@@ -51,7 +51,8 @@
     "access": "Accès distant",
     "logs": "Journaux",
     "settings": "Paramètres",
-    "mail": "Mail"
+    "mail": "Mail",
+    "cron": "Tâches planifiées"
   },
   "tabs": {
     "overview": "Aperçu",
@@ -699,6 +700,111 @@
       "eyebrow": "Supprimer un worker",
       "title": "Supprimer {name} ?",
       "description": "Ses processus s’arrêtent et ses journaux sont supprimés. Le projet n’est pas touché."
+    }
+  },
+  "cron": {
+    "subtitle": "Exécutez des commandes de la machine hôte selon une planification, sans Docker ni projet.",
+    "add": "Ajouter une tâche",
+    "off": "Désactivée",
+    "nextAt": "Prochaine : {date}",
+    "enable": "Activer {name}",
+    "banner": "Le daemon exécute les tâches sur sa machine, avec son utilisateur et dans son fuseau horaire : {timezone}. Une tâche ne s’exécute jamais deux fois en même temps.",
+    "stats": {
+      "tasks": "Tâches",
+      "enabled": "{n} active | {n} actives",
+      "next": "Prochaine exécution",
+      "noNext": "Aucune tâche active",
+      "failed": "En échec",
+      "noFailed": "Aucun échec à la dernière exécution"
+    },
+    "columns": {
+      "name": "Tâche",
+      "schedule": "Planification",
+      "last": "Dernière",
+      "enabled": "Active"
+    },
+    "table": {
+      "title": "Tâches planifiées",
+      "empty": "Aucune tâche pour l’instant : ajoutez-en une avec le formulaire."
+    },
+    "actions": {
+      "run": "Exécuter maintenant",
+      "stop": "Arrêter",
+      "history": "Historique"
+    },
+    "statuses": {
+      "running": "En cours",
+      "succeeded": "Réussie",
+      "failed": "Échec",
+      "timeout": "Trop longue",
+      "stopped": "Arrêtée",
+      "interrupted": "Interrompue"
+    },
+    "causes": {
+      "schedule": "Planifiée",
+      "catch_up": "Rattrapage",
+      "manual": "Manuelle"
+    },
+    "frequencies": {
+      "minutes": "Toutes les N minutes",
+      "hourly": "Toutes les heures",
+      "daily": "Tous les jours",
+      "weekly": "Toutes les semaines",
+      "monthly": "Tous les mois",
+      "custom": "Expression cron"
+    },
+    "schedule": {
+      "minutes": "Toutes les minutes | Toutes les {n} minutes",
+      "hourly": "Toutes les heures, à la minute {minute}",
+      "daily": "Tous les jours à {time}",
+      "weekly": "Chaque {day} à {time}",
+      "monthly": "Le {day} du mois à {time}"
+    },
+    "form": {
+      "title": "Nouvelle tâche",
+      "titleEdit": "Modifier {name}",
+      "description": "Une commande shell exécutée sur la machine hôte, avec l’utilisateur du daemon.",
+      "hint": "Sa sortie est dans son historique et dans les journaux. Pour une commande d’un projet PHP, utilisez un worker.",
+      "nameHelp": "Unique : lettres minuscules, chiffres, - et _.",
+      "command": "Commande",
+      "frequency": "Fréquence",
+      "every": "Intervalle",
+      "minute": "Minute",
+      "weekday": "Jour",
+      "day": "Jour du mois",
+      "dayHelp": "Les mois plus courts sont ignorés.",
+      "time": "Heure",
+      "expression": "Expression cron",
+      "expressionHelp": "Minute, heure, jour du mois, mois, jour de la semaine.",
+      "preview": "Prochaines : {dates}",
+      "directory": "Dossier de travail",
+      "directoryHelp": "Chemin absolu, ou commençant par ~/. Vide : le dossier personnel.",
+      "timeout": "Durée maximale (minutes)",
+      "timeoutHelp": "La tâche est arrêtée au-delà. 0 : sans limite.",
+      "catchUp": "Rattraper les exécutions manquées",
+      "catchUpHelp": "Une seule exécution au réveil ou au redémarrage de la machine.",
+      "create": "Ajouter la tâche",
+      "nameArg": "<nom>"
+    },
+    "errors": {
+      "name": "1 à 40 lettres minuscules, chiffres, - et _, en commençant par une lettre ou un chiffre.",
+      "command": "La commande est obligatoire.",
+      "schedule": "Complétez la planification."
+    },
+    "history": {
+      "title": "Historique de {name}",
+      "description": "Les 50 dernières exécutions et leur sortie.",
+      "empty": "Cette tâche n’a pas encore été exécutée.",
+      "seconds": "{n} s",
+      "minutes": "{m} min {s} s",
+      "exitCode": "code de sortie {code}",
+      "noOutput": "Aucune sortie.",
+      "outputLater": "La sortie s’affiche ici à la fin ; suivez-la en direct dans les journaux."
+    },
+    "delete": {
+      "eyebrow": "Supprimer une tâche",
+      "title": "Supprimer {name} ?",
+      "description": "Son exécution en cours est arrêtée, son historique et ses journaux sont supprimés."
     }
   },
   "containers": {
@@ -1524,7 +1630,8 @@
     "exportFailed": "Export impossible",
     "sources": {
       "mail": "Serveur mail",
-      "worker": "Worker {id}"
+      "worker": "Worker {id}",
+      "cron": "Tâche {name}"
     },
     "tabs": {
       "live": "Flux en direct",
@@ -1988,6 +2095,17 @@
       "start": "Démarrage du worker",
       "stop": "Arrêt du worker",
       "restart": "Redémarrage du worker"
+    },
+    "cron": {
+      "create": "Création de la tâche",
+      "save": "Enregistrement de la tâche",
+      "saveAction": "Enregistrer la tâche {name}, une commande exécutée sur la machine",
+      "delete": "Suppression de la tâche",
+      "deleteAction": "Supprimer la tâche {name}",
+      "enable": "Activation de la tâche",
+      "disable": "Désactivation de la tâche",
+      "run": "Démarrage de la tâche",
+      "stop": "Arrêt de la tâche"
     }
   },
   "errors": {

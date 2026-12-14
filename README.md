@@ -29,6 +29,7 @@
 - MariaDB, MySQL and PostgreSQL, with phpMyAdmin and pgAdmin at `https://phpmyadmin.frankenmanager.test` and `https://pgadmin.frankenmanager.test` (on by default, each one can be turned off); optional Redis, Soketi (WebSocket), an S3 server ([Garage](https://garagehq.deuxfleurs.fr)) and a local mail server (SMTP) that keeps every message for the dashboard to show, and optionally reads it in a mail client over IMAP, without Docker
 - An optional LAN DNS server, so phones and other machines reach your domains without editing their hosts file
 - A web **dashboard** (installable as an app), a secure **remote access**, and an **iOS and Android app** that manages several machines
+- **Scheduled tasks**: commands of the machine run on a cron schedule by the daemon, with their history and output, without Docker
 - Settings stored in SQLite and applied live when possible, a short `fkm` alias, messages in English or French
 - A single executable for macOS, Linux and Windows (arm64 and x86_64, plus Linux armv7), with signed releases
 

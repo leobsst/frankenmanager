@@ -381,7 +381,8 @@ export interface paths {
          *     when Docker reports a change (one event stream shared by every client),
          *     `event: docker` with a `DockerState` when Docker stops or comes back answering
          *     (checked every 5 s while it does not answer), and `event: s3.objects` with
-         *     `{bucket}` after an upload, and `event: paired` with a `PairedEvent` when a device
+         *     `{bucket}` after an upload, `event: cron` when a scheduled task changes, starts
+         *     or ends, and `event: paired` with a `PairedEvent` when a device
          *     uses a pairing code. Comments (`: ping`) keep
          *     the stream open every 25 s.
          *     A slow client may miss messages: read the operation again.
@@ -727,15 +728,16 @@ export interface paths {
          *     containers interleave as they come. Like `/api/v1/events`, the token may be
          *     passed as `access_token`, and a stream opened with a session ends with it.
          *
-         *     Besides the containers, two logs are read from files: `mail`, the activity of
-         *     the mail server (`MAIL_DIR/mail.log`), and the output of the workers, one source
-         *     per process (`worker-<id>_<process>`, e.g. `worker-3_00`). Their lines without a
-         *     time of their own get the time they are read at.
+         *     Besides the containers, three logs are read from files: `mail`, the activity of
+         *     the mail server (`MAIL_DIR/mail.log`), the output of the workers, one source
+         *     per process (`worker-<id>_<process>`, e.g. `worker-3_00`), and the one of the
+         *     scheduled tasks (`cron-<id>`). Their lines without a time of their own get the
+         *     time they are read at.
          */
         get: {
             parameters: {
                 query?: {
-                    /** @description A container of the stack, `mail`, or `worker-<id>` (every process of a worker), repeated; all of them when absent. */
+                    /** @description A container of the stack, `mail`, `worker-<id>` (every process of a worker) or `cron-<id>`, repeated; all of them when absent. */
                     container?: string[];
                     tail?: number;
                 };
@@ -1870,6 +1872,374 @@ export interface paths {
                 404: components["responses"]["Error"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scheduled tasks of this machine, with their next occurrence and latest run
+         * @description Commands the daemon runs on this machine, as its user, at the times of a cron expression. They depend neither on Docker nor on the stack. The `cron` event of `/api/v1/events` tells when a task changes, starts or ends.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The tasks. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CronList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create a scheduled task
+         * @description Operation `cron.create`, result `CronTaskConfig`. Asks for the password again on the remote access: a task is a command run on this machine.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CronTaskRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                428: components["responses"]["Confirm"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The next occurrences of a schedule */
+        get: {
+            parameters: {
+                query: {
+                    /** @example *\/15 * * * 1-5 */
+                    schedule: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its next five occurrences. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CronPreview"];
+                    };
+                };
+                400: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete scheduled tasks
+         * @description Operation `cron.delete`, result `{deleted}`. Their runs stop, their history and logs are deleted.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        ids: number[];
+                    };
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+                428: components["responses"]["Confirm"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a scheduled task
+         * @description Operation `cron.update`, result `CronTaskConfig`. A run in progress goes on as it started. Asks for the password again on the remote access, like the creation.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CronTaskRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+                428: components["responses"]["Confirm"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}/enabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn a scheduled task on or off
+         * @description Operation `cron.enabled`, result `{enabled}`. A run in progress goes on.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        enabled: boolean;
+                    };
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a scheduled task now
+         * @description Operation `cron.run`, result `CronRun`: it ends once the task started, whether the task is enabled or not. It fails when the task already runs.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop the run in progress of a scheduled task
+         * @description Operation `cron.stop`, no result. The command is asked to stop, then killed after 5 seconds.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The last runs of a scheduled task
+         * @description The last 50, the latest first, without their output.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The runs. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CronRun"][];
+                    };
+                };
+                400: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cron/{id}/runs/{run}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A run of a scheduled task, with its output */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                    run: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The run. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CronRun"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5080,6 +5450,89 @@ export interface components {
             enabled: boolean;
             workers: components["schemas"]["Worker"][];
             projects: components["schemas"]["WorkerProject"][];
+        };
+        CronTaskRequest: {
+            /** @description Unique. */
+            name: string;
+            /**
+             * @description A cron expression of five fields (minute, hour, day of the month, month, day of the week), in the time zone of this machine, or `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`.
+             * @example 0 3 * * *
+             */
+            schedule: string;
+            /** @description A shell command line (`/bin/sh`, `cmd.exe` on Windows). */
+            command: string;
+            /** @description Where the command runs, an absolute path or one starting with `~/`. Empty, the home directory. */
+            directory?: string;
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @description Runs once as soon as possible when occurrences were missed (machine asleep or off, daemon stopped), however many they were.
+             * @default false
+             */
+            catch_up: boolean;
+            /**
+             * @description Stops it after that many seconds, 0 for no limit.
+             * @default 0
+             */
+            timeout: number;
+        };
+        CronTaskConfig: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            schedule: string;
+            command: string;
+            /** @description Absolute, empty for the home directory. */
+            directory: string;
+            enabled: boolean;
+            catch_up: boolean;
+            /** @description In seconds. */
+            timeout: number;
+        };
+        CronRun: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            task_id: number;
+            /** @enum {string} */
+            cause: "schedule" | "catch_up" | "manual";
+            /**
+             * @description `stopped`: by the user; `interrupted`: the daemon stopped.
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "timeout" | "stopped" | "interrupted";
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            finished?: string;
+            /** @description Absent when the command did not exit by itself. */
+            exit_code?: number;
+            /** @description Why it could not run. */
+            error?: string;
+            /** @description The end of its output (64 KB), standard and error. Left out of the lists. */
+            output?: string;
+        };
+        CronTask: components["schemas"]["CronTaskConfig"] & {
+            /**
+             * Format: date-time
+             * @description Its next occurrence, absent when disabled.
+             */
+            next?: string;
+            last?: components["schemas"]["CronRun"];
+        };
+        CronList: {
+            tasks: components["schemas"]["CronTask"][];
+            /**
+             * @description The time zone of the schedules.
+             * @example CET (UTC+01:00)
+             */
+            timezone: string;
+            /** @description The home directory. */
+            home: string;
+        };
+        CronPreview: {
+            next: string[];
+            timezone: string;
         };
         MailboxRequest: {
             address: string;

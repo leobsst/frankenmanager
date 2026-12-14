@@ -166,7 +166,7 @@ func (a *app) opClient(ctx context.Context, dir string) (*client.Client, func(),
 	if a.deps.DaemonInProcess || !a.helperReady(ctx) {
 		ctx, cancel := context.WithCancel(ctx)
 		srv := daemon.New(func(log events.Log) (*daemon.Workspace, error) {
-			return a.workspace(dir, a.dns(dir), a.mail(dir), &caserver.Host{}, log)
+			return a.workspace(dir, a.dns(dir), a.mail(dir), &caserver.Host{}, nil, log)
 		}, "", 0, version.Version)
 		go srv.Queue.Run(ctx)
 		return client.NewInProcess(srv.Handler()), cancel, nil

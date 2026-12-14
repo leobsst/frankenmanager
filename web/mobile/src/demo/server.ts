@@ -3,8 +3,8 @@ import { defaultRoot, generateSiteCaddyfile, generateStaticCaddyfile, siteCaddyf
 import { fromRules, toRules } from '@app/composables/s3policy'
 import { t } from '@app/i18n'
 import {
-  ACCESS_LOG, ARCHIVED, BUCKETS, DATABASES, DEMO_HOSTNAME, DEMO_LAN_IP, DEMO_REMOTE_PORT, DEMO_VERSION, DNS_CLIENTS, HOSTS,
-  LOAD, LOG_LINES, MAILBOXES, MAILS, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, WORKERS, type DemoBucket, type DemoMail,
+  ACCESS_LOG, ARCHIVED, BUCKETS, CRON_TASKS, DATABASES, DEMO_HOSTNAME, DEMO_LAN_IP, DEMO_REMOTE_PORT, DEMO_VERSION, DNS_CLIENTS, HOSTS,
+  LOAD, LOG_LINES, MAILBOXES, MAILS, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, WORKERS, type DemoBucket, type DemoCronTask, type DemoMail,
 } from './fixtures'
 import { DemoEventStream } from './stream'
 import { PAIR_LINK_HOST } from '../lib/pairing'
@@ -51,6 +51,7 @@ function createWorld() {
     workers: WORKERS(),
     /** Workers whose processes were stopped (or never started: no autostart). */
     stoppedWorkers: new Set(WORKERS().filter((w) => !w.autostart).map((w) => w.id)),
+    cronTasks: CRON_TASKS(),
   }
 }
 let world = createWorld()
@@ -118,12 +119,83 @@ function workerOf(body: Record<string, unknown>, id: number): DemoWorker {
     autostart: body.autostart !== false, autorestart: body.autorestart !== false, php: host.php!,
   }
 }
-/** The log sources read from files by the daemon: up with the mail server, or with a running worker. */
+/** The log sources read from files by the daemon: up with the mail server, with a running worker or an enabled task. */
 function fileSourceUp(source: string) {
   if (source === 'mail') return enabled('mail')
+  if (source.startsWith('cron-')) return world.cronTasks.some((x) => `cron-${x.id}` === source && x.enabled)
   const m = /^worker-(\d+)_(\d+)$/.exec(source)
   const w = m && world.workers.find((x) => x.id === Number(m[1]))
   return !!w && Number(m![2]) < w.processes && workerState(w).state === 'running'
+}
+
+// ---------- Scheduled tasks ----------
+/** The values of a field of a cron expression (numbers, ranges, lists and steps only), null when invalid. */
+function cronField(field: string, lo: number, hi: number): Set<number> | null {
+  const out = new Set<number>()
+  for (const part of field.split(',')) {
+    const m = /^(?:\*|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(part)
+    if (!m) return null
+    const from = Number(m[1] ?? lo)
+    const to = m[2] ? Number(m[2]) : m[1] && !m[3] ? from : hi
+    const step = Number(m[3] ?? 1)
+    if (from < lo || to > hi || to < from || !step) return null
+    for (let v = from; v <= to; v += step) out.add(v)
+  }
+  return out
+}
+/** The next occurrences of a schedule, within a year. */
+function cronNext(schedule: string, count: number): string[] {
+  const fields = schedule.trim().split(/\s+/)
+  const ranges = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]] as const
+  const sets = fields.length === 5 ? fields.map((f, i) => cronField(f, ranges[i]![0], ranges[i]![1])) : []
+  if (sets.length !== 5 || sets.some((x) => !x)) throw new ApiError(400, t('errors.http', { status: 400 }))
+  const [minutes, hours, days, months, weekdays] = sets as Set<number>[]
+  const anyDay = fields[2]!.startsWith('*') || fields[4]!.startsWith('*')
+  const now = new Date()
+  const out: string[] = []
+  for (let i = 0; i < 366 && out.length < count; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
+    const dom = days!.has(day.getDate())
+    const dow = weekdays!.has(day.getDay()) || (day.getDay() === 0 && weekdays!.has(7))
+    if (!months!.has(day.getMonth() + 1) || !(anyDay ? dom && dow : dom || dow)) continue
+    for (const h of hours!) {
+      for (const m of minutes!) {
+        const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m)
+        if (at > now && out.length < count) out.push(at.toISOString())
+      }
+    }
+  }
+  return out
+}
+const DEMO_TIMEZONE = 'CET (UTC+01:00)'
+const cronTask = (id: string) => world.cronTasks.find((x) => x.id === Number(id)) ?? notFound(`/api/v1/cron/${id}`)
+const withoutOutput = ({ output: _output, ...run }: Schema<'CronRun'>): Schema<'CronRun'> => run
+const cronList = (): Schema<'CronList'> => ({
+  timezone: DEMO_TIMEZONE, home: '/Users/demo',
+  tasks: world.cronTasks.map(({ runs, ...task }) => ({ ...task, next: task.enabled ? cronNext(task.schedule, 1)[0] : undefined, last: runs[0] && withoutOutput(runs[0]) })),
+})
+/** A task as the form sends it. */
+function cronConfig(body: Record<string, unknown>, id: number): Schema<'CronTaskConfig'> {
+  const name = String(body.name ?? '')
+  if (world.cronTasks.some((x) => x.name === name && x.id !== id)) throw new Error(`There is already a task named ${name}.`)
+  return {
+    id, name, schedule: String(body.schedule ?? ''), command: String(body.command ?? ''), directory: String(body.directory ?? ''),
+    enabled: body.enabled !== false, catch_up: !!body.catch_up, timeout: Number(body.timeout) || 0,
+  }
+}
+/** Ends the run in progress of a task, and tells the dashboard. */
+function endCronRun(task: DemoCronTask, end: Partial<Schema<'CronRun'>>) {
+  const run = task.runs[0]
+  if (run?.status !== 'running') return
+  Object.assign(run, { finished: new Date().toISOString(), ...end })
+  broadcast('/api/v1/events', 'cron', { id: task.id })
+}
+function startCronRun(task: DemoCronTask) {
+  if (task.runs[0]?.status === 'running') throw new Error('The task is already running.')
+  const id = Math.max(0, ...world.cronTasks.flatMap((x) => x.runs.map((r) => r.id))) + 1
+  task.runs.unshift({ id, task_id: task.id, cause: 'manual', status: 'running', started: new Date().toISOString() })
+  broadcast('/api/v1/events', 'cron', { id: task.id })
+  setTimeout(() => endCronRun(task, { status: 'succeeded', exit_code: 0, output: `$ ${task.command}\ndone\n` }), 4_000)
 }
 
 const jitter = (base: number, spread: number) => Math.max(0.1, base + (Math.random() * 2 - 1) * spread)
@@ -387,6 +459,8 @@ function get(path: string, q: URLSearchParams): unknown {
     case '/api/v1/mail/server': return { enabled: enabled('mail'), running: enabled('mail') }
     case '/api/v1/mail/messages': return mailPage(q)
     case '/api/v1/workers': return workersList()
+    case '/api/v1/cron': return cronList()
+    case '/api/v1/cron/next': return { next: cronNext(q.get('schedule') ?? '', 5), timezone: DEMO_TIMEZONE }
     case '/api/v1/certificates':
       // Nothing is read in the demo: every provided certificate looks the same.
       return Object.entries(world.certificates).map(([host, c]) => ({ host, ...c, issuer: 'Demo CA', names: [host], expires: new Date(Date.now() + 90 * 86_400_000).toISOString() }))
@@ -418,6 +492,8 @@ function get(path: string, q: URLSearchParams): unknown {
     const op = ops.get(m[1]!)
     return op ? { ...op, events: [...op.events] } : notFound(path)
   }
+  if ((m = /^\/api\/v1\/cron\/(\d+)\/runs$/.exec(path))) return cronTask(m[1]!).runs.map(withoutOutput)
+  if ((m = /^\/api\/v1\/cron\/(\d+)\/runs\/(\d+)$/.exec(path))) return cronTask(m[1]!).runs.find((r) => r.id === Number(m![2])) ?? notFound(path)
   if ((m = /^\/api\/v1\/mail\/messages\/([^/]+)$/.exec(path))) return world.mails.find((x) => x.id === m![1]) ?? notFound(path)
   if ((m = /^\/api\/v1\/s3\/keys\/([^/]+)$/.exec(path))) return world.keys.find((k) => k.id === m![1]) ?? notFound(path)
   if ((m = /^\/api\/v1\/hosts\/([^/]+)\/caddyfile$/.exec(path))) return siteFile(decodeURIComponent(m[1]!))
@@ -607,6 +683,15 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
       const ids = (body.ids ?? []) as number[]
       return operation('workers.delete', { ms: 500, apply: () => { world.workers = world.workers.filter((w) => !ids.includes(w.id)) } })
     }
+    case 'POST /api/v1/cron':
+      return operation('cron.create', {
+        ms: 400,
+        apply: () => { world.cronTasks.push({ ...cronConfig(body, Math.max(0, ...world.cronTasks.map((x) => x.id)) + 1), runs: [] }) },
+      })
+    case 'POST /api/v1/cron/delete': {
+      const ids = (body.ids ?? []) as number[]
+      return operation('cron.delete', { ms: 400, apply: () => { world.cronTasks = world.cronTasks.filter((x) => !ids.includes(x.id)) } })
+    }
     case 'POST /api/v1/mail/mailboxes/delete':
       return operation('mail.mailboxes.delete', { ms: 400, apply: () => { world.mailboxes = world.mailboxes.filter((b) => !(body.ids as number[]).includes(b.id)) } })
     case 'POST /api/v1/mail/send':
@@ -686,6 +771,15 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
     const name = m[1] as ServiceName
     if (!SERVICE_KEYS[name]) notFound(path)
     return operation(`service ${body.enabled ? 'enable' : 'disable'} ${name}`, { ms: 2_000, apply: () => { world.settings[SERVICE_KEYS[name]] = String(!!body.enabled) } })
+  }
+  if ((m = /^\/api\/v1\/cron\/(\d+)(?:\/(enabled|run|stop))?$/.exec(path)) && method === (m[2] === 'run' || m[2] === 'stop' ? 'POST' : 'PUT')) {
+    const task = cronTask(m[1]!)
+    switch (m[2]) {
+      case 'run': return operation('cron.run', { ms: 300, apply: () => startCronRun(task) })
+      case 'stop': return operation('cron.stop', { ms: 300, apply: () => endCronRun(task, { status: 'stopped' }) })
+      case 'enabled': return operation('cron.enabled', { ms: 300, apply: () => { task.enabled = !!body.enabled } })
+    }
+    return operation('cron.update', { ms: 400, apply: () => { Object.assign(task, cronConfig(body, task.id)) } })
   }
   if ((m = /^\/api\/v1\/workers\/(\d+)$/.exec(path)) && method === 'PUT') {
     const w = world.workers.find((x) => x.id === Number(m![1])) ?? notFound(path)

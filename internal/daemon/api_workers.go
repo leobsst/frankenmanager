@@ -36,11 +36,11 @@ func (s *Server) submitWorkers(w http.ResponseWriter, r *http.Request, kind stri
 	})
 }
 
-// workerID reads the {id} of the path, answering 400 when invalid.
-func workerID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+// pathID reads an id of the path, {name}, answering 400 when invalid.
+func pathID(w http.ResponseWriter, r *http.Request, name string) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil || id <= 0 {
-		writeError(w, http.StatusBadRequest, i18n.Tf("Invalid value '%s' for %s.", r.PathValue("id"), "id"))
+		writeError(w, http.StatusBadRequest, i18n.Tf("Invalid value '%s' for %s.", r.PathValue(name), name))
 		return 0, false
 	}
 	return id, true
@@ -57,7 +57,7 @@ func (s *Server) createWorker(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) updateWorker(w http.ResponseWriter, r *http.Request) {
-	id, ok := workerID(w, r)
+	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
@@ -90,7 +90,7 @@ func (s *Server) deleteWorkers(w http.ResponseWriter, r *http.Request) {
 
 // workerAction starts, stops or restarts the processes of a worker.
 func (s *Server) workerAction(w http.ResponseWriter, r *http.Request) {
-	id, ok := workerID(w, r)
+	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}

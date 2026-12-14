@@ -204,6 +204,32 @@ var schema = []string{
 		autorestart INTEGER NOT NULL DEFAULT 1,
 		UNIQUE (domain, name)
 	)`,
+	// The scheduled tasks of the host (see CronTask) and their last runs,
+	// times in Unix milliseconds. Unknown to earlier releases, which leave
+	// them alone
+	`CREATE TABLE IF NOT EXISTS cron_tasks (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL UNIQUE,
+		schedule TEXT NOT NULL,
+		command TEXT NOT NULL,
+		directory TEXT NOT NULL DEFAULT '',
+		enabled INTEGER NOT NULL DEFAULT 1,
+		catch_up INTEGER NOT NULL DEFAULT 0,
+		timeout INTEGER NOT NULL DEFAULT 0,
+		handled INTEGER NOT NULL
+	)`,
+	`CREATE TABLE IF NOT EXISTS cron_runs (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		task_id INTEGER NOT NULL,
+		cause TEXT NOT NULL,
+		status TEXT NOT NULL,
+		started INTEGER NOT NULL,
+		finished INTEGER,
+		exit_code INTEGER,
+		error TEXT NOT NULL DEFAULT '',
+		output TEXT NOT NULL DEFAULT ''
+	)`,
+	`CREATE INDEX IF NOT EXISTS cron_runs_task ON cron_runs (task_id, id)`,
 }
 
 // Open opens path, creating the file and the missing tables.

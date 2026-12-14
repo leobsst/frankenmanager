@@ -62,6 +62,7 @@ tags:
   - name: s3
   - name: mail
   - name: workers
+  - name: cron
   - name: data
   - name: auth
 
@@ -242,7 +243,8 @@ paths:
         when Docker reports a change (one event stream shared by every client),
         `event: docker` with a `DockerState` when Docker stops or comes back answering
         (checked every 5 s while it does not answer), and `event: s3.objects` with
-        `{bucket}` after an upload, and `event: paired` with a `PairedEvent` when a device
+        `{bucket}` after an upload, `event: cron` when a scheduled task changes, starts
+        or ends, and `event: paired` with a `PairedEvent` when a device
         uses a pairing code. Comments (`: ping`) keep
         the stream open every 25 s.
         A slow client may miss messages: read the operation again.
@@ -380,10 +382,11 @@ paths:
         containers interleave as they come. Like `/api/v1/events`, the token may be
         passed as `access_token`, and a stream opened with a session ends with it.
 
-        Besides the containers, two logs are read from files: `mail`, the activity of
-        the mail server (`MAIL_DIR/mail.log`), and the output of the workers, one source
-        per process (`worker-<id>_<process>`, e.g. `worker-3_00`). Their lines without a
-        time of their own get the time they are read at.
+        Besides the containers, three logs are read from files: `mail`, the activity of
+        the mail server (`MAIL_DIR/mail.log`), the output of the workers, one source
+        per process (`worker-<id>_<process>`, e.g. `worker-3_00`), and the one of the
+        scheduled tasks (`cron-<id>`). Their lines without a time of their own get the
+        time they are read at.
       security:
         - token: []
         - tokenQuery: []
@@ -391,7 +394,7 @@ paths:
         - name: container
           in: query
           description: >-
-            A container of the stack, `mail`, or `worker-<id>` (every process of a worker), repeated;
+            A container of the stack, `mail`, `worker-<id>` (every process of a worker) or `cron-<id>`, repeated;
             all of them when absent.
           schema:
             type: array
@@ -877,6 +880,162 @@ paths:
         - { name: action, in: path, required: true, schema: { type: string, enum: [start, stop, restart] } }
       responses:
         "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/cron:
+    get:
+      tags: [cron]
+      summary: The scheduled tasks of this machine, with their next occurrence and latest run
+      description: >-
+        Commands the daemon runs on this machine, as its user, at the times of a cron expression. They depend
+        neither on Docker nor on the stack. The `cron` event of `/api/v1/events` tells when a task changes,
+        starts or ends.
+      responses:
+        "200":
+          description: The tasks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CronList" }
+    post:
+      tags: [cron]
+      summary: Create a scheduled task
+      description: >-
+        Operation `cron.create`, result `CronTaskConfig`. Asks for the password again on the remote access: a
+        task is a command run on this machine.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CronTaskRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "428": { $ref: "#/components/responses/Confirm" }
+
+  /api/v1/cron/next:
+    get:
+      tags: [cron]
+      summary: The next occurrences of a schedule
+      parameters:
+        - { name: schedule, in: query, required: true, schema: { type: string }, example: "*/15 * * * 1-5" }
+      responses:
+        "200":
+          description: Its next five occurrences.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CronPreview" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/cron/delete:
+    post:
+      tags: [cron]
+      summary: Delete scheduled tasks
+      description: Operation `cron.delete`, result `{deleted}`. Their runs stop, their history and logs are deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids: { type: array, items: { type: integer, format: int64 } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+        "428": { $ref: "#/components/responses/Confirm" }
+
+  /api/v1/cron/{id}:
+    put:
+      tags: [cron]
+      summary: Change a scheduled task
+      description: >-
+        Operation `cron.update`, result `CronTaskConfig`. A run in progress goes on as it started. Asks for the
+        password again on the remote access, like the creation.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CronTaskRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+        "428": { $ref: "#/components/responses/Confirm" }
+
+  /api/v1/cron/{id}/enabled:
+    put:
+      tags: [cron]
+      summary: Turn a scheduled task on or off
+      description: Operation `cron.enabled`, result `{enabled}`. A run in progress goes on.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/cron/{id}/run:
+    post:
+      tags: [cron]
+      summary: Run a scheduled task now
+      description: >-
+        Operation `cron.run`, result `CronRun`: it ends once the task started, whether the task is enabled or
+        not. It fails when the task already runs.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/cron/{id}/stop:
+    post:
+      tags: [cron]
+      summary: Stop the run in progress of a scheduled task
+      description: Operation `cron.stop`, no result. The command is asked to stop, then killed after 5 seconds.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/cron/{id}/runs:
+    get:
+      tags: [cron]
+      summary: The last runs of a scheduled task
+      description: The last 50, the latest first, without their output.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The runs.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CronRun" } }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/cron/{id}/runs/{run}:
+    get:
+      tags: [cron]
+      summary: A run of a scheduled task, with its output
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: run, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: The run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CronRun" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
 
@@ -3092,6 +3251,83 @@ components:
         enabled: { type: boolean, description: "`PHP_WORKERS`." }
         workers: { type: array, items: { $ref: "#/components/schemas/Worker" } }
         projects: { type: array, items: { $ref: "#/components/schemas/WorkerProject" } }
+
+    CronTaskRequest:
+      type: object
+      required: [name, schedule, command]
+      properties:
+        name: { type: string, description: Unique., pattern: "^[a-z0-9][a-z0-9_-]{0,39}$" }
+        schedule:
+          type: string
+          description: >-
+            A cron expression of five fields (minute, hour, day of the month, month, day of the week), in the time
+            zone of this machine, or `@hourly`, `@daily`, `@weekly`, `@monthly`, `@yearly`.
+          examples: ["0 3 * * *"]
+        command: { type: string, description: "A shell command line (`/bin/sh`, `cmd.exe` on Windows).", maxLength: 2000 }
+        directory:
+          type: string
+          description: Where the command runs, an absolute path or one starting with `~/`. Empty, the home directory.
+        enabled: { type: boolean, default: true }
+        catch_up:
+          type: boolean
+          default: false
+          description: >-
+            Runs once as soon as possible when occurrences were missed (machine asleep or off, daemon stopped),
+            however many they were.
+        timeout: { type: integer, minimum: 0, maximum: 604800, default: 0, description: "Stops it after that many seconds, 0 for no limit." }
+
+    CronTaskConfig:
+      type: object
+      required: [id, name, schedule, command, directory, enabled, catch_up, timeout]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        schedule: { type: string }
+        command: { type: string }
+        directory: { type: string, description: "Absolute, empty for the home directory." }
+        enabled: { type: boolean }
+        catch_up: { type: boolean }
+        timeout: { type: integer, description: In seconds. }
+
+    CronRun:
+      type: object
+      required: [id, task_id, cause, status, started]
+      properties:
+        id: { type: integer, format: int64 }
+        task_id: { type: integer, format: int64 }
+        cause: { type: string, enum: [schedule, catch_up, manual] }
+        status:
+          type: string
+          enum: [running, succeeded, failed, timeout, stopped, interrupted]
+          description: "`stopped`: by the user; `interrupted`: the daemon stopped."
+        started: { type: string, format: date-time }
+        finished: { type: string, format: date-time }
+        exit_code: { type: integer, description: Absent when the command did not exit by itself. }
+        error: { type: string, description: Why it could not run. }
+        output: { type: string, description: "The end of its output (64 KB), standard and error. Left out of the lists." }
+
+    CronTask:
+      allOf:
+        - $ref: "#/components/schemas/CronTaskConfig"
+        - type: object
+          properties:
+            next: { type: string, format: date-time, description: "Its next occurrence, absent when disabled." }
+            last: { $ref: "#/components/schemas/CronRun" }
+
+    CronList:
+      type: object
+      required: [tasks, timezone, home]
+      properties:
+        tasks: { type: array, items: { $ref: "#/components/schemas/CronTask" } }
+        timezone: { type: string, description: The time zone of the schedules., examples: ["CET (UTC+01:00)"] }
+        home: { type: string, description: The home directory. }
+
+    CronPreview:
+      type: object
+      required: [next, timezone]
+      properties:
+        next: { type: array, items: { type: string, format: date-time } }
+        timezone: { type: string }
 
     MailboxRequest:
       type: object

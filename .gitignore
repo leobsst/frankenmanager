@@ -11,6 +11,7 @@ docker-compose-generated.yml
 php/8.*/
 database/*
 /dns/
+/cron/
 .config
 .config.backup
 db.sqlite

@@ -1,5 +1,5 @@
 import { computed } from 'vue'
-import { serviceEnabled } from './composables/useFm'
+import { serviceEnabled, state } from './composables/useFm'
 
 /**
  * Dashboard pages, shared by the embedded dashboard (web/embedded) and the mobile app: each application mounts them
@@ -18,6 +18,7 @@ export const NAV = [
   { name: 'mail', labelKey: 'nav.mail', path: '/mail', icon: 'i-lucide-mail', component: () => import('./pages/mail/MailPage.vue'), tabs: true },
   { name: 'websocket', labelKey: 'nav.websocket', path: '/websocket', icon: 'i-lucide-radio', component: () => import('./pages/websocket/WebsocketPage.vue') },
   { name: 'databases', labelKey: 'nav.databases', path: '/bases-de-donnees', icon: 'i-lucide-database', component: () => import('./pages/databases/DatabasesPage.vue'), tabs: true },
+  { name: 'cron', labelKey: 'nav.cron', path: '/taches', icon: 'i-lucide-calendar-clock', component: () => import('./pages/cron/CronPage.vue') },
   { name: 'configuration', labelKey: 'nav.configuration', path: '/configuration', icon: 'i-lucide-file-cog', component: () => import('./pages/configuration/ConfigurationPage.vue') },
   { name: 'access', labelKey: 'nav.access', path: '/acces-distant', icon: 'i-lucide-shield-check', component: () => import('./pages/access/AccessPage.vue'), tabs: true },
   { name: 'machine', labelKey: 'nav.machine', path: '/machine', icon: 'i-lucide-monitor-cog', component: () => import('./pages/machine/MachinePage.vue') },
@@ -38,6 +39,8 @@ const AVAILABLE: Record<string, () => boolean> = {
   s3: () => serviceEnabled('s3'),
   mail: () => serviceEnabled('mail'),
   websocket: () => serviceEnabled('soketi'),
+  // No service to turn on, but a daemon older than the tasks has none
+  cron: () => state.cron.supported,
 }
 /** The page (route name) can be opened. */
 export const pageAvailable = (name: string) => AVAILABLE[name]?.() ?? true

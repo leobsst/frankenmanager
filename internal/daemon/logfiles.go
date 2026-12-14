@@ -9,17 +9,20 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/leobsst/frankenmanager/internal/core/cron"
 	"github.com/leobsst/frankenmanager/internal/core/mail"
 	"github.com/leobsst/frankenmanager/internal/core/workers"
 )
 
 // The logs read from files rather than from Docker: the activity of the
-// mail server, which runs in the daemon, and the output of the workers.
-// Each file is a source of its own: "mail", "worker-<id>_<process>".
+// mail server, which runs in the daemon, the output of the workers and the
+// one of the scheduled tasks. Each file is a source of its own: "mail",
+// "worker-<id>_<process>", "cron-<id>".
 const (
 	// MailLogSource is the source of the mail server log.
 	MailLogSource = "mail"
@@ -42,6 +45,10 @@ var workerLogFile = regexp.MustCompile(`^(worker-[0-9]+)_[0-9]+\.log$`)
 // workerSource is a source of the logs of one worker, all its processes.
 var workerSource = regexp.MustCompile(`^worker-[0-9]+$`)
 
+// cronSource is a source of the logs of a scheduled task, also the name of
+// its file without .log.
+var cronSource = regexp.MustCompile(`^cron-[0-9]+$`)
+
 // fileLog is a directory of log files.
 type fileLog struct {
 	dir string
@@ -54,7 +61,9 @@ type fileLog struct {
 
 // isFileSource reports whether a source given to the stream is read from
 // files.
-func isFileSource(name string) bool { return name == MailLogSource || workerSource.MatchString(name) }
+func isFileSource(name string) bool {
+	return name == MailLogSource || workerSource.MatchString(name) || cronSource.MatchString(name)
+}
 
 // fileLogs returns the file logs of the sources names (every one when
 // empty).
@@ -78,17 +87,23 @@ func fileLogs(ws *Workspace, names []string) []fileLog {
 			}
 			return strings.TrimSuffix(name, ".log")
 		}}
+	cronLog := fileLog{dir: filepath.Join(ws.Dir, filepath.FromSlash(cron.LogDir)), timed: true,
+		source: func(name string) string {
+			source, ok := strings.CutSuffix(name, ".log")
+			if !ok || !cronSource.MatchString(source) || (len(wanted) > 0 && !wanted[source]) {
+				return ""
+			}
+			return source
+		}}
 	var out []fileLog
 	if len(names) == 0 || wanted[MailLogSource] {
 		out = append(out, mailLog)
 	}
-	for n := range wanted {
-		if workerSource.MatchString(n) {
-			return append(out, workerLog)
-		}
-	}
-	if len(names) == 0 {
+	if len(names) == 0 || slices.ContainsFunc(names, workerSource.MatchString) {
 		out = append(out, workerLog)
+	}
+	if len(names) == 0 || slices.ContainsFunc(names, cronSource.MatchString) {
+		out = append(out, cronLog)
 	}
 	return out
 }

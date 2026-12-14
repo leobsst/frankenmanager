@@ -1,7 +1,9 @@
 package platform
 
 import (
+	"context"
 	"os/exec"
+	"strconv"
 	"syscall"
 
 	"golang.org/x/sys/windows"
@@ -45,3 +47,24 @@ func Detach(cmd *exec.Cmd) {
 		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.DETACHED_PROCESS,
 	}
 }
+
+// Shell returns the command running line in the shell of the system,
+// without console window.
+func Shell(ctx context.Context, line string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "cmd.exe")
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		// As is: cmd.exe does not read the quotes the way Go escapes them
+		CmdLine:       `cmd.exe /D /S /C "` + line + `"`,
+		CreationFlags: windows.CREATE_NEW_PROCESS_GROUP | windows.CREATE_NO_WINDOW,
+	}
+	return cmd
+}
+
+// TerminateTree ends a process of Shell and the ones it started (Windows
+// has no SIGTERM).
+func TerminateTree(pid int) error {
+	return exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(pid)).Run()
+}
+
+// KillTree does nothing on Windows: TerminateTree already killed them.
+func KillTree(int) {}

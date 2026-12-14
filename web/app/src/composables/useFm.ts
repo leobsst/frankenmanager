@@ -154,6 +154,11 @@ const blank = () => ({
   mail: { running: false, error: '', info: null as MailInfo | null, changes: 0 },
   /** Workers of the PHP projects (`GET /api/v1/workers`): `enabled` is PHP_WORKERS, `projects` the PHP domains. */
   workers: { enabled: false, list: [] as Worker[], projects: [] as WorkerProject[] },
+  /**
+   * Scheduled tasks of the machine (`GET /api/v1/cron`), run by the daemon. `changes` counts its `cron` events (a task
+   * saved, started, ended…): an open history reads its runs again. `supported`: false with a daemon older than them.
+   */
+  cron: { supported: true, list: [] as CronTask[], timezone: '', home: '', changes: 0 },
   access: { sessions: [] as Session[], log: [] as AccessEvent[], passwordSet: false, remoteActive: false, remoteUrl: '', remoteUrls: [] as string[] },
   /** Site Caddyfiles read by the editor (`GET /api/v1/hosts/{name}/caddyfile`). */
   siteFiles: {} as Record<string, { path: string; content: string; template: string; modified: boolean }>,
@@ -385,6 +390,7 @@ let logStream: EventStream | null = null
 let timers: ReturnType<typeof setInterval>[] = []
 let refreshSoon: ReturnType<typeof setTimeout> | undefined
 let mailSoon: ReturnType<typeof setTimeout> | undefined
+let cronSoon: ReturnType<typeof setTimeout> | undefined
 /** Retry after a failed refresh (daemon gone): sooner than the 30 s poll, backing off up to RETRY_MAX. */
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let retryDelay = 0
@@ -394,7 +400,7 @@ let logSeq = 0
 /** Last timestamp read per container: a reopened stream sends back its last lines, already displayed. */
 let lastLogAt: Record<string, string> = {}
 
-/** Source of a log line: a container, the mail server (`mail`), or a worker process (`worker-<id>_<process>`). */
+/** Source of a log line: a container, the mail server (`mail`), a worker process (`worker-<id>_<process>`) or a task (`cron-<id>`). */
 const sourceOf = (name: string) => {
   if (name === 'mail') return t('logs.sources.mail')
   const worker = /^worker-(\d+)_\d+$/.exec(name)
@@ -402,6 +408,8 @@ const sourceOf = (name: string) => {
     const w = state.workers.list.find((x) => x.id === Number(worker[1]))
     return w ? `${w.domain} · ${w.name}` : t('logs.sources.worker', { id: worker[1] })
   }
+  const task = /^cron-(\d+)$/.exec(name)
+  if (task) return t('logs.sources.cron', { name: state.cron.list.find((x) => x.id === Number(task[1]))?.name ?? task[1]! })
   const c = state.containers.find((x) => x.id === name)
   return !c ? name : c.kind === 'php' ? `PHP ${c.php}` : c.kind === 'caddy' ? 'Caddy' : c.label
 }
@@ -484,6 +492,7 @@ async function refreshExtras() {
     // An older daemon has no mail server.
     api.get<ApiResponse<'/api/v1/mail/server'>>('/api/v1/mail/server').catch(() => null),
   ])
+  void loadCron().catch(() => {})
   if (mail) Object.assign(state.mail, { running: mail.running, error: mail.error ?? '' })
   if (certs) state.ssl.own = Object.fromEntries(certs.map((c) => [c.host, { issuer: c.issuer ?? '', expires: c.expires ? Date.parse(c.expires) : 0, path: c.cert_path, keyPath: c.key_path }]))
   if (dns) {
@@ -532,8 +541,8 @@ let logsReadyTimer: ReturnType<typeof setTimeout> | undefined
 function openLogs() {
   logStream?.close()
   clearTimeout(logsReadyTimer)
-  // The mail server runs with the daemon, the stack stopped too
-  if (!api || (state.stack !== 'running' && !state.mail.running)) { state.logsReady = true; return }
+  // The mail server and the tasks run with the daemon, the stack stopped too
+  if (!api || (state.stack !== 'running' && !state.mail.running && !state.cron.list.length)) { state.logsReady = true; return }
   // The names of the workers, for the sources of their lines
   if (state.config.PHP_WORKERS === 'true') void loadWorkers().catch(() => {})
   logStream = api.stream('/api/v1/logs', { tail: '30' })
@@ -614,6 +623,14 @@ function openEvents() {
       state.mail.changes++
       if (state.pageData.mail) void loadMail().catch(() => {})
     }, 300)
+  })
+  // A scheduled task saved, started or ended.
+  es.addEventListener('cron', () => {
+    clearTimeout(cronSoon)
+    cronSoon = setTimeout(() => {
+      state.cron.changes++
+      void loadCron().catch(() => {})
+    }, 200)
   })
   es.addEventListener('paired', (e) => onPaired(JSON.parse((e as MessageEvent).data) as PairedEvent))
   es.addEventListener('event', (e) => {
@@ -911,6 +928,7 @@ export async function loadPage(name: string) {
     mail: loadMail,
     machine: loadSystem,
     projects: loadWorkers,
+    cron: loadCron,
   }
   const failed = await loaders[name]?.().then(() => null, (e: unknown) => e)
   if (failed instanceof ApiError && failed.status === 0) {
@@ -1256,6 +1274,59 @@ async function workerAction(w: Worker, action: WorkerAction): Promise<string | n
   return err
 }
 
+// ---------- Scheduled tasks (run by the daemon on its machine) ----------
+export type CronTask = Schema<'CronTask'>
+export type CronTaskInput = Schema<'CronTaskRequest'>
+export type CronRun = Schema<'CronRun'>
+/** Same rule as the workers: a name the command line takes as it is. */
+export const CRON_NAME_RE = WORKER_NAME_RE
+
+async function loadCron() {
+  if (!api) return
+  try {
+    const r = await api.get<ApiResponse<'/api/v1/cron'>>('/api/v1/cron')
+    // In place: the page keeps a reference to state.cron.
+    Object.assign(state.cron, { supported: true, list: r.tasks, timezone: r.timezone, home: r.home })
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 404)) throw e
+    state.cron.supported = false
+  }
+}
+/** The next occurrences of a schedule, checked by the daemon (an ApiError 400 says what is wrong). */
+export const previewCron = async (schedule: string) =>
+  api ? api.get<ApiResponse<'/api/v1/cron/next'>>(`/api/v1/cron/next?schedule=${encodeURIComponent(schedule)}`) : { next: [], timezone: '' }
+/** The last runs of a task, without their output. */
+export const fetchCronRuns = async (id: number) => (api ? api.get<CronRun[]>(`/api/v1/cron/${id}/runs`) : [])
+/** A run with its output. */
+export const fetchCronRun = (task: number, id: number) => api!.get<CronRun>(`/api/v1/cron/${task}/runs/${id}`)
+
+/** Creates a task (no id) or replaces one. Remotely, the daemon asks for the password again: it runs commands. */
+async function saveCronTask(task: CronTaskInput, id?: number): Promise<string | null> {
+  const err = await operate(t(id ? 'store.cron.save' : 'store.cron.create'), (c) => {
+    const opts = { action: t('store.cron.saveAction', { name: task.name }) }
+    return id ? c.put(`/api/v1/cron/${id}`, task, opts) : c.post('/api/v1/cron', task, opts)
+  }, task.name)
+  await loadCron().catch(() => {})
+  return err
+}
+async function deleteCronTask(task: CronTask): Promise<string | null> {
+  const password = takePassword()
+  const err = await operate(t('store.cron.delete'), (c) => c.post('/api/v1/cron/delete', { ids: [task.id] }, { action: t('store.cron.deleteAction', { name: task.name }), password }), task.name)
+  await loadCron().catch(() => {})
+  return err
+}
+async function enableCronTask(task: CronTask, enabled: boolean): Promise<string | null> {
+  const err = await operate(t(enabled ? 'store.cron.enable' : 'store.cron.disable'), (c) => c.put(`/api/v1/cron/${task.id}/enabled`, { enabled }), task.name)
+  await loadCron().catch(() => {})
+  return err
+}
+/** Runs a task now (the operation ends once it started), or stops its run. */
+async function cronAction(task: CronTask, action: 'run' | 'stop'): Promise<string | null> {
+  const err = await operate(t(`store.cron.${action}`), (c) => c.post(`/api/v1/cron/${task.id}/${action}`, {}), task.name)
+  await loadCron().catch(() => {})
+  return err
+}
+
 /** `PUT /api/v1/settings/{key}`; a service key (REDIS_ENABLED…) acts as service enable|disable. */
 async function setConfig(key: string, raw: string): Promise<string | null> {
   const def = CONFIG_DEFS.find((d) => d.key === key)
@@ -1450,6 +1521,7 @@ export const actions = {
   createBucket, setBucketPublic, emptyBucket, deleteBucket, createS3Key, deleteS3Key, uploadObjects, deleteObjects, setObjectsPublic, setFolderObjectsPublic, setFolderPublic, setBucketPolicy,
   saveMailbox, deleteMailbox, sendMail, resendMail, deleteMails,
   loadWorkers, saveWorker, deleteWorker, workerAction,
+  saveCronTask, deleteCronTask, enableCronTask, cronAction,
   setConfig, resetConfig, setAccess, uploadAccessCertificate, setPassword, revokeSession,
   /** With the app, sign-in happens from the instance list. */
   signIn: async (_password: string): Promise<string | null> => null,

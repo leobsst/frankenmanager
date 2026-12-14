@@ -261,6 +261,7 @@ export const LOG_LINES: Record<string, string[]> = {
     '  2026-12-10 09:42:17 App\\Jobs\\SendOrderConfirmation ...... 54ms DONE',
   ],
   'worker-1_01': ['  2026-12-10 09:42:19 App\\Jobs\\SyncStock ...... 212ms DONE'],
+  'cron-1': ['backup: 3 databases dumped', 'backup: 148 MB written to ~/Backups'],
   'worker-2_00': ['  2026-12-10 09:43:00 Running [App\\Console\\Commands\\PruneCarts] .... 31ms DONE'],
 }
 
@@ -272,4 +273,28 @@ export const WORKERS = (): Schema<'WorkerConfig'>[] => [
     id: 3, domain: 'api.test', name: 'messenger', command: 'php bin/console messenger:consume async --time-limit=3600', directory: 'monorepo/apps/api',
     processes: 1, autostart: false, autorestart: true, php: '8.5',
   },
+]
+
+/** A scheduled task of the demo, with its runs (the latest first). */
+export type DemoCronTask = Schema<'CronTaskConfig'> & { runs: Schema<'CronRun'>[] }
+const demoRun = (id: number, task: number, hoursAgo: number, seconds: number, run: Partial<Schema<'CronRun'>> = {}): Schema<'CronRun'> => {
+  const started = Date.now() - hoursAgo * 3_600_000
+  return { id, task_id: task, cause: 'schedule', status: 'succeeded', started: new Date(started).toISOString(), finished: new Date(started + seconds * 1000).toISOString(), exit_code: 0, ...run }
+}
+export const CRON_TASKS = (): DemoCronTask[] => [
+  {
+    id: 1, name: 'backup', schedule: '0 3 * * *', command: '~/bin/backup.sh', directory: '', enabled: true, catch_up: true, timeout: 1800,
+    runs: [
+      demoRun(5, 1, 7, 42.3, { output: 'backup: 3 databases dumped\nbackup: 148 MB written to ~/Backups\n' }),
+      demoRun(2, 1, 30, 39.8, { cause: 'catch_up', output: 'backup: 3 databases dumped\nbackup: 147 MB written to ~/Backups\n' }),
+    ],
+  },
+  {
+    id: 2, name: 'sync-assets', schedule: '*/15 * * * *', command: 'rsync -a media/ nas:media/', directory: '/Users/demo/Sites', enabled: true, catch_up: false, timeout: 0,
+    runs: [
+      demoRun(4, 2, 0.2, 3.1, { status: 'failed', exit_code: 255, output: 'ssh: connect to host nas port 22: Host is down\nrsync error: unexplained error (code 255)\n' }),
+      demoRun(3, 2, 0.45, 2.7),
+    ],
+  },
+  { id: 3, name: 'cleanup', schedule: '30 9 * * 1', command: 'docker image prune -f', directory: '', enabled: false, catch_up: false, timeout: 0, runs: [] },
 ]

@@ -12,6 +12,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/access"
 	"github.com/leobsst/frankenmanager/internal/core/buckets"
 	"github.com/leobsst/frankenmanager/internal/core/caserver"
+	"github.com/leobsst/frankenmanager/internal/core/cron"
 	"github.com/leobsst/frankenmanager/internal/core/domains"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
@@ -37,6 +38,8 @@ type Workspace struct {
 	Buckets func(ctx context.Context) (*buckets.Service, error)
 	// Workers returns the workers service
 	Workers func() (*workers.Service, error)
+	// Cron is the service of the scheduled tasks of this machine
+	Cron *cron.Service
 	// OpenMail opens the messages of the mail server (MAIL_DIR)
 	OpenMail func() (*mail.Store, error)
 	// CA shares the root CA on the LAN
@@ -175,6 +178,16 @@ func (s *Server) routeTable() []route {
 		{"PUT /api/v1/workers/{id}", s.updateWorker},
 		{"POST /api/v1/workers/delete", s.deleteWorkers},
 		{"POST /api/v1/workers/{id}/{action}", s.workerAction},
+		{"GET /api/v1/cron", s.listCron},
+		{"POST /api/v1/cron", s.createCronTask},
+		{"GET /api/v1/cron/next", s.previewCron},
+		{"PUT /api/v1/cron/{id}", s.updateCronTask},
+		{"PUT /api/v1/cron/{id}/enabled", s.enableCronTask},
+		{"POST /api/v1/cron/delete", s.deleteCronTasks},
+		{"POST /api/v1/cron/{id}/run", s.runCronTask},
+		{"POST /api/v1/cron/{id}/stop", s.stopCronTask},
+		{"GET /api/v1/cron/{id}/runs", s.listCronRuns},
+		{"GET /api/v1/cron/{id}/runs/{run}", s.cronRun},
 		{"GET /api/v1/s3/keys", s.listKeys},
 		{"POST /api/v1/s3/keys", s.createKey},
 		{"GET /api/v1/s3/keys/{id}", s.showKey},
@@ -230,6 +243,11 @@ var destructive = map[string]func(*http.Request) bool{
 	"POST /api/v1/mail/messages/delete":               always,
 	"POST /api/v1/databases/{engine}/delete":          always,
 	"POST /api/v1/databases/{engine}/users/delete":    always,
+	// A task is a command run on this machine as its user: a stolen session
+	// alone must not write one
+	"POST /api/v1/cron":        always,
+	"PUT /api/v1/cron/{id}":    always,
+	"POST /api/v1/cron/delete": always,
 	// A pairing code opens a session without the password
 	"POST /api/v1/auth/pairing": always,
 	// Like DASHBOARD_TLS_CERT below: the certificate of the remote access
