@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `GET /api/v1/dns` gives the IPs the domains resolve to (`records`) and the LAN IPs of the host (`addresses`)
+- macOS: `FrankenManager.app`, the app of the background services, has the FrankenManager logo as its icon, instead of the generic one
 
 ### Changed
 

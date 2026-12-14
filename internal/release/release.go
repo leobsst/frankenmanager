@@ -90,8 +90,10 @@ func (t Target) Exe() string {
 // dir is the target's staging directory name.
 func (t Target) dir() string { return t.GOOS + "-" + t.GOARCH }
 
-// InfoPlist is the app's Info.plist, byte for byte the one earlier releases
-// shipped (keys sorted).
+// appIconFile is the icon of FrankenManager.app, in its Resources.
+const appIconFile = "AppIcon.icns"
+
+// InfoPlist is the app's Info.plist (keys sorted).
 func InfoPlist(version string) []byte {
 	v := plistEscape(version)
 	return []byte(`<?xml version="1.0" encoding="UTF-8"?>
@@ -104,6 +106,8 @@ func InfoPlist(version string) []byte {
 	<string>FrankenManager</string>
 	<key>CFBundleExecutable</key>
 	<string>` + dnswatcher.MacOSAppExecutable + `</string>
+	<key>CFBundleIconFile</key>
+	<string>` + appIconFile + `</string>
 	<key>CFBundleIdentifier</key>
 	<string>` + dnswatcher.MacOSAppBundleID + `</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -149,8 +153,8 @@ func GoBuild(ctx context.Context, pkg, out string, t Target, version string) err
 // Stage builds the bundle of t in <dir>/stage/<goos>-<goarch>/frankenmanager
 // and returns it, with the project's LICENSE and the THIRD_PARTY_NOTICES.txt
 // of the modules compiled into it. On macOS it holds FrankenManager.app,
-// unsigned: CI signs the stage before Pack.
-func Stage(ctx context.Context, build Builder, notices Notices, t Target, version, dir string) (string, error) {
+// with the .icns file icon, unsigned: CI signs the stage before Pack.
+func Stage(ctx context.Context, build Builder, notices Notices, icon []byte, t Target, version, dir string) (string, error) {
 	bundle := filepath.Join(dir, "stage", t.dir(), updater.BundleName)
 	if err := os.RemoveAll(bundle); err != nil {
 		return "", err
@@ -179,10 +183,15 @@ func Stage(ctx context.Context, build Builder, notices Notices, t Target, versio
 		return bundle, nil
 	}
 	contents := filepath.Join(bundle, dnswatcher.MacOSAppName, "Contents")
-	if err := os.MkdirAll(filepath.Join(contents, "MacOS"), 0o755); err != nil {
-		return "", err
+	for _, d := range []string{"MacOS", "Resources"} {
+		if err := os.MkdirAll(filepath.Join(contents, d), 0o755); err != nil {
+			return "", err
+		}
 	}
 	if err := os.WriteFile(filepath.Join(contents, "Info.plist"), InfoPlist(version), 0o644); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(contents, "Resources", appIconFile), icon, 0o644); err != nil {
 		return "", err
 	}
 	agent := filepath.Join(contents, "MacOS", dnswatcher.MacOSAppExecutable)

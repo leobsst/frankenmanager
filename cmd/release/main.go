@@ -2,6 +2,8 @@
 //
 //	go run ./cmd/release all -version 1.2.3 [-out dist] [-targets darwin/arm64,linux/amd64]
 //
+// It runs from the root of the repository, where it reads the logo.
+//
 // all is stage then pack then checksums. CI runs them apart to sign and
 // notarize the macOS stage in between:
 //
@@ -82,8 +84,12 @@ func run(args []string) error {
 
 	ctx := context.Background()
 	stage := func() error {
+		icon, err := release.AppIcon(release.IconSource)
+		if err != nil {
+			return err
+		}
 		for _, t := range targets {
-			bundle, err := release.Stage(ctx, release.GoBuild, release.GoNotices, t, v, *out)
+			bundle, err := release.Stage(ctx, release.GoBuild, release.GoNotices, icon, t, v, *out)
 			if err != nil {
 				return err
 			}

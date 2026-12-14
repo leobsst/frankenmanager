@@ -8,6 +8,8 @@
 	<string>FrankenManager</string>
 	<key>CFBundleExecutable</key>
 	<string>frankenmanager-agent</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.frankenmanager</string>
 	<key>CFBundleInfoDictionaryVersion</key>

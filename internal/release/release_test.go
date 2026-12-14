@@ -20,7 +20,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/updater"
 )
 
-// The reference, testdata/Info.plist, is the one earlier releases shipped.
+// The reference is testdata/Info.plist.
 func TestInfoPlistMatchesReference(t *testing.T) {
 	want, err := os.ReadFile(filepath.Join("testdata", "Info.plist"))
 	if err != nil {
@@ -99,7 +99,7 @@ func TestStageAndPack(t *testing.T) {
 	dir := t.TempDir()
 	mtime := time.Unix(1_800_000_000, 0).UTC()
 	for _, target := range []Target{{GOOS: "darwin", GOARCH: "arm64"}, {GOOS: "windows", GOARCH: "amd64"}, {GOOS: "linux", GOARCH: "arm", GOARM: "7"}} {
-		bundle, err := Stage(context.Background(), fakeBuild, fakeNotices, target, "1.2.3", dir)
+		bundle, err := Stage(context.Background(), fakeBuild, fakeNotices, []byte("icon"), target, "1.2.3", dir)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,6 +128,8 @@ func TestStageAndPack(t *testing.T) {
 				"frankenmanager/FrankenManager.app/Contents/Info.plist",
 				"frankenmanager/FrankenManager.app/Contents/MacOS/",
 				"frankenmanager/FrankenManager.app/Contents/MacOS/frankenmanager-agent",
+				"frankenmanager/FrankenManager.app/Contents/Resources/",
+				"frankenmanager/FrankenManager.app/Contents/Resources/AppIcon.icns",
 				"frankenmanager/LICENSE",
 				"frankenmanager/THIRD_PARTY_NOTICES.txt",
 				"frankenmanager/frankenmanager",
@@ -164,6 +166,10 @@ func TestStageAndPack(t *testing.T) {
 			plist, _ := os.ReadFile(filepath.Join(extracted, "FrankenManager.app", "Contents", "Info.plist"))
 			if string(agent) != "cmd/frankenmanager-agent darwin/arm64 1.2.3" || string(plist) != string(InfoPlist("1.2.3")) {
 				t.Errorf("app: %q", agent)
+			}
+			icon, _ := os.ReadFile(filepath.Join(extracted, "FrankenManager.app", "Contents", "Resources", "AppIcon.icns"))
+			if string(icon) != "icon" {
+				t.Errorf("app icon = %q", icon)
 			}
 		}
 	}
