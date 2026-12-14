@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `GET /api/v1/dns` gives the IPs the domains resolve to (`records`) and the LAN IPs of the host (`addresses`)
+
+### Changed
+
+- Without `DNS_IP`, the LAN DNS server resolves the domains to every LAN IP of the host (Wi-Fi, Ethernet, VPN...) rather than to the one of its default route only, and follows them all. Each device gets the IP of the host on its own network, so that the devices of every network reach the domains at the same time. `DNS_IP` still pins a single IP
+
+### Fixed
+
+- The DNS page of the dashboard lists the real addresses of the host for the domains, instead of an example one, and keeps the one chosen when it refreshes
+- The DNS settings saved from the dashboard apply at once: they waited for the next restart of the DNS server
+- The Local network tab of the DNS page shows the interfaces and addresses of the host, instead of example ones
+
 ## [1.5.0] - 2026-12-10
 
 ### Added
