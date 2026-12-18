@@ -239,6 +239,16 @@ var schema = []string{
 		output TEXT NOT NULL DEFAULT ''
 	)`,
 	`CREATE INDEX IF NOT EXISTS cron_runs_task ON cron_runs (task_id, id)`,
+	// The clones of the projects (see Clone). Unknown to earlier releases,
+	// which leave it alone
+	`CREATE TABLE IF NOT EXISTS clones (
+		host TEXT PRIMARY KEY,
+		source TEXT NOT NULL,
+		path TEXT NOT NULL,
+		git_dir TEXT NOT NULL,
+		branch TEXT NOT NULL,
+		databases TEXT NOT NULL DEFAULT '[]'
+	)`,
 }
 
 // Open opens path, creating the file and the missing tables.
@@ -703,7 +713,7 @@ func (s *Store) PruneDNSClients(before time.Time) (int64, error) {
 
 // Reset empties domains, aliases, proxies, static hosts, their certificates,
 // workers and DNS clients (`reset --db`).
-// Settings are kept.
+// Settings are kept, and so are the clones: their directories still exist.
 func (s *Store) Reset() error {
 	return s.inTx(func(tx *sql.Tx) error {
 		for _, table := range resetTables {

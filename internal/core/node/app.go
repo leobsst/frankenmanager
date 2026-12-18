@@ -128,6 +128,24 @@ func serverOptions(script string) string {
 	return options
 }
 
+// InstallCommand returns the command that installs the dependencies of the
+// project in dir, as startScript does, and whether dir has a lock file.
+func InstallCommand(dir string) (command []string, locked bool) {
+	for _, m := range []struct {
+		lock    string
+		command []string
+	}{
+		{"pnpm-lock.yaml", []string{"pnpm", "install", "--frozen-lockfile"}},
+		{"yarn.lock", []string{"yarn", "install"}},
+		{"package-lock.json", []string{"npm", "ci"}},
+	} {
+		if info, err := os.Stat(filepath.Join(dir, m.lock)); err == nil && info.Mode().IsRegular() {
+			return m.command, true
+		}
+	}
+	return []string{"npm", "install"}, false
+}
+
 // packageManager returns the package manager of a project, from the nearest
 // lock file up to the projects root: npm by default.
 func packageManager(root, directory string) string {

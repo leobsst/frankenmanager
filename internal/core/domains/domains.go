@@ -188,6 +188,13 @@ func takenHosts(s *store.Store) ([]string, error) {
 	return append(taken, statics...), nil
 }
 
+// Registered reports whether a host name is already registered, whatever
+// serves it.
+func Registered(s *store.Store, host string) (bool, error) {
+	taken, err := takenHosts(s)
+	return slices.Contains(taken, host), err
+}
+
 // newHosts validates domains and returns those not registered yet,
 // without duplicates.
 func (s *Service) newHosts(domains []string) ([]string, error) {

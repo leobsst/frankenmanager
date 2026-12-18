@@ -446,6 +446,12 @@ func (a *app) exec(ctx context.Context, args []string) (err error) {
 		return err
 	}
 
+	return a.runInImage(ctx, e, image, cwd, projectPath, command)
+}
+
+// runInImage runs a command in a one-off container of image, in cwd, on the
+// terminal. The error of a command that fails is its exit code.
+func (a *app) runInImage(ctx context.Context, e *env.Env, image execImage, cwd, projectPath string, command []string) error {
 	run := runArgs(image, execUser(runtime.GOOS, e), cwd, execMounts(cwd, projectPath), command, a.deps.TTY())
 	code, err := a.deps.Interactive(ctx, "docker", run)
 	if err != nil {

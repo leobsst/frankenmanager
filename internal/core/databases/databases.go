@@ -261,6 +261,38 @@ func (s *Service) CreateUser(ctx context.Context, engine, name, password, databa
 	return nil
 }
 
+// Grant gives an existing user every privilege on database (the owner on
+// PostgreSQL). The administrators have them already.
+func (s *Service) Grant(ctx context.Context, engine, name, database string) error {
+	if slices.Contains(systemUsers, name) || name == s.Env.Get("POSTGRES_USER") {
+		return nil
+	}
+	if err := ValidateName(name); err != nil {
+		return err
+	}
+	if err := ValidateName(database); err != nil {
+		return err
+	}
+	if engine == "postgresql" {
+		_, err := s.query(ctx, engine, "ALTER DATABASE "+ident(engine, database)+" OWNER TO "+ident(engine, name))
+		return err
+	}
+	rows, err := s.query(ctx, engine, "SELECT Host FROM mysql.user WHERE User = "+quote(engine, name))
+	if err != nil {
+		return err
+	}
+	if len(rows) == 0 {
+		return i18n.Errorf("User '%s' does not exist on %s.", name, engine)
+	}
+	for _, r := range rows {
+		if _, err := s.query(ctx, engine, "GRANT ALL PRIVILEGES ON "+ident(engine, database)+".* TO "+
+			quote(engine, name)+"@"+quote(engine, r[0])); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // DropUsers deletes users (every host of a MariaDB or MySQL user), the
 // system ones excepted.
 func (s *Service) DropUsers(ctx context.Context, engine string, names []string) error {
