@@ -465,7 +465,7 @@ function get(path: string, q: URLSearchParams): unknown {
       // Nothing is read in the demo: every provided certificate looks the same.
       return Object.entries(world.certificates).map(([host, c]) => ({ host, ...c, issuer: 'Demo CA', names: [host], expires: new Date(Date.now() + 90 * 86_400_000).toISOString() }))
     case '/api/v1/ca': return { sharing: world.ca.sharing, port: world.ca.port, url: world.ca.sharing ? `http://${DEMO_LAN_IP}:${world.ca.port}/` : undefined }
-    case '/api/v1/update': return { version: DEMO_VERSION, latest: DEMO_VERSION, update_available: false, releases: [], command: 'sudo frankenmanager update', checked_at: new Date().toISOString() }
+    case '/api/v1/update': return { version: DEMO_VERSION, latest: DEMO_VERSION, update_available: false, releases: [], command: 'sudo frankenmanager update', can_install: false, installing: false, checked_at: new Date().toISOString() }
     case '/api/v1/redis': {
       const running = enabled('redis') && isUp('franken_redis')
       return {

@@ -100,9 +100,9 @@ export interface paths {
          *     dashboards may poll it. A development build reports the latest release but never
          *     an update.
          *
-         *     The update is not installed through the API: the binary lives in a system
-         *     directory (e.g. `/usr/local/lib/frankenmanager`) that the daemon, run as the
-         *     user, cannot write. Run `command` in a terminal of the host.
+         *     The binary lives in a system directory (e.g. `/usr/local/lib/frankenmanager`) that
+         *     the daemon, run as the user, cannot write: install the update with the POST of this
+         *     path when `can_install` is true, otherwise with `command` in a terminal of the host.
          */
         get: {
             parameters: {
@@ -146,7 +146,42 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Install the latest release
+         * @description Runs `frankenmanager update` as root, once the user of the host gave an
+         *     administrator password in a window of their desktop session (macOS, and Linux with
+         *     polkit). From the host only: that window opens there.
+         *
+         *     It is not an operation: the update stops the server, installs, then starts the
+         *     server and this daemon again, on the new version. Follow it with `installing` and
+         *     `install_error` of the GET of this path, read again at each `update` event; once it
+         *     succeeded, the daemon that answers is another one, of another `version`. Its output
+         *     is kept in `update.log` in the data directory.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The password is being asked. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UpdateInfo"];
+                    };
+                };
+                403: components["responses"]["Error"];
+                409: components["responses"]["Error"];
+                502: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -383,7 +418,8 @@ export interface paths {
          *     (checked every 5 s while it does not answer), and `event: s3.objects` with
          *     `{bucket}` after an upload, `event: cron` when a scheduled task changes, starts
          *     or ends, and `event: paired` with a `PairedEvent` when a device
-         *     uses a pairing code. Comments (`: ping`) keep
+         *     uses a pairing code, and `event: update` when an update asked through the API
+         *     starts or fails. Comments (`: ping`) keep
          *     the stream open every 25 s.
          *     A slow client may miss messages: read the operation again.
          *
@@ -5313,6 +5349,12 @@ export interface components {
              * @example sudo frankenmanager update
              */
             command: string;
+            /** @description Whether this client may install the update through the API (POST /api/v1/update). */
+            can_install: boolean;
+            /** @description An update asked through the API is running. */
+            installing: boolean;
+            /** @description Why the last update asked through the API failed, or was cancelled. */
+            install_error?: string;
             /** Format: date-time */
             checked_at: string;
             /** @description The failure of the last lookup, when this answer comes from an earlier one. */

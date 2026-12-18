@@ -459,6 +459,7 @@ export async function refresh() {
     state.containers = list.map((c) => toContainer(c, state.containers.find((x) => x.id === c.name)))
     Object.assign(state.connection, { host: host.hostname, address: host.lan_ip ?? '' })
     state.app.version = host.version
+    installSettled(host.version)
     state.dns.ip = host.lan_ip ?? ''
     state.dns.port = Number(state.config.DNS_PORT) || 53
     // A daemon without the field (older release) is assumed to reach Docker.
@@ -588,7 +589,10 @@ function openEvents() {
   let stale = false
   es.onopen = () => {
     state.live = true
-    if (stale) void refresh()
+    if (stale) {
+      void refresh()
+      if (installFrom) void loadUpdates()
+    }
     stale = false
   }
   es.onerror = () => {
@@ -632,6 +636,8 @@ function openEvents() {
       void loadCron().catch(() => {})
     }, 200)
   })
+  // An update asked from the dashboard started, or failed (a successful one replaces the daemon).
+  es.addEventListener('update', () => void loadUpdates())
   es.addEventListener('paired', (e) => onPaired(JSON.parse((e as MessageEvent).data) as PairedEvent))
   es.addEventListener('event', (e) => {
     const ev = JSON.parse((e as MessageEvent).data) as OpEvent
@@ -1543,6 +1549,7 @@ export const updates = reactive(blankUpdates())
 export const updateAvailable = computed(() => !!updates.info?.update_available)
 
 function resetUpdates() {
+  installFrom = ''
   Object.assign(updates, blankUpdates())
 }
 
@@ -1589,6 +1596,9 @@ async function loadUpdates(refresh = false): Promise<string | null> {
     updates.info = info
     updates.error = ''
     state.app.latest = info.latest
+    // Asked from another page of this machine: followed here too.
+    if (info.installing) installFrom ||= info.version
+    installSettled(info.version, info)
     if (updateReminder && !refresh) remindUpdate(info)
     updateReminder = false
     return null
@@ -1598,6 +1608,40 @@ async function loadUpdates(refresh = false): Promise<string | null> {
     return err
   } finally {
     if (c === api) updates.checking = false
+  }
+}
+
+/** Version being replaced by an update asked from the dashboard, '' when none is. */
+let installFrom = ''
+
+/** Tells how the update asked from the dashboard ended, from the version of the daemon that answers. */
+function installSettled(version: string, info?: UpdateInfo) {
+  if (!installFrom) return
+  if (version !== installFrom) {
+    installFrom = ''
+    toast('success', t('store.update.installed'), t('store.update.version', { version }))
+    // The notes and the state of the install are those of the previous daemon.
+    if (!info) void loadUpdates()
+  } else if (info && !info.installing) {
+    installFrom = ''
+    if (info.install_error) toast('error', t('store.update.installFailed'), info.install_error)
+  }
+}
+
+/**
+ * `POST /api/v1/update`: the daemon asks for the administrator password in a window of its machine, installs, then is
+ * replaced by the new version, which the store reconnects to.
+ */
+export async function installUpdate() {
+  if (!api) return
+  const c = api
+  try {
+    const info = await c.post<UpdateInfo>('/api/v1/update', {})
+    if (c !== api) return
+    installFrom = info.version
+    updates.info = info
+  } catch (e) {
+    toast('error', t('store.update.installFailed'), e instanceof Error ? e.message : String(e))
   }
 }
 

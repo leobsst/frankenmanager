@@ -81,6 +81,7 @@ func (s *Server) routeTable() []route {
 		{"GET /api/v1/host/system", s.hostSystem},
 		{"GET /api/v1/client/network", s.clientNetwork},
 		{"GET /api/v1/update", s.updateInfo},
+		{"POST /api/v1/update", s.installUpdate},
 		{"GET /api/v1/push", s.pushInfo},
 		{"POST /api/v1/push/subscribe", s.subscribePush},
 		{"POST /api/v1/push/unsubscribe", s.unsubscribePush},

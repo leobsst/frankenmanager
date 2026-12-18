@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -150,5 +151,47 @@ func TestUpdateInfoDevelopmentBuild(t *testing.T) {
 	_, info, body := getUpdate(t, s, "")
 	if info.UpdateAvailable || len(info.Releases) != 0 || info.Latest == nil || *info.Latest != "1.4.0" {
 		t.Errorf("dev build: %s", body)
+	}
+}
+
+// An update is installed from this machine only, one at a time, and its
+// failure is kept for the dashboard.
+func TestInstallUpdate(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	s := updateServer(t, &fakeGitHub{answer: githubAnswer(200, nil, releasesJSON)}, &now)
+	post := func(remote bool) int {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/update", nil)
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, withRequester(r, requester{remote: remote}))
+		return w.Code
+	}
+	if code := post(false); code != http.StatusServiceUnavailable {
+		t.Errorf("without a way to ask for the password: %d", code)
+	}
+
+	asked, answer := make(chan string), make(chan error)
+	s.InstallUpdate = func(version string) error { asked <- version; return <-answer }
+	if code := post(true); code != http.StatusForbidden {
+		t.Errorf("from another device: %d", code)
+	}
+	events, cancel := s.Bus.Subscribe()
+	defer cancel()
+	if code := post(false); code != http.StatusAccepted {
+		t.Fatalf("status %d", code)
+	}
+	if v := <-asked; v != "1.4.0" {
+		t.Errorf("version %q", v)
+	}
+	if _, info, _ := getUpdate(t, s, ""); !info.CanInstall || !info.Installing {
+		t.Errorf("while installing: %+v", info)
+	}
+	if code := post(false); code != http.StatusConflict {
+		t.Errorf("a second one: %d", code)
+	}
+	answer <- errors.New("cancelled")
+	<-events // started
+	<-events // ended
+	if _, info, _ := getUpdate(t, s, ""); info.Installing || info.InstallError != "cancelled" {
+		t.Errorf("once failed: %+v", info)
 	}
 }

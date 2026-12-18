@@ -29,8 +29,14 @@ type UpdateInfo struct {
 	Releases []updater.Notes `json:"releases"`
 	// Command installs the update, in a terminal of the host: it needs the
 	// rights of an administrator, which the daemon has not
-	Command   string    `json:"command"`
-	CheckedAt time.Time `json:"checked_at"`
+	Command string `json:"command"`
+	// CanInstall: POST /api/v1/update installs it, for this requester
+	CanInstall bool `json:"can_install"`
+	// Installing: an update asked through the API is running; InstallError
+	// is why the last one failed
+	Installing   bool      `json:"installing"`
+	InstallError string    `json:"install_error,omitempty"`
+	CheckedAt    time.Time `json:"checked_at"`
 	// Error is the failure of the last lookup, when an earlier one answers
 	Error string `json:"error,omitempty"`
 }
@@ -41,6 +47,85 @@ type updateCache struct {
 	info     *UpdateInfo // last successful lookup
 	err      error       // last failure, nil after a success
 	failedAt time.Time
+}
+
+// updateInstall is the update asked through the API. It is not an operation:
+// it stops and starts the server through the queue itself.
+type updateInstall struct {
+	mu      sync.Mutex
+	running bool
+	err     string // why the last one failed
+}
+
+// begin reports whether an update may start: one at a time.
+func (i *updateInstall) begin() bool {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.running {
+		return false
+	}
+	i.running, i.err = true, ""
+	return true
+}
+
+func (i *updateInstall) end(err error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.running = false
+	if err != nil {
+		i.err = err.Error()
+	}
+}
+
+// withInstall completes info with the state of the installation, as r may
+// ask for it: from this machine only, where the password is asked.
+func (s *Server) withInstall(r *http.Request, info UpdateInfo) UpdateInfo {
+	info.CanInstall = !requesterOf(r).remote && s.canInstallUpdate()
+	s.install.mu.Lock()
+	defer s.install.mu.Unlock()
+	info.Installing, info.InstallError = s.install.running, s.install.err
+	return info
+}
+
+func (s *Server) canInstallUpdate() bool {
+	return s.InstallUpdate != nil && (s.CanInstallUpdate == nil || s.CanInstallUpdate())
+}
+
+// installUpdate starts the installation of the latest release: 202, then
+// "update" events. The daemon is replaced at the end of a successful one.
+func (s *Server) installUpdate(w http.ResponseWriter, r *http.Request) {
+	if requesterOf(r).remote {
+		writeError(w, http.StatusForbidden, i18n.T("Install the update from its machine: the administrator password is asked there."))
+		return
+	}
+	if s.Updater == nil || !s.canInstallUpdate() {
+		writeError(w, http.StatusServiceUnavailable, i18n.T("The administrator password cannot be asked on this machine."))
+		return
+	}
+	info, err := s.checkUpdate(context.WithoutCancel(r.Context()), false)
+	if err != nil {
+		writeError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if !info.UpdateAvailable || info.Latest == nil {
+		writeError(w, http.StatusConflict, i18n.T("Already on the latest version!"))
+		return
+	}
+	if !s.install.begin() {
+		writeError(w, http.StatusConflict, i18n.T("An update is already being installed."))
+		return
+	}
+	s.Bus.Publish("update", struct{}{})
+	version := *info.Latest
+	go func() {
+		err := s.InstallUpdate(version)
+		if err != nil {
+			s.logf("update to %s: %v", version, err)
+		}
+		s.install.end(err)
+		s.Bus.Publish("update", struct{}{})
+	}()
+	writeJSON(w, http.StatusAccepted, s.withInstall(r, info))
 }
 
 // updateInfo answers the release lookup, from the cache unless
@@ -57,7 +142,7 @@ func (s *Server) updateInfo(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, info)
+	writeJSON(w, http.StatusOK, s.withInstall(r, info))
 }
 
 // checkUpdate returns the cached lookup while fresh, or looks up GitHub

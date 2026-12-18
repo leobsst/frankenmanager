@@ -476,6 +476,12 @@
     "whatsNew": "Nouveautés de la v{version}",
     "installRunning": "L’installation se fait dans un terminal de {host} : elle demande les droits administrateur. Le serveur est démarré : il sera arrêté avant l’installation puis relancé sur la nouvelle version.",
     "installStopped": "L’installation se fait dans un terminal de {host} : elle demande les droits administrateur. Le serveur est arrêté : il le restera après l’installation.",
+    "installHereRunning": "Le mot de passe administrateur sera demandé dans une fenêtre de cette machine. Le serveur est démarré : il sera arrêté avant l’installation puis relancé sur la nouvelle version.",
+    "installHereStopped": "Le mot de passe administrateur sera demandé dans une fenêtre de cette machine. Le serveur est arrêté : il le restera après l’installation.",
+    "install": "Installer",
+    "installing": "Installation en cours…",
+    "installingHelp": "Saisissez le mot de passe administrateur dans la fenêtre ouverte sur cette machine. Le dashboard se reconnecte de lui-même une fois la nouvelle version démarrée.",
+    "installFailed": "La mise à jour n’a pas été installée",
     "copyCommand": "Copier la commande",
     "check": "Vérifier"
   },
@@ -2057,7 +2063,9 @@
       "availableDesc": "FrankenManager {version} est disponible.",
       "availableOn": "FrankenManager {version} est disponible pour {name}.",
       "upToDate": "FrankenManager est à jour",
-      "version": "Version {version}."
+      "version": "Version {version}.",
+      "installed": "FrankenManager a été mis à jour",
+      "installFailed": "La mise à jour n’a pas été installée"
     },
     "pairing": {
       "action": "Appairer un appareil",

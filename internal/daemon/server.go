@@ -76,6 +76,12 @@ type Server struct {
 	// Updater looks up the releases on GitHub (GET /api/v1/update), nil
 	// when the daemon does not check for updates
 	Updater *updater.Updater
+	// InstallUpdate installs an update as root, the administrator password
+	// asked on this machine (POST /api/v1/update), and CanInstallUpdate
+	// tells whether it can be. It ends with the daemon when it succeeds, the
+	// update replacing it. Nil: only in a terminal.
+	InstallUpdate    func(version string) error
+	CanInstallUpdate func() bool
 
 	mu   sync.Mutex
 	stop context.CancelFunc // ends Serve, set while it runs
@@ -90,6 +96,7 @@ type Server struct {
 	local     localAccess
 	remote    remoteListener
 	updates   updateCache
+	install   updateInstall
 	push      pushState
 }
 

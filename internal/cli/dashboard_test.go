@@ -32,3 +32,16 @@ func TestDashboardTurnedOff(t *testing.T) {
 		t.Errorf("code %d, out %q, err %q", code, out, errOut)
 	}
 }
+
+// The reason of a failed update is its first error, in either language.
+func TestUpdateFailure(t *testing.T) {
+	for out, want := range map[string]string{
+		"-- Checking for updates...\nERROR: Download failed\n-- Restarting the server...\n": "Download failed",
+		"-- Checking for updates...\nsudo: no tty\n":                                        "sudo: no tty",
+		"": "The update failed.",
+	} {
+		if got := updateFailure(out); got != want {
+			t.Errorf("%q: %q, want %q", out, got, want)
+		}
+	}
+}

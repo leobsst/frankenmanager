@@ -476,6 +476,12 @@
     "whatsNew": "What’s new in v{version}",
     "installRunning": "The update runs in a terminal on {host} and requires administrator rights. The server is running: it will be stopped before the install, then restarted on the new version.",
     "installStopped": "The update runs in a terminal on {host} and requires administrator rights. The server is stopped and will stay stopped after the install.",
+    "installHereRunning": "The administrator password will be asked in a window on this machine. The server is running: it will be stopped before the install, then restarted on the new version.",
+    "installHereStopped": "The administrator password will be asked in a window on this machine. The server is stopped and will stay stopped after the install.",
+    "install": "Install",
+    "installing": "Installing…",
+    "installingHelp": "Enter the administrator password in the window opened on this machine. The dashboard reconnects on its own once the new version has started.",
+    "installFailed": "The update was not installed",
     "copyCommand": "Copy command",
     "check": "Check"
   },
@@ -2057,7 +2063,9 @@
       "availableDesc": "FrankenManager {version} is available.",
       "availableOn": "FrankenManager {version} is available for {name}.",
       "upToDate": "FrankenManager is up to date",
-      "version": "Version {version}."
+      "version": "Version {version}.",
+      "installed": "FrankenManager was updated",
+      "installFailed": "The update was not installed"
     },
     "pairing": {
       "action": "Pair a device",
