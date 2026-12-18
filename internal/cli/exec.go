@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -16,11 +17,14 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/node"
+	"github.com/leobsst/frankenmanager/internal/core/phpproject"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/resources"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/core/validate"
+	"github.com/leobsst/frankenmanager/internal/core/workers"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -30,24 +34,41 @@ const defaultUID, defaultGID = "1000", "1000"
 
 func newExecCmd(a *app) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "exec DOMAIN|VERSION COMMAND...",
-		Short: i18n.T("Run a command with a PHP version (or a domain's), from the current directory."),
-		Long: i18n.Tf(`Run a command with a PHP version (or a domain's), from the current directory.
+		Use:   "exec [DOMAIN|VERSION] COMMAND...",
+		Short: i18n.T("Run a command with the PHP or Node.js version of the current project, from the current directory."),
+		Long: i18n.Tf(`Run a command with the PHP or Node.js version of the current project, from the current directory.
 
 The command runs as the current user in a one-off container of the
-version's PHP image, with the current directory mounted at the same path.
+version's image, with the current directory mounted at the same path.
 A quoted command is run through a shell, so pipes and && work.
 
-DOMAIN|VERSION: PHP version to use (%s),
-or domain (or alternate host) whose PHP version to use.
+Without DOMAIN|VERSION, the PHP version is the one of the project of the
+current directory (or of a parent one), the first found of:
+    1. its .php-version file
+    2. the version its domain is served with
+    3. its composer.lock, otherwise composer.json: DEFAULT_PHP_VERSION when
+       it satisfies the project and its dependencies, otherwise the oldest
+       version that does and whose image is built
+    4. DEFAULT_PHP_VERSION
+
+The commands of Node.js (%s)
+run in the image of Node.js instead, built the first time. Its version is
+the one of the .nvmrc or .node-version of the project, otherwise the one its
+domain is served with, that of its package.json, or DEFAULT_NODE_VERSION.
+
+DOMAIN|VERSION: version to use instead, php@VERSION (%s)
+or node@VERSION (%s), or domain (or alternate host) whose PHP
+or Node.js version to use.
 
 Examples:
-    frankenmanager exec 8.4 php -v
-    frankenmanager exec 8.2 composer install
-    frankenmanager exec myapp.test php -v
+    frankenmanager exec php -v
+    frankenmanager exec composer install
+    frankenmanager exec "php artisan config:clear && php artisan cache:clear"
+    frankenmanager exec php@8.4 php -v
     frankenmanager exec myapp.test composer install
-    frankenmanager exec myapp.test "php artisan migrate --force"
-    frankenmanager exec legacy.test "php artisan config:clear && php artisan cache:clear"`, strings.Join(phpversions.Supported, ", ")),
+    frankenmanager exec npm install
+    frankenmanager exec node@22 npm run build`, strings.Join(node.Tools, ", "),
+			strings.Join(phpversions.Supported, ", "), strings.Join(node.Supported, ", ")),
 		// Everything after DOMAIN belongs to the command, -v and --help
 		// included
 		DisableFlagParsing: true,
@@ -60,23 +81,137 @@ Examples:
 				args = args[1:]
 			}
 			if len(args) == 0 {
-				return usageError{i18n.Errorf("Missing argument '%s'.", "DOMAIN|VERSION")}
+				return errNoExecCommand()
 			}
-			if len(args) == 1 {
-				return usageError{i18n.Errorf("Missing argument '%s'.", "COMMAND...")}
-			}
-			return a.exec(cmd.Context(), args[0], args[1:])
+			return a.exec(cmd.Context(), args)
 		},
 	}
 	return cmd
 }
 
-// resolvePHPVersion returns the version given as-is, or the one serving a
-// domain or an alias's target.
-func resolvePHPVersion(s *store.Store, domain string) (string, error) {
-	if slices.Contains(phpversions.Supported, domain) {
-		return domain, nil
+func errNoExecCommand() error {
+	return usageError{i18n.Errorf("Missing argument '%s'.", "COMMAND...")}
+}
+
+// The targets of exec that set a version: php@8.4, node@22.
+const (
+	phpTargetPrefix  = "php@"
+	nodeTargetPrefix = "node@"
+)
+
+// bareVersion matches the PHP version earlier releases took without its
+// prefix (exec 8.4 php -v): no command has such a name.
+var bareVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+$`)
+
+// isExecHost reports whether the first argument of exec is the host whose
+// version to use, rather than the command: a registered host, or a name that can only be a local host (a typo is then reported, not run).
+func isExecHost(s *store.Store, arg string) (bool, error) {
+	if validate.Host(arg) != nil {
+		return false, nil
 	}
+	for _, tld := range []string{".test", ".local", ".localhost"} {
+		if strings.HasSuffix(strings.ToLower(arg), tld) {
+			return true, nil
+		}
+	}
+	for _, lookup := range []func(string) (string, bool, error){s.DomainPHPVersion, s.AliasTarget, s.ProxyTarget} {
+		if _, ok, err := lookup(arg); err != nil || ok {
+			return ok, err
+		}
+	}
+	statics, err := s.StaticHostNames()
+	return slices.Contains(statics, arg), err
+}
+
+// projectPHPVersions returns the PHP versions to run the project of cwd
+// with, the preferred one first, and where they come from ("" for the
+// default version). root is the projects root, limit the directory its files
+// are searched below.
+func (a *app) projectPHPVersions(dir string, e *env.Env, s *store.Store, cwd, root, limit string) ([]string, string, error) {
+	def := phpversions.ResolveDefault(e.Get("DEFAULT_PHP_VERSION"))
+	candidates := append([]string{def}, slices.DeleteFunc(slices.Clone(phpversions.Supported),
+		func(v string) bool { return v == def })...)
+	// allowed keeps the versions r accepts, the default one first
+	allowed := func(r phpproject.Requirement) []string {
+		out := slices.DeleteFunc(slices.Clone(candidates), func(v string) bool { return !r.Allows(v) })
+		if len(out) == 0 {
+			fmt.Fprintln(a.errOut, i18n.Tf("No supported PHP version (%s) satisfies %s: using PHP %s.",
+				strings.Join(phpversions.Supported, ", "), r.File, def))
+			return []string{def}
+		}
+		return out
+	}
+
+	if r, ok := phpproject.FindPin(cwd, limit); ok {
+		return allowed(r), r.File, nil
+	}
+	if root != "" {
+		version, domain, err := servedVersion(&workers.Service{Dir: dir, Env: e, Store: s}, cwd, root)
+		if err != nil || version != "" {
+			return []string{version}, domain, err
+		}
+	}
+	if r, ok := phpproject.FindComposer(cwd, limit); ok {
+		return allowed(r), r.File, nil
+	}
+	return []string{def}, "", nil
+}
+
+// searchLimit returns the directory below which the files of the project of
+// cwd are searched: the projects root, or the home directory outside it.
+func searchLimit(cwd, root string) string {
+	if home, err := os.UserHomeDir(); err == nil && (root == "" || !isUnder(cwd, root)) {
+		return realPath(home)
+	}
+	return root
+}
+
+// servedVersion returns the PHP version of the domain whose project holds
+// cwd, the deepest one, and that domain. "" when there is none, or when
+// domains serve that project with different versions.
+func servedVersion(svc *workers.Service, cwd, root string) (version, domain string, err error) {
+	projects, err := svc.Projects()
+	if err != nil {
+		return "", "", err
+	}
+	deepest := ""
+	for _, p := range projects {
+		if p.Directory == "" {
+			continue // no known folder of its own
+		}
+		dir := realPath(filepath.Join(root, filepath.FromSlash(p.Directory)))
+		switch {
+		case !isUnder(cwd, dir) || len(dir) < len(deepest):
+		case dir != deepest:
+			deepest, version, domain = dir, p.PHPVersion, p.Domain
+		case p.PHPVersion != version:
+			version, domain = "", ""
+		}
+	}
+	return version, domain, nil
+}
+
+// realPath is p with its symlinks resolved, p itself when it cannot be.
+func realPath(p string) string {
+	if real, err := filepath.EvalSymlinks(p); err == nil && p != "" {
+		return real
+	}
+	return p
+}
+
+// expandHome replaces a leading ~ of p by the home directory.
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, p[1:])
+		}
+	}
+	return p
+}
+
+// resolvePHPVersion returns the PHP version serving a domain or the target of
+// an alias.
+func resolvePHPVersion(s *store.Store, domain string) (string, error) {
 	if v, ok, err := s.DomainPHPVersion(domain); err != nil || ok {
 		return v, err
 	}
@@ -142,12 +277,7 @@ func isUnder(p, root string) bool {
 func execMounts(cwd, projectPath string) []string {
 	var mounts []string
 	if projectPath != "" {
-		root := projectPath
-		if root == "~" || strings.HasPrefix(root, "~/") {
-			if home, err := os.UserHomeDir(); err == nil {
-				root = filepath.Join(home, root[1:])
-			}
-		}
+		root := expandHome(projectPath)
 		if info, err := os.Stat(root); err == nil && info.IsDir() {
 			mounts = append(mounts, root)
 			candidates := []string{root}
@@ -166,16 +296,25 @@ func execMounts(cwd, projectPath string) []string {
 	return append(mounts, cwd)
 }
 
-// iniMount is a PHP config file mounted read-only.
-type iniMount struct{ host, container string }
+// execImage is an image exec runs commands in, and what they need there.
+type execImage struct {
+	name    string
+	env     []string
+	volumes []string
+	// init runs a process that forwards the signals to the command
+	init bool
+}
 
 // runArgs is the `docker run` command line. A single argument goes through
 // a shell, so that a quoted command line (pipes, &&) works as typed;
 // several are run as-is, keeping the user's quoting.
-func runArgs(image, user, workdir string, mounts []string, inis []iniMount, command []string, tty bool) []string {
+func runArgs(image execImage, user, workdir string, mounts, command []string, tty bool) []string {
 	args := []string{"run", "--rm", "-i"}
 	if tty {
 		args = append(args, "-t")
+	}
+	if image.init {
+		args = append(args, "--init")
 	}
 	args = append(args,
 		// Same network as the PHP containers: databases, Redis and the
@@ -184,9 +323,11 @@ func runArgs(image, user, workdir string, mounts []string, inis []iniMount, comm
 		"--user", user,
 		// No entrypoint: it updates the CA store, which needs root
 		"--entrypoint", "",
-		// The host user has no home in the image
-		"-e", "HOME=/tmp",
-		"-e", "COMPOSER_CACHE_DIR=/tmp/composer-cache",
+	)
+	for _, v := range image.env {
+		args = append(args, "-e", v)
+	}
+	args = append(args,
 		// Mounted files may belong to another UID than the user's
 		"-e", "GIT_CONFIG_COUNT=1",
 		"-e", "GIT_CONFIG_KEY_0=safe.directory",
@@ -195,23 +336,21 @@ func runArgs(image, user, workdir string, mounts []string, inis []iniMount, comm
 	for _, m := range mounts {
 		args = append(args, "-v", m+":"+containerPath(m))
 	}
-	for _, ini := range inis {
-		args = append(args, "-v", ini.host+":"+ini.container+":ro")
+	for _, v := range image.volumes {
+		args = append(args, "-v", v)
 	}
-	args = append(args, "-w", containerPath(workdir), image)
+	args = append(args, "-w", containerPath(workdir), image.name)
 	if len(command) == 1 {
 		return append(args, "sh", "-c", command[0])
 	}
 	return append(args, command...)
 }
 
-// exec runs command in a one-off container of a PHP version's image, as
-// the current user, and exits with its exit code.
+// exec runs a command in a one-off container of the image of a PHP or
+// Node.js version, as the current user, and exits with its exit code. args is
+// the command, after the version or the host to use when one is given.
 // The server does not need to run.
-func (a *app) exec(ctx context.Context, target string, command []string) (err error) {
-	if !slices.ContainsFunc(command, func(part string) bool { return strings.TrimSpace(part) != "" }) {
-		return &validate.Error{Msg: i18n.T("No command given.")}
-	}
+func (a *app) exec(ctx context.Context, args []string) (err error) {
 	dir, err := a.projectDir()
 	if err != nil {
 		return err
@@ -226,29 +365,26 @@ func (a *app) exec(ctx context.Context, target string, command []string) (err er
 	}
 	defer closeStore(s, &err)
 
-	php, err := resolvePHPVersion(s, target)
-	if err != nil {
-		return err
+	command := args
+	if bareVersion.MatchString(args[0]) {
+		return &validate.Error{Msg: i18n.Tf("Give the PHP version as %s.", phpTargetPrefix+args[0])}
 	}
-	image := phpversions.ImageName(php)
-	if !a.docker(dir).ImageExists(ctx, image) {
-		return i18n.Errorf("Image '%s' not found: start the server (or add a host) "+
-			"with PHP %s to build it.", image, php)
-	}
-
-	if err := resources.New(dir, a.log).EnsurePHPVersionConfig(php); err != nil {
-		return err
-	}
-	iniDir := filepath.Join(dir, "php", php)
-	candidates := []iniMount{{filepath.Join(iniDir, "php.ini"), "/usr/local/etc/php/php.ini"}}
-	if e.IsProduction() {
-		candidates = append(candidates, iniMount{filepath.Join(iniDir, "php-prod.ini"), "/usr/local/etc/php/conf.d/99-production.ini"})
-	}
-	var inis []iniMount
-	for _, c := range candidates {
-		if info, err := os.Stat(c.host); err == nil && info.Mode().IsRegular() {
-			inis = append(inis, c)
+	phpVersion, givenPHP := strings.CutPrefix(args[0], phpTargetPrefix)
+	nodeVersion, givenNode := strings.CutPrefix(args[0], nodeTargetPrefix)
+	givenHost := false
+	if !givenPHP && !givenNode {
+		if givenHost, err = isExecHost(s, args[0]); err != nil {
+			return err
 		}
+	}
+	given := givenPHP || givenNode || givenHost
+	if given {
+		if command = args[1:]; len(command) == 0 {
+			return errNoExecCommand()
+		}
+	}
+	if !slices.ContainsFunc(command, func(part string) bool { return strings.TrimSpace(part) != "" }) {
+		return &validate.Error{Msg: i18n.T("No command given.")}
 	}
 
 	cwd, err := os.Getwd()
@@ -256,15 +392,62 @@ func (a *app) exec(ctx context.Context, target string, command []string) (err er
 		return err
 	}
 	// The real path, with the symlinks resolved
-	if real, err := filepath.EvalSymlinks(cwd); err == nil {
-		cwd = real
-	}
+	cwd = realPath(cwd)
 	projectPath, err := stack.ProjectPath(e, s)
 	if err != nil {
 		return err
 	}
-	args := runArgs(image, execUser(runtime.GOOS, e), cwd, execMounts(cwd, projectPath), inis, command, a.deps.TTY())
-	code, err := a.deps.Interactive(ctx, "docker", args)
+
+	root := realPath(expandHome(projectPath))
+	limit := searchLimit(cwd, root)
+
+	var app store.NodeApp
+	if givenHost {
+		if app, err = nodeAppOf(s, args[0]); err != nil {
+			return err
+		}
+	}
+
+	var image execImage
+	switch {
+	case givenPHP:
+		if err := phpversions.Validate(phpVersion); err != nil {
+			return err
+		}
+		image, err = a.phpImage(ctx, dir, e, []string{phpVersion}, "")
+	case givenNode:
+		if err := node.Validate(nodeVersion); err != nil {
+			return err
+		}
+		image, err = a.nodeImage(ctx, dir, e, nodeVersion)
+	case app.Domain != "":
+		image, err = a.nodeImage(ctx, dir, e, app.Version)
+	case !given && isNodeCommand(command):
+		version, source, resolveErr := a.projectNodeVersion(e, s, cwd, root, limit)
+		if resolveErr != nil {
+			return resolveErr
+		}
+		a.execVersion("Node.js", version, source)
+		image, err = a.nodeImage(ctx, dir, e, version)
+	case givenHost:
+		version, resolveErr := resolvePHPVersion(s, args[0])
+		if resolveErr != nil {
+			return resolveErr
+		}
+		image, err = a.phpImage(ctx, dir, e, []string{version}, "")
+	default:
+		versions, source, resolveErr := a.projectPHPVersions(dir, e, s, cwd, root, limit)
+		if resolveErr != nil {
+			return resolveErr
+		}
+		image, err = a.phpImage(ctx, dir, e, versions, source)
+	}
+	if err != nil {
+		return err
+	}
+
+	run := runArgs(image, execUser(runtime.GOOS, e), cwd, execMounts(cwd, projectPath), command, a.deps.TTY())
+	code, err := a.deps.Interactive(ctx, "docker", run)
 	if err != nil {
 		return err
 	}
@@ -272,6 +455,53 @@ func (a *app) exec(ctx context.Context, target string, command []string) (err er
 		return exitError(code)
 	}
 	return nil
+}
+
+// execVersion tells the version a project is run with, and what asks it. On a
+// terminal only: a script reads the output of its command alone.
+func (a *app) execVersion(name, version, source string) {
+	if source != "" && a.deps.TTY() {
+		fmt.Fprintln(a.errOut, i18n.Tf("%s %s (from %s)", name, version, source))
+	}
+}
+
+// phpImage returns the image of the first PHP version of versions that is
+// built, and what its containers need: the PHP configuration of the version.
+func (a *app) phpImage(ctx context.Context, dir string, e *env.Env, versions []string, source string) (execImage, error) {
+	d := a.docker(dir)
+	built := slices.IndexFunc(versions, func(v string) bool { return d.ImageExists(ctx, phpversions.ImageName(v)) })
+	if built < 0 {
+		return execImage{}, i18n.Errorf("Image '%s' not found: start the server (or add a host) "+
+			"with PHP %s to build it.", phpversions.ImageName(versions[0]), versions[0])
+	}
+	php := versions[built]
+	a.execVersion("PHP", php, source)
+
+	if err := resources.New(dir, a.log).EnsurePHPVersionConfig(php); err != nil {
+		return execImage{}, err
+	}
+	image := execImage{
+		name: phpversions.ImageName(php),
+		// The host user has no home in the image
+		env: []string{"HOME=/tmp", "COMPOSER_CACHE_DIR=/tmp/composer-cache"},
+	}
+	mount := func(name, target string) {
+		ini := filepath.Join(dir, "php", php, name)
+		if isFile(ini) {
+			image.volumes = append(image.volumes, ini+":"+target+":ro")
+		}
+	}
+	mount("php.ini", "/usr/local/etc/php/php.ini")
+	if e.IsProduction() {
+		mount("php-prod.ini", "/usr/local/etc/php/conf.d/99-production.ini")
+	}
+	return image, nil
+}
+
+// isFile reports whether p is an existing regular file.
+func isFile(p string) bool {
+	info, err := os.Stat(p)
+	return err == nil && info.Mode().IsRegular()
 }
 
 // runInteractive runs a program on the terminal and returns its exit code.

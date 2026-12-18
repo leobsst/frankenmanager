@@ -263,7 +263,7 @@ func (a *app) notify(cmd *cobra.Command, args []string) {
 
 // stripRootOptions removes the root options that cobra leaves, unparsed,
 // in front of the arguments of a command without flag parsing (exec):
-// `frankenmanager --no-update-check exec 8.4 php -v`. It reports whether
+// `frankenmanager --no-update-check exec php@8.4 php -v`. It reports whether
 // --no-update-check was one of them. exec has no option of its own, so
 // whatever precedes DOMAIN can only be a root option.
 func stripRootOptions(args []string) (noUpdateCheck bool, rest []string) {
