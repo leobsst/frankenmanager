@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Resources looked up by name at run time, that the shrinker of the release build (shrinkResources) cannot see used: the
+  splash screen of @capacitor/splash-screen, and the icons of the notifications. This file is not packaged.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/splash,@drawable/ic_stat_*" />

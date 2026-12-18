@@ -60,8 +60,13 @@ android {
     buildTypes {
         release {
             if (setting('ANDROID_KEYSTORE')) signingConfig signingConfigs.release
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 removes the unused code and resources (proguard-rules.pro, res/raw/keep.xml)
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Phones and tablets are ARM: the x86 native libraries (barcode scanner, camera) only serve the emulators,
+            // which run the debug build, where they stay
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         }
     }
     // Android 17 (API 37) blocks the local network of an app targeting it until the user allows it
