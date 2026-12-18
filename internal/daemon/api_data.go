@@ -26,6 +26,9 @@ func redisClient(ctx context.Context, ws *Workspace) (*redis.Client, error) {
 	if !ws.Env.RedisEnabled() {
 		return nil, errRedisOff
 	}
+	if err := ws.Env.Locked("REDIS_PASSWORD"); err != nil {
+		return nil, err
+	}
 	port := ws.Env.Get("REDIS_PORT")
 	if port == "" {
 		port = "6379"

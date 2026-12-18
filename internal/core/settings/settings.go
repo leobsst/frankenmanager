@@ -37,6 +37,9 @@ func List(e *env.Env, showSecrets bool) []Entry {
 		if d.Secret && value != "" && (!showSecrets || d.Key == env.DashboardPasswordKey) {
 			value = Masked
 		}
+		if e.Locked(d.Key) != nil {
+			value = Masked // set, but it cannot be read
+		}
 		out = append(out, Entry{
 			Key: d.Key, Value: value, Default: d.DefaultValue(), Description: d.Describe(),
 			Values: d.Values, Custom: e.IsSet(d.Key), Secret: d.Secret, Apply: d.Apply,
@@ -109,6 +112,9 @@ func (c Change) Changed() bool { return c.Old != c.New }
 // caller, following Definition.Apply.
 func Set(e *env.Env, d env.Definition, value *string) (Change, error) {
 	old := e.Get(d.Key)
+	if e.Locked(d.Key) != nil {
+		old = Masked // a reset still changes it
+	}
 	var err error
 	if value != nil && d.Key == env.DashboardPasswordKey && *value != "" && !access.IsHash(*value) {
 		// Never stored in clear

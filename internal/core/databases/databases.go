@@ -20,6 +20,8 @@ import (
 // Config reads the configuration.
 type Config interface {
 	Get(key string) string
+	// Locked returns why the secrets of keys cannot be decrypted
+	Locked(keys ...string) error
 }
 
 // Service works on the database servers of the stack.
@@ -89,9 +91,15 @@ func (s *Service) query(ctx context.Context, engine, sql string) ([][]string, er
 		env["FM_USER"] = user
 		script = `printf '%s' "$FM_SQL" | psql -v ON_ERROR_STOP=1 -U "$FM_USER" -d postgres -At -F "$(printf '\t')"`
 	case "mysql":
+		if err := s.Env.Locked("MYSQL_ROOT_PASSWORD"); err != nil {
+			return nil, err
+		}
 		env["MYSQL_PWD"] = s.Env.Get("MYSQL_ROOT_PASSWORD")
 		script = `printf '%s' "$FM_SQL" | mysql -uroot -N -B`
 	default:
+		if err := s.Env.Locked("MARIADB_ROOT_PASSWORD"); err != nil {
+			return nil, err
+		}
 		env["MYSQL_PWD"] = s.Env.Get("MARIADB_ROOT_PASSWORD")
 		script = `printf '%s' "$FM_SQL" | mariadb -uroot -N -B`
 	}

@@ -2,15 +2,15 @@ package password
 
 import (
 	"context"
-	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/leobsst/frankenmanager/internal/command/commandtest"
+	"github.com/leobsst/frankenmanager/internal/core/dbpasswords"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // fakeDB accepts one root password and records the commands.
@@ -38,7 +38,12 @@ func (d *fakeDB) Exec(_ context.Context, container string, cmd ...string) (int, 
 func newManager(t *testing.T, db *fakeDB) (*Manager, *commandtest.Log, *int) {
 	t.Helper()
 	log := &commandtest.Log{}
-	m := New(t.TempDir(), db, log)
+	s, err := store.Open(filepath.Join(t.TempDir(), "db.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	m := New(dbpasswords.Of(s), db, log)
 	sleeps := 0
 	m.Sleep = func(time.Duration) { sleeps++ }
 	return m, log, &sleeps
@@ -47,9 +52,10 @@ func newManager(t *testing.T, db *fakeDB) (*Manager, *commandtest.Log, *int) {
 func TestSyncFromHistory(t *testing.T) {
 	db := &fakeDB{password: "old"}
 	m, log, _ := newManager(t, db)
-	// Legacy MariaDB history, written by earlier releases
-	if err := os.WriteFile(filepath.Join(m.Dir, ".db_password_history"), []byte("older\nold\n\n"), 0o600); err != nil {
-		t.Fatal(err)
+	for _, p := range []string{"older", "old"} {
+		if err := m.History.Add("mariadb", p); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	ok, err := m.Sync(context.Background(), "mariadb", "franken_mariadb", "new")
@@ -68,17 +74,10 @@ func TestSyncFromHistory(t *testing.T) {
 	if !slices.Equal(db.calls, want) {
 		t.Errorf("calls =\n%s", strings.Join(db.calls, "\n"))
 	}
-	data, _ := os.ReadFile(filepath.Join(m.Dir, ".db_password_history_mariadb"))
-	if string(data) != "new\n" {
-		t.Errorf("history = %q", data)
-	}
-	if info, _ := os.Stat(filepath.Join(m.Dir, ".db_password_history_mariadb")); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 { // Windows keeps no Unix mode
-		t.Errorf("history mode %v", info.Mode())
-	}
 	if !slices.Equal(log.Lines, []string{"success: MariaDB password updated to match the configuration"}) {
 		t.Errorf("log = %v", log.Lines)
 	}
-	if got := m.History("mariadb"); !slices.Equal(got, []string{"new"}) {
+	if got, _ := m.History.Passwords("mariadb"); !slices.Equal(got, []string{"older", "old", "new"}) {
 		t.Errorf("history = %v", got)
 	}
 }
@@ -93,7 +92,7 @@ func TestSyncAlreadyInSyncAfterRetries(t *testing.T) {
 	if !slices.Equal(log.Lines, []string{"info: MySQL password already in sync"}) {
 		t.Errorf("log = %v", log.Lines)
 	}
-	if got := m.History("mysql"); !slices.Equal(got, []string{"pw"}) {
+	if got, _ := m.History.Passwords("mysql"); !slices.Equal(got, []string{"pw"}) {
 		t.Errorf("history = %v", got)
 	}
 }

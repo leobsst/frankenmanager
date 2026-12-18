@@ -12,7 +12,8 @@ import (
 
 type mapConfig map[string]string
 
-func (m mapConfig) Get(k string) string { return m[k] }
+func (m mapConfig) Get(k string) string    { return m[k] }
+func (m mapConfig) Locked(...string) error { return nil }
 
 type call struct {
 	env  map[string]string

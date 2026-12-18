@@ -129,6 +129,9 @@ func newS3InfoCmd(a *app) *cobra.Command {
 				a.log.Warning(i18n.T("S3 is disabled: run 'frankenmanager service enable s3' to use it."))
 				return nil
 			}
+			if err := e.Locked(s3.SecretKeyKey); err != nil {
+				return err
+			}
 			id, secret := e.Get(s3.AccessKeyKey), e.Get(s3.SecretKeyKey)
 			if id == "" || secret == "" {
 				a.log.Warning(i18n.T("No S3 credentials yet: they are generated on the next start."))
@@ -643,6 +646,9 @@ func (a *app) s3Runnable(ctx context.Context) (string, *env.Env, error) {
 	}
 	if !s3.Enabled(e) {
 		return "", nil, i18n.NewError("S3 is disabled: run 'frankenmanager service enable s3' to use it.")
+	}
+	if err := e.Locked(s3.AdminTokenKey, s3.SecretKeyKey); err != nil {
+		return "", nil, err
 	}
 	if !s3.NewGarage(e).Ready(ctx) {
 		return "", nil, i18n.NewError("The S3 server is not running: start it with 'frankenmanager start'.")

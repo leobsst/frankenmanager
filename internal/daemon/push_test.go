@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/vault/vaulttest"
 	"github.com/leobsst/frankenmanager/internal/core/webpush"
 )
 
@@ -120,5 +122,25 @@ func TestSubscribePushChecksTheEndpoint(t *testing.T) {
 	subs, err := st.PushSubscriptions()
 	if err != nil || len(subs) != 1 || subs[0].Endpoint != "https://fcm.googleapis.com/fcm/send/abc" {
 		t.Fatalf("subscriptions %v, %v", subs, err)
+	}
+}
+
+// A locked keychain does not replace the key the browsers subscribed with.
+func TestPushKeyLocked(t *testing.T) {
+	keys := vaulttest.Use(t)
+	s, st, _, _ := pushServer(t)
+	if _, err := s.pushKey(st); err != nil {
+		t.Fatal(err)
+	}
+	saved, _, _ := st.Setting(store.SettingPushKey)
+
+	s.push.key = nil
+	keys.Err = errors.New("keychain locked")
+	keys.Restart()
+	if _, err := s.pushKey(st); !errors.Is(err, keys.Err) {
+		t.Errorf("push key: %v", err)
+	}
+	if now, _, _ := st.Setting(store.SettingPushKey); now != saved {
+		t.Error("the push key changed")
 	}
 }

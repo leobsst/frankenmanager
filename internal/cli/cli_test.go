@@ -222,6 +222,12 @@ func (e *testEnv) daemonService(dataDir string) (*background.Service, error) {
 
 func (e *testEnv) run(args ...string) (code int, out, errOut string) {
 	e.t.Helper()
+	return e.runWith(Deps{}, args...)
+}
+
+// runWith is run with the ReadPassword of with.
+func (e *testEnv) runWith(with Deps, args ...string) (code int, out, errOut string) {
+	e.t.Helper()
 	var o, eo bytes.Buffer
 	deps := Deps{
 		Docker:  e.docker,
@@ -276,7 +282,8 @@ func (e *testEnv) run(args ...string) (code int, out, errOut string) {
 			return &alias.Installer{GOOS: "linux", BinDir: filepath.Join(e.root, "bin"), Target: "frankenmanager",
 				LookPath: func(string) (string, error) { return "", exec.ErrNotFound }}, nil
 		},
-		Stdin: strings.NewReader(e.stdin),
+		Stdin:        strings.NewReader(e.stdin),
+		ReadPassword: with.ReadPassword,
 		ServeCA: func(ctx context.Context, cert string, port int) error {
 			if e.serveCA == nil {
 				e.t.Error("unexpected CA server")

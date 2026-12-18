@@ -13,6 +13,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/compose"
 	"github.com/leobsst/frankenmanager/internal/core/dashboard"
 	"github.com/leobsst/frankenmanager/internal/core/dbadmin"
+	"github.com/leobsst/frankenmanager/internal/core/dbpasswords"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
 	"github.com/leobsst/frankenmanager/internal/core/env"
@@ -162,7 +163,7 @@ func (s *Service) SyncPasswords(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return password.New(s.Dir, s.Docker, s.Log).SyncAll(ctx, engines, passwords)
+	return password.New(dbpasswords.Of(s.Store), s.Docker, s.Log).SyncAll(ctx, engines, passwords)
 }
 
 // versionsOf returns the distinct PHP versions of domains, sorted.
@@ -351,6 +352,9 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 		return StartResult{}, i18n.NewError("The server is already running.")
 	}
 
+	if err := e.Locked(); err != nil {
+		return StartResult{}, err
+	}
 	engines := e.DBEngines()
 	for _, g := range []struct{ engine, key, name string }{
 		{"mariadb", "MARIADB_ROOT_PASSWORD", "MariaDB"},

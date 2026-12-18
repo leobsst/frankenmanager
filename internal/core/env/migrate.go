@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/vault"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -46,6 +47,13 @@ type Migration struct {
 	// Ignored is set when a .env file exists but the configuration was
 	// already migrated: it is not read.
 	Ignored bool
+	// Encrypted is set when this call encrypted secrets that were in clear;
+	// Leftovers are then the backups of the .env file, which hold them too.
+	Encrypted bool
+	Leftovers []string
+	// EncryptErr is why they could not be encrypted: they are still in
+	// clear, and work.
+	EncryptErr error
 }
 
 // Migrate imports the .env file of dataDir into the configuration, once:
@@ -111,14 +119,18 @@ func Migrate(dataDir string, b MigrationBackend) (Migration, error) {
 	return m, nil
 }
 
-// Open migrates the .env file of dataDir when needed, then loads the
-// configuration of its db.sqlite.
+// Open migrates the .env file of dataDir when needed, encrypts the secrets
+// still in clear, then loads the configuration of its db.sqlite.
 func Open(dataDir string) (*Env, Migration, error) {
-	b := store.ConfigDB{Path: filepath.Join(dataDir, "db.sqlite")}
+	b := database(dataDir)
 	m, err := Migrate(dataDir, b)
 	if err != nil {
 		return nil, m, err
 	}
+	if m.Encrypted, m.EncryptErr = protect(dataDir); m.Encrypted {
+		m.Leftovers = leftovers(dataDir)
+	}
 	e := New(b)
+	e.vault = vault.New(b)
 	return e, m, e.Load()
 }

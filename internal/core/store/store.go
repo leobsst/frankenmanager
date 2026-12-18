@@ -239,6 +239,14 @@ var schema = []string{
 		output TEXT NOT NULL DEFAULT ''
 	)`,
 	`CREATE INDEX IF NOT EXISTS cron_runs_task ON cron_runs (task_id, id)`,
+	// The root passwords the database servers had (see DBPassword), times in
+	// Unix seconds. Unknown to earlier releases, which keep them in files
+	`CREATE TABLE IF NOT EXISTS db_password_history (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		engine TEXT NOT NULL,
+		password TEXT NOT NULL,
+		added INTEGER NOT NULL
+	)`,
 	// The clones of the projects (see Clone). Unknown to earlier releases,
 	// which leave it alone
 	`CREATE TABLE IF NOT EXISTS clones (
@@ -255,7 +263,7 @@ var schema = []string{
 func Open(path string) (*Store, error) {
 	// busy_timeout: wait up to 5 s for another process (e.g. the DNS
 	// watcher) instead of failing at once
-	dsn := "file:" + filepath.ToSlash(path) + "?_pragma=busy_timeout(5000)"
+	dsn := "file:" + filepath.ToSlash(path) + "?_pragma=busy_timeout(5000)&_pragma=secure_delete(1)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, i18n.Errorf("open %s: %w", path, err)
@@ -267,8 +275,9 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, i18n.Errorf("open %s: %w", path, err)
 	}
-	// The configuration holds the stack's secrets in clear (database root
-	// passwords, S3 keys...): readable by the user only, journals included
+	// The configuration holds the secrets of the stack (database root
+	// passwords, S3 keys...), encrypted by package vault: readable by the user
+	// only all the same, journals included
 	for _, f := range []string{path, path + "-wal", path + "-shm", path + "-journal"} {
 		_ = os.Chmod(f, 0o600)
 	}
@@ -367,30 +376,30 @@ type ConfigDB struct{ Path string }
 // Config returns the values set by the user.
 func (c ConfigDB) Config() (map[string]string, error) {
 	var values map[string]string
-	return values, c.with(func(s *Store) (err error) { values, err = s.Config(); return err })
+	return values, c.With(func(s *Store) (err error) { values, err = s.Config(); return err })
 }
 
 // SetConfig stores values.
 func (c ConfigDB) SetConfig(values map[string]string) error {
-	return c.with(func(s *Store) error { return s.SetConfig(values) })
+	return c.With(func(s *Store) error { return s.SetConfig(values) })
 }
 
 // DeleteConfig removes values.
 func (c ConfigDB) DeleteConfig(keys ...string) error {
-	return c.with(func(s *Store) error { return s.DeleteConfig(keys...) })
+	return c.With(func(s *Store) error { return s.DeleteConfig(keys...) })
 }
 
 // Setting returns a stored setting and whether it exists.
 func (c ConfigDB) Setting(key string) (value string, ok bool, err error) {
-	return value, ok, c.with(func(s *Store) error { value, ok, err = s.Setting(key); return err })
+	return value, ok, c.With(func(s *Store) error { value, ok, err = s.Setting(key); return err })
 }
 
 // SetSetting stores a setting.
 func (c ConfigDB) SetSetting(key, value string) error {
-	return c.with(func(s *Store) error { return s.SetSetting(key, value) })
+	return c.With(func(s *Store) error { return s.SetSetting(key, value) })
 }
 
-func (c ConfigDB) with(fn func(*Store) error) error {
+func (c ConfigDB) With(fn func(*Store) error) error {
 	s, err := Open(c.Path)
 	if err != nil {
 		return err

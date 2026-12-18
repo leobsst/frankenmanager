@@ -214,6 +214,13 @@ func (a *app) reportMigration(m env.Migration) {
 		a.log.Warning(i18n.T("The .env file is no longer read: the configuration lives in db.sqlite. " +
 			"Use 'frankenmanager configuration set <name> <value>', then remove .env."))
 	}
+	if m.Encrypted {
+		a.log.Info(i18n.T("The passwords kept in db.sqlite are now encrypted (see 'frankenmanager encryption status')."))
+		a.reportLeftovers(m.Leftovers)
+	}
+	if m.EncryptErr != nil {
+		a.log.Warning(i18n.Tf("The passwords kept in db.sqlite could not be encrypted: %v", m.EncryptErr))
+	}
 }
 
 // openStore opens db.sqlite of dir.

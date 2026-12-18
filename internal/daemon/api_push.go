@@ -9,7 +9,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/vault"
 	"github.com/leobsst/frankenmanager/internal/core/webpush"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
@@ -57,7 +59,13 @@ func (s *Server) pushKey(st *store.Store) (*webpush.Key, error) {
 	if err != nil {
 		return nil, err
 	}
+	v := vault.New(st)
 	if ok {
+		// A new key would silence the browsers already subscribed: not for a
+		// keychain that is only locked
+		if saved, err = v.Open(env.PushKeyName, saved); err != nil {
+			return nil, err
+		}
 		if k, err := webpush.ParseKey(saved); err == nil {
 			s.push.key = k
 			return k, nil
@@ -71,6 +79,9 @@ func (s *Server) pushKey(st *store.Store) (*webpush.Key, error) {
 	}
 	m, err := k.Marshal()
 	if err != nil {
+		return nil, err
+	}
+	if m, err = v.Seal(env.PushKeyName, m); err != nil {
 		return nil, err
 	}
 	if err := st.SetSetting(store.SettingPushKey, m); err != nil {

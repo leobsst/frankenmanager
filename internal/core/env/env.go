@@ -14,6 +14,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
+	"github.com/leobsst/frankenmanager/internal/core/vault"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 	"github.com/leobsst/frankenmanager/internal/randstr"
 )
@@ -33,6 +34,8 @@ type Backend interface {
 type Env struct {
 	backend Backend
 	vars    map[string]string // set by the user
+	vault   *vault.Vault      // encrypts the secrets in backend, nil for none
+	locked  map[string]error  // the secrets that cannot be decrypted, and why
 }
 
 // New returns the configuration stored in backend; call Load to read it.
@@ -76,8 +79,13 @@ func (e *Env) Load() error {
 	if err != nil {
 		return err
 	}
-	vars := make(map[string]string, len(stored))
+	vars, locked := make(map[string]string, len(stored)), map[string]error{}
 	for key, value := range stored {
+		if value, err = e.vault.Open(configName(key), value); err != nil {
+			// What does not need it goes on (see Locked)
+			locked[key] = err
+			continue
+		}
 		if d, ok := Lookup(key); ok {
 			value = d.canonical(value)
 			if d.Check(value) != nil {
@@ -86,7 +94,19 @@ func (e *Env) Load() error {
 		}
 		vars[key] = value
 	}
-	e.vars = vars
+	e.vars, e.locked = vars, locked
+	return nil
+}
+
+// Locked returns why some secrets cannot be decrypted: those of keys, any
+// without keys. Get returns "" for them, which must not be taken for a
+// password not set yet.
+func (e *Env) Locked(keys ...string) error {
+	for key, err := range e.locked {
+		if len(keys) == 0 || slices.Contains(keys, key) {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -133,7 +153,7 @@ func (e *Env) Get(key string) string {
 // IsSet reports whether the user set key (as opposed to its default).
 func (e *Env) IsSet(key string) bool {
 	_, ok := e.vars[key]
-	return ok
+	return ok || e.locked[key] != nil
 }
 
 // Vars returns a copy of the values set by the user.
@@ -141,15 +161,29 @@ func (e *Env) Vars() map[string]string { return maps.Clone(e.vars) }
 
 // Require returns a value, or an error when it is missing or empty.
 func (e *Env) Require(key string) (string, error) {
+	if err := e.Locked(key); err != nil {
+		return "", err
+	}
 	if v := e.Get(key); v != "" {
 		return v, nil
 	}
 	return "", i18n.Errorf("Required configuration '%s' is not set (frankenmanager configuration set %s <value>)", key, key)
 }
 
-// Set stores a value.
+// Set stores a value, encrypted when it is a secret. A secret that cannot be
+// decrypted is not replaced: its server still has it.
 func (e *Env) Set(key, value string) error {
-	if err := e.backend.SetConfig(map[string]string{key: value}); err != nil {
+	if err := e.Locked(key); err != nil {
+		return err
+	}
+	stored := value
+	if d, ok := Lookup(key); ok && d.Encrypted() {
+		var err error
+		if stored, err = e.vault.Seal(configName(key), value); err != nil {
+			return err
+		}
+	}
+	if err := e.backend.SetConfig(map[string]string{key: stored}); err != nil {
 		return err
 	}
 	e.vars[key] = value
@@ -163,6 +197,7 @@ func (e *Env) Reset(key string) error {
 		return err
 	}
 	delete(e.vars, key)
+	delete(e.locked, key)
 	return nil
 }
 
@@ -318,6 +353,9 @@ func (e *Env) CertsDir(projectDir string) string {
 
 // ComposeEnvVars returns every variable the generated compose file expects.
 func (e *Env) ComposeEnvVars(projectDir, customPath string, dbEngines []string) (map[string]string, error) {
+	if err := e.Locked(); err != nil {
+		return nil, err
+	}
 	// localhost prefixes the development port bindings; bind is the address
 	// the services listen on in production (host network)
 	localhost, bind := "127.0.0.1:", "127.0.0.1"

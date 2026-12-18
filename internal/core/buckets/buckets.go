@@ -28,6 +28,9 @@ func Open(ctx context.Context, e *env.Env) (*s3.Garage, error) {
 	if !s3.Enabled(e) {
 		return nil, ErrDisabled
 	}
+	if err := e.Locked(s3.AdminTokenKey, s3.SecretKeyKey); err != nil {
+		return nil, err
+	}
 	g := s3.NewGarage(e)
 	if !g.Ready(ctx) {
 		return nil, ErrNotRunning

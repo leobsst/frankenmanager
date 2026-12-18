@@ -168,6 +168,9 @@ func (a *app) configGet(name string) error {
 	if err != nil {
 		return err
 	}
+	if err := e.Locked(d.Key); err != nil {
+		return err
+	}
 	fmt.Fprintln(a.out, e.Get(d.Key))
 	return nil
 }
