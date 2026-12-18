@@ -1,5 +1,5 @@
 // Package domains manages the hosts of a running server: PHP domains,
-// proxy hosts, static hosts and their alternate hosts (aliases). It reports
+// Node.js apps, proxy hosts, static hosts and their alternate hosts (aliases). It reports
 // its progress as events and returns what it did: the CLI prints the
 // summary, a daemon can send it to the dashboard.
 package domains
@@ -81,7 +81,7 @@ func (s *Service) startVersion(ctx context.Context, phpVersion string, active []
 	if !slices.Contains(versions, phpVersion) {
 		versions = append(slices.Clone(active), phpVersion)
 	}
-	return stack.ComposeUp(ctx, s.Docker, s.Env, versions, customPath)
+	return stack.ComposeUp(ctx, s.Docker, s.Env, s.Store, versions, customPath)
 }
 
 // restartVersion restarts the container of a PHP version.
@@ -482,7 +482,7 @@ func (s *Service) serveStatics(ctx context.Context, statics []store.StaticHost, 
 		if !mounted {
 			// The reverse proxy is recreated with the static mounts
 			s.Log.Step(i18n.T("Mounting the static sites in the reverse proxy..."))
-			if err := stack.ComposeUp(ctx, s.Docker, s.Env, active, customPath); err != nil {
+			if err := stack.ComposeUp(ctx, s.Docker, s.Env, s.Store, active, customPath); err != nil {
 				return err
 			}
 		}
@@ -504,7 +504,7 @@ type AliasResult struct {
 	Aliases []string `json:"aliases"` // empty when nothing was done
 	Target  string   `json:"target"`
 	// Serves is what the aliases forward to: "PHP 8.4" for a domain,
-	// "proxy <upstream>" for a proxy host
+	// "Node.js 24" for an app, "proxy <upstream>" for another proxy host
 	Serves string `json:"serves"`
 }
 
@@ -541,6 +541,11 @@ func (s *Service) AddAlias(ctx context.Context, target string, aliases []string,
 		return AliasResult{}, err
 	} else if ok {
 		serves = "proxy " + upstream
+		if app, isNode, err := s.Store.NodeApp(target); err != nil {
+			return AliasResult{}, err
+		} else if isNode {
+			serves = "Node.js " + app.Version
+		}
 	} else {
 		return AliasResult{}, &validate.Error{Msg: i18n.Tf("Domain '%s' is not configured. Add it first with 'add-host'.", target)}
 	}

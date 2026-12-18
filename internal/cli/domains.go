@@ -60,6 +60,8 @@ func newAddHostCmd(a *app) *cobra.Command {
 	var forceSSL, noWebsocket bool
 	var php string
 	var static staticOptions
+	var isNode bool
+	var app domains.NodeInput
 	cmd := &cobra.Command{
 		Use:   "add-host DOMAINS [TARGET]",
 		Short: i18n.T("Add new host(s) to the running server."),
@@ -74,12 +76,19 @@ container of their own.
 
 --root sets the directory served, relative to the project path: its first
 directory (the project) must exist. Default: <domain without TLD>/public
-for PHP, <domain without TLD> for a static host.
+for PHP, <domain without TLD> for a static host or a Node.js app.
 
 With --static, the domain(s) are static hosts (HTML site, built front-end
 app): the reverse proxy serves their files itself, with no PHP container.
 Add --spa for a single-page app, whose unknown paths fall back to
 /index.html.
+
+With --node, the domain is served by a Node.js project (Nuxt, Next.js,
+Vite, Express...), started in a container of its own and restarted when it
+stops. Its version is the one the project asks (.nvmrc, .node-version,
+package.json), otherwise DEFAULT_NODE_VERSION; its command is the dev script
+of package.json, otherwise start (start only in production). The app must
+listen on 127.0.0.1, on the port of the PORT variable.
 
 Examples:
     frankenmanager add-host "newapp.test"
@@ -90,7 +99,9 @@ Examples:
     frankenmanager add-host "domain.test" 127.0.0.1:8006
     frankenmanager add-host "app.test" 127.0.0.1:3000 --no-websocket
     frankenmanager add-host "site.test" --static
-    frankenmanager add-host "front.test" --static --root front/dist --spa`),
+    frankenmanager add-host "front.test" --static --root front/dist --spa
+    frankenmanager add-host "nuxt.test" --node
+    frankenmanager add-host "api.test" --node --root monorepo/api --node-version 22 --command "node server.js"`),
 		Args: rangeArgs(1, "DOMAINS", "TARGET"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			target, proxy := "", len(args) == 2
@@ -98,7 +109,7 @@ Examples:
 				target = args[1]
 			}
 			f := cmd.Flags()
-			for _, name := range []string{"static", "root"} {
+			for _, name := range []string{"static", "root", "node"} {
 				if f.Changed(name) && proxy {
 					return usageError{i18n.Errorf("Option '%s' cannot be used with a target.", "--"+name)}
 				}
@@ -109,10 +120,24 @@ Examples:
 			if f.Changed("spa") && !static.enabled {
 				return usageError{i18n.Errorf("Option '%s' requires '%s'.", "--spa", "--static")}
 			}
+			for _, name := range []string{"node-version", "command", "port"} {
+				if f.Changed(name) && !isNode {
+					return usageError{i18n.Errorf("Option '%s' requires '%s'.", "--"+name, "--node")}
+				}
+			}
+			for _, name := range []string{"static", "php"} {
+				if isNode && f.Changed(name) {
+					return usageError{i18n.Errorf("Option '%s' cannot be used with '%s'.", "--"+name, "--node")}
+				}
+			}
 			if static.root != "" {
 				if err := validate.Root(static.root); err != nil {
 					return err
 				}
+			}
+			if isNode {
+				app.Directory = static.root
+				return a.addNodeApp(cmd.Context(), strings.Fields(args[0]), app, forceSSL)
 			}
 			if static.enabled {
 				return a.addStaticHosts(cmd.Context(), strings.Fields(args[0]), static, forceSSL)
@@ -126,6 +151,8 @@ Examples:
 	f.BoolVar(&static.enabled, "static", false, i18n.T("Serve the domain(s) as static files (HTML), without PHP"))
 	f.StringVar(&static.root, "root", "", i18n.T("Directory served, relative to the project path; its first directory must exist"))
 	f.BoolVar(&noWebsocket, "no-websocket", false, i18n.T("Refuse the WebSocket connections of the proxy host(s) (allowed by default)"))
+	f.BoolVar(&isNode, "node", false, i18n.T("Serve the domain with a Node.js project, started in its own container"))
+	nodeFlags(f, &app)
 	f.BoolVar(&static.spa, "spa", false, i18n.T("Single-page app: unknown paths of a static host fall back to /index.html"))
 	return cmd
 }
@@ -149,6 +176,8 @@ type addHostRequest struct {
 	Target  string   `json:"target,omitempty"`
 	Static  bool     `json:"static,omitempty"`
 	SPA     bool     `json:"spa,omitempty"`
+	// Node makes the domain a Node.js app
+	Node *domains.NodeInput `json:"node,omitempty"`
 	// Websocket is false to refuse the WebSocket connections of proxy hosts
 	Websocket *bool `json:"websocket,omitempty"`
 	ForceSSL  bool  `json:"force_ssl,omitempty"`

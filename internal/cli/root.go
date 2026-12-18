@@ -76,7 +76,7 @@ func NewRootCmd(out, errOut io.Writer, deps Deps) *cobra.Command {
 	root.PersistentFlags().Bool("verbose", false, i18n.T("Show the logs of the Docker image builds"))
 
 	root.AddCommand(newStartCmd(a), newStopCmd(a), newRestartCmd(a),
-		newAddHostCmd(a), newAddAliasCmd(a), newRemoveHostCmd(a), newRestoreHostCmd(a), newSwitchPHPCmd(a),
+		newAddHostCmd(a), newAddAliasCmd(a), newRemoveHostCmd(a), newRestoreHostCmd(a), newSwitchPHPCmd(a), newSetNodeCmd(a),
 		newExecCmd(a), newListCmd(a), newDNSClientsCmd(a), newStatusCmd(a), newTrustCACmd(a), newSetupCmd(a), newResetCmd(a), newUpdateCmd(a),
 		newConfigurationCmd(a), newCertificateCmd(a), newServiceCmd(a), newS3Cmd(a), newWorkerCmd(a), newCronCmd(a), newDaemonCmd(a), newDashboardCmd(a), newCompletionCmd(a))
 

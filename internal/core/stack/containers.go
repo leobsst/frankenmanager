@@ -5,8 +5,6 @@ import (
 	"slices"
 
 	"github.com/leobsst/frankenmanager/internal/core/docker"
-	"github.com/leobsst/frankenmanager/internal/core/s3"
-	"github.com/leobsst/frankenmanager/internal/core/soketi"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
 
@@ -19,16 +17,11 @@ type Container struct {
 
 // containerNames returns the containers the configuration runs.
 func (s *Service) containerNames() ([]string, error) {
-	active, err := s.Store.ActivePHPVersions()
+	c, err := Containers(s.Env, s.Store)
 	if err != nil {
 		return nil, err
 	}
-	e := s.Env
-	return docker.AllContainers(docker.Containers{
-		PHPVersions: active, DBEngines: e.DBEngines(), Production: e.IsProduction(),
-		PHPMyAdmin: e.PHPMyAdminEnabled(), PGAdmin: e.PGAdminEnabled(),
-		Redis: e.RedisEnabled(), Websocket: soketi.Enabled(e), S3: s3.Enabled(e),
-	}), nil
+	return docker.AllContainers(c), nil
 }
 
 // Containers returns the containers of the stack with their state.

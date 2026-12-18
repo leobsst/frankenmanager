@@ -421,8 +421,13 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 	if err != nil {
 		return StartResult{}, err
 	}
-	// The project path is only needed by PHP containers and static hosts
-	if len(merged) > 0 || len(statics) > 0 {
+	nodeApps, err := st.NodeApps()
+	if err != nil {
+		return StartResult{}, err
+	}
+	// The project path is only needed by PHP containers, static hosts and
+	// Node.js apps
+	if len(merged) > 0 || len(statics) > 0 || len(nodeApps) > 0 {
 		if customPath == "" {
 			err := i18n.NewError("No project path specified and DEFAULT_PROJECT_PATH is not set " +
 				"(frankenmanager configuration set DEFAULT_PROJECT_PATH <path>)")
@@ -572,12 +577,15 @@ func (s *Service) Start(ctx context.Context, o StartOptions) (StartResult, error
 	if err := BuildImages(ctx, d, e, s.Log, customPath, versions, o.Build); err != nil {
 		return fail(err)
 	}
+	if err := BuildNodeImages(ctx, d, st, o.Build); err != nil {
+		return fail(err)
+	}
 	// Leftovers of an interrupted start: best effort, up reports the failures
 	_ = ComposeDown(ctx, d, e, st)
 	if listen != "" {
 		RemoveLegacyDNS(ctx, d)
 	}
-	if err := ComposeUp(ctx, d, e, versions, customPath); err != nil {
+	if err := ComposeUp(ctx, d, e, st, versions, customPath); err != nil {
 		return fail(err)
 	}
 	if err := s.SyncPasswords(ctx); err != nil {
@@ -744,8 +752,12 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 
 	engines := e.DBEngines()
 	redis, websocket, dnsOn := e.RedisEnabled(), soketi.Enabled(e), dns.Enabled(e)
+	containers, err := Containers(e, st)
+	if err != nil {
+		return err
+	}
 
-	if build && len(active) > 0 {
+	if build && len(active)+len(containers.Nodes) > 0 {
 		customPath, err := ProjectPath(e, st)
 		if err != nil {
 			return err
@@ -759,12 +771,15 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 		if err := workers.Sync(s.Dir, customPath, e, st); err != nil {
 			return err
 		}
-		// Recreate the PHP containers on the new images
-		if err := ComposeUp(ctx, d, e, active, customPath); err != nil {
+		if err := BuildNodeImages(ctx, d, st, true); err != nil {
+			return err
+		}
+		// Recreate the containers on the new images
+		if err := ComposeUp(ctx, d, e, st, active, customPath); err != nil {
 			return err
 		}
 	} else if build {
-		s.Log.Info(i18n.T("No PHP domain registered: no image to build."))
+		s.Log.Info(i18n.T("No PHP domain nor Node.js app registered: no image to build."))
 	}
 
 	if all || has("dns") {
@@ -781,11 +796,7 @@ func (s *Service) Restart(ctx context.Context, targets []string, forceSSL, build
 	}
 
 	if all {
-		d.RestartAll(ctx, docker.Containers{
-			PHPVersions: active, DBEngines: engines, Production: e.IsProduction(),
-			PHPMyAdmin: e.PHPMyAdminEnabled(), PGAdmin: e.PGAdminEnabled(),
-			Redis: redis, Websocket: websocket, S3: s3.Enabled(e),
-		})
+		d.RestartAll(ctx, containers)
 	} else {
 		for _, t := range targets {
 			switch {

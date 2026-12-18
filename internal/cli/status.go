@@ -11,7 +11,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/dnsclients"
 	"github.com/leobsst/frankenmanager/internal/core/dnswatcher"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
-	"github.com/leobsst/frankenmanager/internal/core/phpversions"
+	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 	"github.com/leobsst/frankenmanager/internal/ui"
 )
@@ -132,21 +132,12 @@ func (a *app) status(ctx context.Context) (err error) {
 		}
 		t.Rows = append(t.Rows, []string{name, state, health})
 	}
-	for _, v := range active {
-		row(phpversions.ContainerName(v))
+	containers, err := stack.Containers(e, s)
+	if err != nil {
+		return err
 	}
-	for _, name := range docker.AllContainers(docker.Containers{
-		DBEngines:  e.DBEngines(),
-		Production: e.IsProduction(),
-		PHPMyAdmin: e.PHPMyAdminEnabled(),
-		PGAdmin:    e.PGAdminEnabled(),
-		Redis:      e.RedisEnabled(),
-		Websocket:  e.SoketiEnabled(),
-		S3:         e.S3Enabled(),
-	}) {
-		if !strings.HasPrefix(name, "frankenphp-") {
-			row(name)
-		}
+	for _, name := range docker.AllContainers(containers) {
+		row(name)
 	}
 	c.PrintTable(t)
 	c.Println()

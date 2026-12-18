@@ -4,20 +4,23 @@
 // the one written by earlier releases: 2-space indentation, no name:, no
 // version:, no named volumes. Services come in this order: databases (with
 // pgAdmin after PostgreSQL), phpMyAdmin, Redis, Soketi, S3, the reverse proxy,
-// then one FrankenPHP container per PHP version. The LAN DNS server is not
-// a container (see embeddns).
+// then one FrankenPHP container per PHP version and one container per Node.js
+// app. The LAN DNS server is not a container (see embeddns).
 package compose
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/leobsst/frankenmanager/internal/core/node"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/soketi"
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 const (
@@ -115,6 +118,13 @@ type Options struct {
 	// StaticSites makes the reverse proxy serve the static hosts: it
 	// mounts their site files and, read-only, the projects root
 	StaticSites bool
+	// NodeApps run in a container each
+	NodeApps []store.NodeApp
+	// RootCA tells that <CADDY_DIR>/certs/rootCA.pem exists: the authority
+	// of the local certificates, which the Node.js apps trust
+	RootCA bool
+	// NPMConfig is the .npmrc of the user the apps read, "" for none
+	NPMConfig string
 	// Workers mounts the supervisord configuration of the workers in the
 	// PHP containers (see workers)
 	Workers bool
@@ -168,6 +178,9 @@ func Build(o Options) string {
 	lines = append(lines, caddyService(versions, o.Production, o.StaticSites)...)
 	for _, v := range versions {
 		lines = append(lines, phpService(v, o)...)
+	}
+	for _, app := range o.NodeApps {
+		lines = append(lines, nodeService(app, o)...)
 	}
 	if !o.Production {
 		lines = append(lines,
@@ -612,6 +625,64 @@ func phpService(version string, o Options) []string {
 	if len(deps) > 0 {
 		lines = append(lines, "    depends_on:")
 		lines = append(lines, deps...)
+	}
+	return append(lines, "")
+}
+
+// quoted returns a value typed by the user as a YAML string that compose
+// leaves as it is. JSON strings are YAML ones.
+func quoted(s string) string {
+	out, _ := json.Marshal(strings.ReplaceAll(s, "$", "$$")) // a string never fails
+	return string(out)
+}
+
+// nodeService is the container of a Node.js app, on the host network: it
+// listens on 127.0.0.1, where only the reverse proxy reaches it, and reaches
+// the databases and the other sites as the PHP containers do.
+func nodeService(app store.NodeApp, o Options) []string {
+	home := "./" + node.CachePath
+	if o.Production {
+		home = "${PWD}/" + node.CachePath
+	}
+	lines := []string{
+		"  " + node.ContainerName(app.Domain) + ":",
+		"    container_name: " + node.ContainerName(app.Domain),
+		"    image: " + node.ImageName(app.Version),
+		"    command: " + node.StartScript,
+		"    restart: always",
+		"    network_mode: host",
+		// Node.js, as the first process, would ignore the stop signal
+		"    init: true",
+		"    user: ${UID}:${GID}",
+		"    cap_drop:",
+		"      - ALL",
+		"    security_opt:",
+		"      - no-new-privileges:true",
+		"    environment:",
+		"      FRANKEN_ROOT: /${CUSTOM_PATH}",
+		"      FRANKEN_DIRECTORY: " + quoted(app.Directory),
+		"      FRANKEN_COMMAND: " + quoted(app.Command),
+		"      PORT: '" + strconv.Itoa(app.Port) + "'",
+		"      HOST: 127.0.0.1",
+		"      HOSTNAME: 127.0.0.1",
+		// Vite refuses the host names it does not know
+		"      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: " + app.Domain,
+		// The signals reach every process of the command, not its shell alone
+		"      TINI_KILL_PROCESS_GROUP: '1'",
+	}
+	if o.RootCA {
+		lines = append(lines, "      NODE_EXTRA_CA_CERTS: "+node.RootCA)
+	}
+	lines = append(lines,
+		"    volumes:",
+		"      - ${CUSTOM_PATH}:/${CUSTOM_PATH}",
+		"      - "+home+":"+node.Home,
+	)
+	if o.RootCA {
+		lines = append(lines, "      - "+dir("CADDY_DIR", "caddy", o.Production)+"/certs/rootCA.pem:"+node.RootCA+":ro")
+	}
+	if o.NPMConfig != "" {
+		lines = append(lines, "      - "+quoted(o.NPMConfig+":"+node.Home+"/.npmrc:ro"))
 	}
 	return append(lines, "")
 }

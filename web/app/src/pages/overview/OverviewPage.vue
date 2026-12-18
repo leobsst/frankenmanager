@@ -43,6 +43,7 @@ const dbs = computed(() => state.containers.filter((c) => c.kind === 'mariadb' |
 const typeItems = computed(() => [
   { label: t('overview.types.all'), value: 'all' },
   { label: t('overview.types.php'), value: 'php' },
+  ...(count('node') ? [{ label: t('overview.types.node'), value: 'node' }] : []),
   { label: t('overview.types.static'), value: 'static' },
   { label: t('overview.types.proxy'), value: 'proxy' },
   { label: t('overview.types.alias'), value: 'alias' },
@@ -60,9 +61,10 @@ const columns = computed<TableColumn<Domain>[]>(() => [
 const plural = (key: string, n: number) => t(key, { n: formatNumber(n) }, n)
 
 const domainCount = computed(() => plural('overview.domainCount', active.value.length))
-/** Breakdown of the local domains by kind; static hosts and aliases only when there are some. */
+/** Breakdown of the local domains by kind; Node.js apps, static hosts and aliases only when there are some. */
 const domainBreakdown = computed(() => [
   plural('overview.stats.phpProjects', count('php')),
+  ...(count('node') ? [plural('overview.stats.nodeApps', count('node'))] : []),
   ...(count('static') ? [plural('overview.stats.staticSites', count('static'))] : []),
   plural('overview.stats.proxies', count('proxy')),
   ...(count('alias') ? [plural('overview.stats.aliases', count('alias'))] : []),

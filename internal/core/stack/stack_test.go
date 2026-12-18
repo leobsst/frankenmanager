@@ -40,14 +40,18 @@ type memLog struct{ lines []string }
 func (l *memLog) Info(msg string)    { l.lines = append(l.lines, "info: "+msg) }
 func (l *memLog) Warning(msg string) { l.lines = append(l.lines, "warning: "+msg) }
 
-func TestProjectPath(t *testing.T) {
-	dir := t.TempDir()
-	s, err := store.Open(filepath.Join(dir, "db.sqlite"))
+func newStore(t *testing.T) *store.Store {
+	t.Helper()
+	s, err := store.Open(filepath.Join(t.TempDir(), "db.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = s.Close() })
+	return s
+}
 
+func TestProjectPath(t *testing.T) {
+	s := newStore(t)
 	for _, tc := range []struct{ env, setting, want string }{
 		{"DEFAULT_PROJECT_PATH=\n", "", ""},
 		{"DEFAULT_PROJECT_PATH=/default\n", "", "/default"},
@@ -84,7 +88,7 @@ func TestComposeUpWritesFileThenStarts(t *testing.T) {
 	r := &fakeRunner{}
 	d := &docker.Manager{Dir: dir, Runner: r, Log: &memLog{}}
 
-	if err := ComposeUp(context.Background(), d, e, []string{"8.3"}, "/Users/me/Sites"); err != nil {
+	if err := ComposeUp(context.Background(), d, e, newStore(t), []string{"8.3"}, "/Users/me/Sites"); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, compose.FileName))
@@ -106,7 +110,7 @@ func TestComposeUpMissingUID(t *testing.T) {
 	dir := t.TempDir()
 	r := &fakeRunner{}
 	d := &docker.Manager{Dir: dir, Runner: r, Log: &memLog{}}
-	if err := ComposeUp(context.Background(), d, newEnv(""), nil, ""); err == nil || len(r.args) != 0 {
+	if err := ComposeUp(context.Background(), d, newEnv(""), newStore(t), nil, ""); err == nil || len(r.args) != 0 {
 		t.Errorf("err=%v calls=%v", err, r.args)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
 	"github.com/leobsst/frankenmanager/internal/core/mail"
+	"github.com/leobsst/frankenmanager/internal/core/node"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/resources"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
@@ -42,7 +43,7 @@ func (s *Service) stopVersions(ctx context.Context, orphaned, remaining []string
 	if len(orphaned) == 0 {
 		return nil
 	}
-	return stack.GenerateCompose(s.Dir, s.Env, remaining)
+	return stack.GenerateCompose(s.Dir, s.Env, s.Store, remaining)
 }
 
 // RemoveResult is what Remove did.
@@ -90,6 +91,10 @@ func (s *Service) Remove(ctx context.Context, names []string) (RemoveResult, err
 		isProxy[p.Domain] = true
 	}
 	staticList, err := s.Store.StaticHostNames()
+	if err != nil {
+		return RemoveResult{}, err
+	}
+	apps, err := s.Store.NodeApps()
 	if err != nil {
 		return RemoveResult{}, err
 	}
@@ -181,6 +186,16 @@ func (s *Service) Remove(ctx context.Context, names []string) (RemoveResult, err
 		if err := s.Store.RemoveProxies(proxies); err != nil {
 			return err
 		}
+		stopped := false
+		for _, app := range apps {
+			if slices.Contains(proxies, app.Domain) {
+				name := node.ContainerName(app.Domain)
+				s.Log.Step(i18n.Tf("Stopping %s...", name))
+				// Forced: an app that restarts over and over has no process to stop
+				s.Docker.RemoveContainer(ctx, name)
+				stopped = true
+			}
+		}
 		for _, p := range proxies {
 			removeEntry(p)
 		}
@@ -218,8 +233,8 @@ func (s *Service) Remove(ctx context.Context, names []string) (RemoveResult, err
 				s.restartVersion(ctx, v)
 			}
 		}
-		if len(orphaned) > 0 {
-			if err := stack.GenerateCompose(s.Dir, s.Env, after); err != nil {
+		if len(orphaned) > 0 || stopped {
+			if err := stack.GenerateCompose(s.Dir, s.Env, s.Store, after); err != nil {
 				return err
 			}
 		}

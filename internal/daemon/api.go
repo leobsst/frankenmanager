@@ -17,6 +17,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
 	"github.com/leobsst/frankenmanager/internal/core/mail"
+	"github.com/leobsst/frankenmanager/internal/core/node"
 	"github.com/leobsst/frankenmanager/internal/core/settings"
 	"github.com/leobsst/frankenmanager/internal/core/stack"
 	"github.com/leobsst/frankenmanager/internal/core/store"
@@ -118,6 +119,7 @@ func (s *Server) routeTable() []route {
 		{"PUT /api/v1/access/certificate", s.setAccessCertificate},
 		{"POST /api/v1/hosts/{name}/aliases", s.addAliases},
 		{"PUT /api/v1/hosts/{name}/php", s.switchPHP},
+		{"PUT /api/v1/hosts/{name}/node", s.updateNode},
 		{"PUT /api/v1/hosts/{name}/websocket", s.setWebsocket},
 		{"GET /api/v1/hosts/{name}/caddyfile", s.siteFile},
 		{"PUT /api/v1/hosts/{name}/caddyfile", s.saveSite},
@@ -364,14 +366,26 @@ func (s *Server) stopDaemon(w http.ResponseWriter, _ *http.Request) {
 // Host is a registered host.
 type Host struct {
 	Name string `json:"name"`
-	// Kind is php, proxy, static or alias
+	// Kind is php, node, proxy, static or alias
 	Kind   string `json:"kind"`
 	PHP    string `json:"php,omitempty"`
-	Target string `json:"target,omitempty"` // upstream of a proxy, target of an alias
+	Target string `json:"target,omitempty"` // upstream of a proxy or Node.js app, target of an alias
 	Root   string `json:"root,omitempty"`   // static host
 	SPA    bool   `json:"spa,omitempty"`
-	// Websocket tells whether a proxy host forwards WebSocket connections
+	// Websocket tells whether a proxy host or Node.js app gets the WebSocket
+	// connections
 	Websocket *bool `json:"websocket,omitempty"`
+	// Node is how a Node.js app runs
+	Node *NodeHost `json:"node,omitempty"`
+}
+
+// NodeHost is how the Node.js app of a host runs.
+type NodeHost struct {
+	Directory string `json:"directory"` // relative to the projects root
+	Version   string `json:"version"`
+	Command   string `json:"command"`
+	Port      int    `json:"port"`
+	Container string `json:"container"`
 }
 
 // Service is the state of an optional service.
@@ -404,8 +418,18 @@ func hostsOf(st *store.Store) ([]Host, error) {
 	if err != nil {
 		return nil, err
 	}
+	apps, err := st.NodeApps()
+	if err != nil {
+		return nil, err
+	}
 	for _, p := range proxies {
-		hosts = append(hosts, Host{Name: p.Domain, Kind: "proxy", Target: p.Target, Websocket: new(!p.NoWebsocket)})
+		h := Host{Name: p.Domain, Kind: "proxy", Target: p.Target, Websocket: new(!p.NoWebsocket)}
+		if i := slices.IndexFunc(apps, func(a store.NodeApp) bool { return a.Domain == p.Domain }); i >= 0 {
+			a := apps[i]
+			h.Kind, h.Node = "node", &NodeHost{Directory: a.Directory, Version: a.Version, Command: a.Command,
+				Port: a.Port, Container: node.ContainerName(a.Domain)}
+		}
+		hosts = append(hosts, h)
 	}
 	statics, err := st.StaticHosts()
 	if err != nil {
@@ -574,7 +598,10 @@ type addHostsRequest struct {
 	Websocket *bool `json:"websocket"`
 	Static    bool  `json:"static"`
 	SPA       bool  `json:"spa"`
-	ForceSSL  bool  `json:"force_ssl"`
+	// Node makes the host a Node.js app, its empty fields read from the
+	// project
+	Node     *domains.NodeInput `json:"node"`
+	ForceSSL bool               `json:"force_ssl"`
 }
 
 func (s *Server) addHosts(w http.ResponseWriter, r *http.Request) {
@@ -585,6 +612,12 @@ func (s *Server) addHosts(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(req.Domains) == 0:
 		writeError(w, http.StatusBadRequest, i18n.Tf("Missing field '%s'.", "domains"))
+		return
+	case req.Node != nil && (req.Target != "" || req.Static || req.Root != "" || req.PHP != ""):
+		writeError(w, http.StatusBadRequest, i18n.T("A Node.js app has no target, root nor PHP version, and is not static."))
+		return
+	case req.Node != nil && len(req.Domains) != 1:
+		writeError(w, http.StatusBadRequest, i18n.T("A Node.js app has one domain: give it others as alternate hosts."))
 		return
 	case req.Target != "" && (req.Static || req.Root != ""):
 		writeError(w, http.StatusBadRequest, i18n.T("A proxy host has no root and is not static."))
@@ -602,6 +635,8 @@ func (s *Server) addHosts(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		switch {
+		case req.Node != nil:
+			return svc.AddNode(ctx, req.Domains[0], *req.Node, req.ForceSSL)
 		case req.Target != "":
 			return svc.AddProxyWebsocket(ctx, req.Domains, req.Target, req.Websocket == nil || *req.Websocket, req.ForceSSL)
 		case req.Static:
@@ -684,6 +719,22 @@ func (s *Server) switchPHP(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		return svc.SwitchPHP(ctx, domain, php)
+	})
+}
+
+// updateNode changes how a Node.js app runs.
+func (s *Server) updateNode(w http.ResponseWriter, r *http.Request) {
+	var req domains.NodeInput
+	if !readJSON(w, r, &req) {
+		return
+	}
+	domain := r.PathValue("name")
+	s.submit(w, r, "hosts.node", func(ctx context.Context, ws *Workspace) (any, error) {
+		svc, err := running(ctx, ws, errNotRunning)
+		if err != nil {
+			return nil, err
+		}
+		return svc.UpdateNode(ctx, domain, req)
 	})
 }
 

@@ -13,7 +13,7 @@ import SideForm from '../../components/shared/SideForm.vue'
 import InfoBanner from '../../components/shared/InfoBanner.vue'
 import StopStackModal from '../../components/containers/StopStackModal.vue'
 import DockerAlert from '../../components/containers/DockerAlert.vue'
-import { DEPRECATED_PHP, SERVICES, SERVICE_CONTAINERS, actions, active, isServiceBusy, running, serviceEnabled, state, toast, type Container, type ServiceName } from '../../composables/useFm'
+import { DEPRECATED_PHP, SERVICES, SERVICE_CONTAINERS, actions, active, isServiceBusy, running, serviceEnabled, state, toast, type Container, type ContainerKind, type ServiceName } from '../../composables/useFm'
 import { formatMegabytes, formatNumber, formatPercent } from '../../i18n'
 import { useI18n } from 'vue-i18n'
 
@@ -38,7 +38,7 @@ const selected = computed(() => state.containers.find((c) => c.id === target.val
 watch(selected, (c) => { target.value = c.id })
 watch(() => selected.value.status, (s) => { action.value = s === 'stopped' ? 'start' : action.value === 'start' ? 'restart' : action.value }, { immediate: true })
 
-const kindLabel = (c: Container) => (c.kind === 'php' ? `FrankenPHP ${c.php}` : c.label)
+const kindLabel = (c: Container) => (c.kind === 'php' ? `FrankenPHP ${c.php}` : c.kind === 'node' ? `Node.js · ${c.label}` : c.label)
 const fmtCpu = (c: Container) => (c.cpu < 1 ? t('containers.cpuUnderOne', { value: formatPercent(1) }) : formatPercent(Math.round(c.cpu)))
 const targetItems = computed(() => state.containers.map((c) => ({ label: c.status === 'stopped' ? t('containers.form.stoppedTarget', { name: kindLabel(c) }) : kindLabel(c), value: c.id })))
 const actionItems = computed(() => (selected.value.status === 'stopped'
@@ -59,11 +59,13 @@ const stats = computed(() => [
     sub: state.memTotalGo ? t('containers.stats.outOf', { total: t('units.gb', { n: formatNumber(state.memTotalGo) }) }) : t('containers.stats.onMachine'),
   },
 ])
+/** Its image is built on this machine: `--build` applies to it. */
+const rebuildable = (c: { kind: ContainerKind }) => c.kind === 'php' || c.kind === 'node'
 const phpImages = computed(() => state.containers.filter((c) => c.kind === 'php'))
 
 function run() {
-  // The rebuild only applies to a PHP container: the choice stays set when the target changes.
-  const build = rebuild.value && action.value !== 'stop' && selected.value.kind === 'php' && state.stack === 'running'
+  // The rebuild only applies to a PHP or Node.js container: the choice stays set when the target changes.
+  const build = rebuild.value && action.value !== 'stop' && rebuildable(selected.value) && state.stack === 'running'
   actions.restartContainer(target.value, { rebuild: build, action: action.value })
   if (details.value) toast('info', t('containers.toast.title'), t('containers.toast.sent', { name: target.value }))
 }
@@ -76,7 +78,7 @@ function menuFor(c: Container): DropdownMenuItem[][] {
       c.status === 'stopped'
         ? { label: t('containers.actions.start'), icon: 'i-lucide-play', disabled: off, onSelect: () => actions.restartContainer(c.id, { action: 'start' }) }
         : { label: t('containers.actions.restart'), icon: 'i-lucide-rotate-cw', disabled: off || c.status === 'restarting', onSelect: () => actions.restartContainer(c.id) },
-      ...(c.kind === 'php' ? [{ label: t('containers.actions.rebuildBuild', { flag: '--build' }), icon: 'i-lucide-hammer', disabled: off || state.stack !== 'running' || c.status === 'restarting', onSelect: () => actions.restartContainer(c.id, { rebuild: true }) }] : []),
+      ...(rebuildable(c) ? [{ label: t('containers.actions.rebuildBuild', { flag: '--build' }), icon: 'i-lucide-hammer', disabled: off || state.stack !== 'running' || c.status === 'restarting', onSelect: () => actions.restartContainer(c.id, { rebuild: true }) }] : []),
       { label: t('containers.actions.select'), icon: 'i-lucide-mouse-pointer-click', onSelect: () => { target.value = c.id } },
     ],
     [{ label: t('containers.actions.stop'), icon: 'i-lucide-square', color: 'error', disabled: off || c.status !== 'running', onSelect: () => actions.restartContainer(c.id, { action: 'stop' }) }],
@@ -183,7 +185,7 @@ const domainsOn = (c: Container) => active.value.filter((d) => d.php === c.php &
       <UFormField :label="t('containers.form.target')"><USelect v-model="target" :items="targetItems" size="lg" class="w-full" /></UFormField>
       <UFormField :label="t('containers.form.action')"><USelect v-model="action" :items="actionItems" size="lg" class="w-full" /></UFormField>
       <UFormField :label="t('containers.form.rebuild')">
-        <USelect v-model="rebuild" :items="rebuildItems" size="lg" class="w-full" :disabled="selected.kind !== 'php' || action === 'stop' || state.stack !== 'running'" />
+        <USelect v-model="rebuild" :items="rebuildItems" size="lg" class="w-full" :disabled="!rebuildable(selected) || action === 'stop' || state.stack !== 'running'" />
       </UFormField>
       <USwitch v-model="details" :label="t('containers.form.details')" />
       <UButton

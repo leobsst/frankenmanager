@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"slices"
+	"strconv"
+
 	"github.com/spf13/cobra"
 
+	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 	"github.com/leobsst/frankenmanager/internal/ui"
 )
@@ -40,13 +44,21 @@ func (a *app) list() (err error) {
 	if err != nil {
 		return err
 	}
+	apps, err := s.NodeApps()
+	if err != nil {
+		return err
+	}
+	// The Node.js apps have their own table
+	proxies = slices.DeleteFunc(proxies, func(p store.Proxy) bool {
+		return slices.ContainsFunc(apps, func(a store.NodeApp) bool { return a.Domain == p.Domain })
+	})
 	statics, err := s.StaticHosts()
 	if err != nil {
 		return err
 	}
 
 	c := a.con
-	if len(domains) == 0 && len(aliases) == 0 && len(proxies) == 0 && len(statics) == 0 {
+	if len(domains) == 0 && len(aliases) == 0 && len(proxies) == 0 && len(apps) == 0 && len(statics) == 0 {
 		c.Println("\n" + i18n.T("No domains registered."))
 		c.Println(i18n.T("Use 'frankenmanager start \"myapp.test\"' to add domains.") + "\n")
 		return nil
@@ -65,6 +77,16 @@ func (a *app) list() (err error) {
 			t.Rows = append(t.Rows, []string{d.Name, d.PHPVersion})
 		}
 		section(t, i18n.Tf("%d domain(s) registered", len(domains)))
+	}
+	if len(apps) > 0 {
+		t := ui.Table{Title: i18n.T("Node.js Apps"), Columns: []ui.Column{
+			{Header: i18n.T("Domain"), Color: ui.Cyan}, {Header: "Node.js", Color: ui.Green},
+			{Header: i18n.T("Directory"), Color: ui.Magenta}, {Header: i18n.T("Command")}, {Header: i18n.T("Port"), Faint: true},
+		}}
+		for _, app := range apps {
+			t.Rows = append(t.Rows, []string{app.Domain, app.Version, app.Directory, app.Command, strconv.Itoa(app.Port)})
+		}
+		section(t, i18n.Tf("%d Node.js app(s) registered", len(apps)))
 	}
 	if len(aliases) > 0 {
 		t := ui.Table{Title: i18n.T("Alternate Hosts (Aliases)"), Columns: []ui.Column{

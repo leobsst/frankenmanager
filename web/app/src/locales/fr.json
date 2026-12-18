@@ -188,7 +188,7 @@
   },
   "aliasModal": {
     "targetProxy": "{name} · proxy vers {target}",
-    "description": "Un alias sert le même site que sa cible : sa version PHP, ou l’upstream d’un proxy host.",
+    "description": "Un alias sert le même site que sa cible : un projet PHP ou Node.js, ou l’upstream d’un proxy host.",
     "eyebrow": "Formulaire",
     "title": "Ajouter un alias",
     "target": "Domaine cible",
@@ -277,7 +277,12 @@
     "archiveEyebrow": "Archivage du projet",
     "archiveTitle": "Archiver {name} ?",
     "archiveDescription": "Le domaine sera retiré du proxy et du DNS. Le projet et ses données resteront sur la machine.",
-    "archiveNote": "Vous pourrez restaurer ce domaine depuis les archives."
+    "archiveNote": "Vous pourrez restaurer ce domaine depuis les archives.",
+    "editNode": "Version, commande et port",
+    "nodeLogs": "Voir ses journaux",
+    "deleteNode": "Supprimer l’app",
+    "deleteNodeTitle": "Supprimer {name} ?",
+    "deleteNodeDescription": "Son conteneur est arrêté, le domaine et ses alias sont retirés du proxy et du DNS. Les fichiers du projet restent sur la machine."
   },
   "caddyfileEditor": {
     "readFailed": "Lecture impossible",
@@ -498,7 +503,8 @@
       "php": "Projets PHP",
       "static": "Sites statiques",
       "proxy": "Reverse proxy",
-      "alias": "Alias"
+      "alias": "Alias",
+      "node": "Projets Node.js"
     },
     "columns": {
       "name": "Nom du domaine",
@@ -520,7 +526,8 @@
       "certificates": "Certificats SSL",
       "certificatesTrusted": "Certificats locaux approuvés",
       "cpu": "Utilisation CPU",
-      "memory": "Mémoire : {used} / {total}"
+      "memory": "Mémoire : {used} / {total}",
+      "nodeApps": "{n} projet Node.js | {n} projets Node.js"
     },
     "domainCount": "{n} domaine | {n} domaines",
     "addProject": "Ajouter un projet",
@@ -578,7 +585,7 @@
     }
   },
   "projects": {
-    "subtitle": "Vos projets PHP, sites statiques, alias et domaines locaux sur cette machine.",
+    "subtitle": "Vos projets PHP et Node.js, sites statiques, alias et domaines locaux sur cette machine.",
     "add": "Ajouter un projet",
     "tabs": {
       "active": "Domaines actifs",
@@ -587,7 +594,8 @@
     },
     "types": {
       "php": "Projet PHP",
-      "static": "Site statique"
+      "static": "Site statique",
+      "node": "Projet Node.js"
     },
     "phpDeprecated": "PHP {version} (dépréciée)",
     "aliasOf": "alias de {name}",
@@ -598,7 +606,8 @@
       "proxy": "{n} proxy",
       "alias": "{n} alias",
       "phpVersions": "Versions PHP",
-      "validCertificates": "Certificats valides"
+      "validCertificates": "Certificats valides",
+      "node": "{n} Node.js"
     },
     "restore": {
       "static": "Restaurer l’hôte statique",
@@ -617,12 +626,6 @@
     },
     "form": {
       "domainArg": "<domaine>",
-      "titleStatic": "Nouveau site statique",
-      "titlePhp": "Nouveau projet PHP",
-      "descriptionStatic": "Un site HTML ou le build d’une app front, servi par le reverse proxy sans PHP.",
-      "descriptionPhp": "Créez un domaine local avec HTTPS automatique.",
-      "hintStatic": "Le Caddyfile du site est créé dans {path}, modifiable ensuite. Un hôte statique n’a pas d’alias.",
-      "hintPhp": "Les alias suivent la version PHP du domaine cible.",
       "type": "Type de site",
       "name": "Nom de domaine",
       "root": "Dossier servi (facultatif)",
@@ -632,8 +635,33 @@
       "spa": "Single-page app",
       "spaHelp": "Les chemins inconnus renvoient {index} (routage côté client).",
       "ssl": "Générer le certificat SSL",
-      "submitStatic": "Ajouter le site",
-      "submitPhp": "Créer le projet"
+      "phpSite": {
+        "title": "Nouveau projet PHP",
+        "description": "Créez un domaine local avec HTTPS automatique.",
+        "hint": "Les alias suivent la version PHP du domaine cible.",
+        "submit": "Créer le projet"
+      },
+      "staticSite": {
+        "title": "Nouveau site statique",
+        "description": "Un site HTML ou le build d’une app front, servi par le reverse proxy sans PHP.",
+        "hint": "Le Caddyfile du site est créé dans {path}, modifiable ensuite. Un hôte statique n’a pas d’alias.",
+        "submit": "Ajouter le site"
+      },
+      "nodeSite": {
+        "title": "Nouveau projet Node.js",
+        "description": "Nuxt, Next.js, Vite, Express… : FrankenManager lance le projet et le relance s’il s’arrête.",
+        "hint": "Les dépendances absentes sont installées au premier lancement : suivez-le dans les journaux. L’app doit écouter sur 127.0.0.1.",
+        "submit": "Créer le projet"
+      },
+      "directory": "Dossier du projet (facultatif)",
+      "directoryHelp": "Relatif à {root} ; celui qui contient package.json.",
+      "nodeVersion": "Version de Node.js",
+      "nodeVersionHelp": "Détectée dans {files}.",
+      "nodeAuto": "Celle du projet",
+      "command": "Commande (facultatif)",
+      "commandHelp": "Par défaut, le script dev du projet, sinon start.",
+      "port": "Port (facultatif)",
+      "portHelp": "Transmis à l’app dans {variable} ; un port libre par défaut."
     },
     "banner": {
       "archived": "Restaurez un projet PHP avec la version de votre choix ({command}), un site statique avec {flag} : son dossier servi et son repli SPA sont relus dans son Caddyfile.",
@@ -909,7 +937,9 @@
       "alias": "Alias · HTTPS",
       "static": "Site statique · HTTPS",
       "spa": "Site statique (SPA) · HTTPS",
-      "php": "Site PHP · HTTPS"
+      "php": "Site PHP · HTTPS",
+      "node": "App Node.js · HTTPS · WebSocket",
+      "nodeNoWs": "App Node.js · HTTPS · WebSocket refusé"
     },
     "columns": {
       "source": "Domaine source",
@@ -1921,8 +1951,8 @@
       "restarted": "La stack a redémarré."
     },
     "rebuild": {
-      "title": "Reconstruction des images PHP",
-      "done": "Images PHP reconstruites, conteneurs recréés."
+      "title": "Reconstruction des images PHP et Node.js",
+      "done": "Images reconstruites, conteneurs recréés."
     },
     "container": {
       "restart": "Redémarrage de {id}",
@@ -2114,6 +2144,13 @@
       "disable": "Désactivation de la tâche",
       "run": "Démarrage de la tâche",
       "stop": "Arrêt de la tâche"
+    },
+    "node": {
+      "added": "{name} démarre : suivez son lancement dans les journaux.",
+      "update": "Modification de l’app Node.js",
+      "updated": "{name} redémarre avec ses nouveaux réglages.",
+      "remove": "Suppression de l’app Node.js",
+      "removed": "{name} est supprimé."
     }
   },
   "errors": {
@@ -2422,5 +2459,17 @@
         "phone": "Largeur téléphone"
       }
     }
+  },
+  "nodeApp": {
+    "eyebrow": "Application Node.js",
+    "description": "Le conteneur de l’app est recréé avec ces réglages.",
+    "version": "Version de Node.js",
+    "command": "Commande",
+    "commandHelp": "Exécutée par un shell dans le dossier du projet.",
+    "directory": "Dossier du projet",
+    "directoryHelp": "Relatif à {root}.",
+    "port": "Port",
+    "portHelp": "Celui sur lequel l’app écoute, transmis dans {variable}.",
+    "submit": "Enregistrer"
   }
 }

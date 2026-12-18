@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/leobsst/frankenmanager/internal/core/store"
 )
 
 // The testdata files are the reference outputs of earlier releases for the
@@ -137,5 +139,30 @@ func TestBuildLeavesOutDisabledAdminUIs(t *testing.T) {
 				t.Errorf("pgadmin service: want %v", tc.pgadmin)
 			}
 		})
+	}
+}
+
+// What the user types reaches the app as it is: neither YAML nor compose
+// reads the quotes, the # or the $ of a command.
+func TestNodeService(t *testing.T) {
+	o := Options{DBEngines: []string{}, RootCA: true, NodeApps: []store.NodeApp{
+		{Domain: "nuxt.test", Directory: "mono/apps/web", Version: "22", Command: `npm run dev -- --port "$PORT" # 100%`, Port: 13000},
+	}}
+	got := Build(o)
+	for _, want := range []string{
+		"  franken-node-nuxt.test:\n    container_name: franken-node-nuxt.test\n    image: custom-node:22\n",
+		"    network_mode: host\n",
+		"    user: ${UID}:${GID}\n",
+		"      FRANKEN_DIRECTORY: \"mono/apps/web\"\n",
+		`      FRANKEN_COMMAND: "npm run dev -- --port \"$$PORT\" # 100%"` + "\n",
+		"      PORT: '13000'\n      HOST: 127.0.0.1\n",
+		"      - ${CADDY_DIR:-./caddy}/certs/rootCA.pem:",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if o.RootCA = false; strings.Contains(Build(o), "rootCA.pem") {
+		t.Error("a missing root CA is mounted: Docker would create a directory there")
 	}
 }

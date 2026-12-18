@@ -20,17 +20,27 @@ export const defaultPhp = (): Php => {
   return PHP_VERSIONS.includes(v) ? v : '8.3'
 }
 export const DEPRECATED_PHP: Php[] = ['8.2']
+/** Major versions of Node.js of the apps, as the daemon accepts them (DEFAULT_NODE_VERSION). */
+export const nodeVersions = () => [...(CONFIG_DEFS.find((d) => d.key === 'DEFAULT_NODE_VERSION')?.options ?? [])].reverse()
+/** A daemon older than the Node.js apps does not know their setting. */
+export const nodeSupported = () => nodeVersions().length > 0
+
+/** How a Node.js app runs (`Host.node`). */
+export type NodeApp = Schema<'NodeHost'>
+/** What a form sends of it: an empty version, command, directory or port is read from the project. */
+export interface NodeForm { directory: string; version: string; command: string; port: string }
 
 export type DomainStatus = 'online' | 'offline' | 'restarting'
 export interface Domain {
   name: string
-  kind: 'php' | 'proxy' | 'alias' | 'static'
+  kind: 'php' | 'node' | 'proxy' | 'alias' | 'static'
   php?: Php
   root?: string
   spa?: boolean
   target?: string
   aliasOf?: string
   websocket?: boolean
+  node?: NodeApp
   archived: boolean
 }
 
@@ -39,7 +49,7 @@ export interface OwnCert { issuer: string; expires: number; path: string; keyPat
 /** Where a certificate of one's own comes from: uploaded content (PEM), or files of the instance's machine. */
 export type CertSource = { cert: string; key: string } | { cert_path: string; key_path: string }
 
-export type ContainerKind = 'php' | 'caddy' | 'redis' | 'soketi' | 's3' | 'mariadb' | 'postgres' | 'admin'
+export type ContainerKind = 'php' | 'node' | 'caddy' | 'redis' | 'soketi' | 's3' | 'mariadb' | 'postgres' | 'admin'
 export type ContainerStatus = 'running' | 'stopped' | 'restarting'
 export interface Container {
   id: string
@@ -108,7 +118,7 @@ export const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a
 export const LIVE_NOISE = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TLS|A )\b|"(GET|POST|PUT|PATCH|DELETE) /
 
 export type FieldErrors = Partial<Record<string, string>>
-export interface NewProject { name: string; type: 'php' | 'static'; root: string; php: Php; spa: boolean; alias?: string; ssl: boolean }
+export interface NewProject { name: string; type: 'php' | 'node' | 'static'; root: string; php: Php; spa: boolean; alias?: string; ssl: boolean; node: Omit<NodeForm, 'directory'> }
 
 const blank = () => ({
   stack: 'stopped' as 'running' | 'stopped' | 'starting' | 'stopping',
@@ -312,14 +322,18 @@ export const phpVersions = computed(() => [...new Set(active.value.filter((d) =>
 
 export const aliasTarget = (d: Domain) => (d.kind === 'alias' ? state.domains.find((x) => x.name === d.aliasOf) : undefined)
 export const isProxied = (d: Domain) => d.kind === 'proxy' || aliasTarget(d)?.kind === 'proxy'
-export const envLabel = (d: Domain) => (isProxied(d) ? t('labels.env.proxy') : d.kind === 'static' ? t(d.spa ? 'labels.env.staticSpa' : 'labels.env.static') : `PHP ${d.php}`)
-export const domainIcon = (d: Domain) => (d.kind === 'proxy' ? 'i-lucide-arrow-up-right' : d.kind === 'static' ? 'i-lucide-file-code-2' : 'i-lucide-globe')
-export const servedPath = (d: Domain) => `${PROJECTS_ROOT}/${d.root ?? defaultRoot(d.name, d.kind === 'static')}`
+/** The Node.js app serving a domain, or the target of an alias. */
+export const nodeApp = (d: Domain) => d.node ?? aliasTarget(d)?.node
+export const envLabel = (d: Domain) => (nodeApp(d) ? `Node.js ${nodeApp(d)!.version}` : isProxied(d) ? t('labels.env.proxy') : d.kind === 'static' ? t(d.spa ? 'labels.env.staticSpa' : 'labels.env.static') : `PHP ${d.php}`)
+export const domainIcon = (d: Domain) => (d.kind === 'node' ? 'i-lucide-hexagon' : d.kind === 'proxy' ? 'i-lucide-arrow-up-right' : d.kind === 'static' ? 'i-lucide-file-code-2' : 'i-lucide-globe')
+export const servedPath = (d: Domain) => `${PROJECTS_ROOT}/${d.node?.directory ?? d.root ?? defaultRoot(d.name, d.kind === 'static')}`
 /** Only PHP projects and static hosts have their own Caddyfile. */
 export const hasSiteCaddyfile = (d: Domain) => d.kind === 'php' || d.kind === 'static'
 export const restoreCommand = (d: Domain, php?: Php) => `restore-host ${d.name} ${d.kind === 'static' ? '--static' : `--php ${php ?? d.php}`}`
 
 export function containerFor(d: Domain): Container | undefined {
+  const app = nodeApp(d)
+  if (app) return state.containers.find((c) => c.id === app.container)
   return isProxied(d) || d.kind === 'static' ? state.containers.find((c) => c.kind === 'caddy') : state.containers.find((c) => c.php === (aliasTarget(d)?.php ?? d.php))
 }
 
@@ -342,6 +356,8 @@ function toContainer(c: ApiContainer, prev?: Container): Container {
   const base = { id: c.name, cpu: prev?.cpu ?? 0, mem: prev?.mem ?? 0, status: (c.state === 'running' ? 'running' : c.state === 'restarting' ? 'restarting' : 'stopped') as ContainerStatus }
   const php = /^frankenphp-(\d\.\d)$/.exec(c.name)?.[1] as Php | undefined
   if (php) return { ...base, kind: 'php', php, label: 'FrankenPHP', port: '' }
+  const domain = /^franken-node-(.+)$/.exec(c.name)?.[1]
+  if (domain) return { ...base, kind: 'node', label: domain, port: String(state.domains.find((d) => d.name === domain)?.node?.port ?? '') }
   const known: Record<string, [ContainerKind, string, string]> = {
     'franken-caddy-proxy': ['caddy', 'Reverse proxy', `${cfg.WEB_HTTP_PORT || 80} / :${cfg.WEB_HTTPS_PORT || 443}`],
     franken_redis: ['redis', 'Redis', cfg.REDIS_PORT || '6379'],
@@ -363,7 +379,7 @@ function toDomains(hosts: Status['hosts'], archives: { domain: string; kind: str
   const out: Domain[] = hosts.map((h) => ({
     name: h.name, kind: h.kind, php: h.php as Php | undefined, root: h.root || undefined, spa: h.spa,
     target: h.kind === 'proxy' ? h.target : undefined, aliasOf: h.kind === 'alias' ? h.target : undefined,
-    websocket: h.websocket, archived: false,
+    websocket: h.websocket, node: h.node, archived: false,
   }))
   // An alias follows the PHP version of its target.
   out.forEach((d) => { if (d.kind === 'alias') d.php = out.find((x) => x.name === d.aliasOf)?.php })
@@ -756,9 +772,10 @@ async function restartStack() {
 
 async function restartContainer(id: string, opts: { rebuild?: boolean; action?: 'restart' | 'stop' | 'start' } = {}) {
   if (opts.rebuild) {
-    // `frankenmanager restart --caddy --build`: the images of every active PHP version are rebuilt, their containers
-    // recreated, then the FrankenPHP containers and the reverse proxy restart; the other services keep running.
-    for (const c of state.containers) if (c.kind === 'php') c.status = 'restarting'
+    // `frankenmanager restart --caddy --build`: the images of every active PHP version and Node.js app are rebuilt,
+    // their containers recreated, then the FrankenPHP containers and the reverse proxy restart; the other services
+    // keep running.
+    for (const c of state.containers) if (c.kind === 'php' || c.kind === 'node') c.status = 'restarting'
     await operate(t('store.rebuild.title'), (cl) => cl.post('/api/v1/stack/restart', { targets: ['caddy'], build: true }), t('store.rebuild.done'))
     return
   }
@@ -775,14 +792,35 @@ async function addProject(p: NewProject): Promise<FieldErrors | null> {
   if (state.domains.some((d) => d.name === p.name && !d.archived)) return { name: t('errors.domain.exists') }
   if (p.alias && !DOMAIN_RE.test(p.alias)) return { alias: t('errors.domain.test', { example: 'www.blog.test' }) }
   const isStatic = p.type === 'static'
-  const body = { domains: [p.name], root: p.root.trim(), ...(isStatic ? { static: true, spa: p.spa } : { php: p.php }) }
-  const err = await operate(t(isStatic ? 'store.project.addStatic' : 'store.project.create'), (c) => c.post('/api/v1/hosts', body), t('store.project.ready', { name: p.name }))
-  if (err) return /root|dossier|folder|director/i.test(err) ? { root: err } : { name: err }
+  const body = p.type === 'node'
+    ? { domains: [p.name], node: nodeInput({ ...p.node, directory: p.root }) }
+    : { domains: [p.name], root: p.root.trim(), ...(isStatic ? { static: true, spa: p.spa } : { php: p.php }) }
+  const done = p.type === 'node' ? t('store.node.added', { name: p.name }) : t('store.project.ready', { name: p.name })
+  const err = await operate(t(isStatic ? 'store.project.addStatic' : 'store.project.create'), (c) => c.post('/api/v1/hosts', body), done)
+  if (err) return (p.type === 'node' && nodeErrors(err)) || (/root|dossier|folder|director/i.test(err) ? { root: err } : { name: err })
   if (p.alias) {
     const aErr = await addAlias(p.name, p.alias)
     if (aErr) return { alias: aErr }
   }
   return null
+}
+
+/** The body of a Node.js app: the empty fields are left out, read from the project or unchanged. */
+function nodeInput(f: NodeForm): Schema<'NodeInput'> {
+  const directory = f.directory.trim(), command = f.command.trim(), port = Number(f.port)
+  return { ...(directory && { directory }), ...(f.version && { version: f.version }), ...(command && { command }), ...(port && { port }) }
+}
+
+/** The field of the form an error of the daemon is about, null for none in particular. */
+function nodeErrors(err: string): FieldErrors | null {
+  if (/command|script|package\.json/i.test(err)) return { command: err }
+  return /\bport\b/i.test(err) ? { port: err } : null
+}
+
+/** Changes how a Node.js app runs; its container is recreated. */
+async function updateNode(name: string, f: NodeForm): Promise<FieldErrors | null> {
+  const err = await operate(t('store.node.update'), (c) => c.put(`/api/v1/hosts/${encodeURIComponent(name)}/node`, nodeInput(f)), t('store.node.updated', { name }))
+  return err ? nodeErrors(err) ?? { directory: err } : null
 }
 
 async function addAlias(target: string, alias: string): Promise<string | null> {
@@ -793,7 +831,13 @@ async function addAlias(target: string, alias: string): Promise<string | null> {
 async function archiveDomain(name: string) {
   const password = takePassword()
   const d = state.domains.find((x) => x.name === name)
-  await operate(t(d?.kind === 'alias' ? 'store.alias.remove' : 'store.domain.archive'), (c) => c.post('/api/v1/hosts/remove', { domains: [name] }, { action: t('store.domain.archiveAction', { name }), password }), t('store.domain.archived', { name }))
+  // A Node.js app has no site file to archive.
+  const isNode = d?.kind === 'node'
+  await operate(
+    t(d?.kind === 'alias' ? 'store.alias.remove' : isNode ? 'store.node.remove' : 'store.domain.archive'),
+    (c) => c.post('/api/v1/hosts/remove', { domains: [name] }, { action: t(isNode ? 'store.deleteAction' : 'store.domain.archiveAction', { name }), password }),
+    t(isNode ? 'store.node.removed' : 'store.domain.archived', { name }),
+  )
 }
 
 async function restoreDomain(name: string, php?: Php) {
@@ -1520,7 +1564,7 @@ async function deleteMails(target: { ids: string[] } | { all: true; folder: Mail
 }
 
 export const actions = {
-  startStack, stopStack, restartStack, restartContainer, addProject, addAlias, archiveDomain, restoreDomain,
+  startStack, stopStack, restartStack, restartContainer, addProject, updateNode, addAlias, archiveDomain, restoreDomain,
   switchPhp, regenerateCert, setCertificate, resetCertificate, setService, savePrefs,
   addRoute, setWebsocket, checkCaddyfile, saveCaddyfile, resetCaddyfile, saveDns, restartDns, setCaShared,
   flushRedis, deleteRedisKeys, scanRedis, createDb, dropDb, createDbUser, dropDbUser,

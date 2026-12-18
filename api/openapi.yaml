@@ -438,9 +438,10 @@ paths:
   /api/v1/hosts:
     post:
       tags: [hosts]
-      summary: Add PHP, proxy or static hosts (stack running)
+      summary: Add PHP, Node.js, proxy or static hosts (stack running)
       description: |
-        Operation `hosts.add`. With `target`: proxy hosts, result `ProxyResult`.
+        Operation `hosts.add`. With `node`: a Node.js app, one domain, result
+        `NodeResult`. With `target`: proxy hosts, result `ProxyResult`.
         With `static`: static hosts, result `StaticResult`. Otherwise PHP domains,
         result `PHPResult`. Hosts already registered are skipped: an empty result
         means nothing was added.
@@ -577,6 +578,24 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/PHPRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  /api/v1/hosts/{name}/node:
+    put:
+      tags: [hosts]
+      summary: Change how a Node.js app runs (stack running)
+      description: |
+        Operation `hosts.node`, result `NodeResult`. The fields left out are unchanged. The
+        container of the app is recreated; a failure puts the app back as it was.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NodeInput" }
       responses:
         "202": { $ref: "#/components/responses/Queued" }
         "400": { $ref: "#/components/responses/Error" }
@@ -2288,12 +2307,35 @@ components:
         name: { type: string }
         kind:
           type: string
-          enum: [php, proxy, static, alias]
+          enum: [php, node, proxy, static, alias]
         php: { type: string, description: PHP version of a PHP domain. }
-        target: { type: string, description: Upstream of a proxy host, target of an alias. }
+        target: { type: string, description: "Upstream of a proxy host or Node.js app, target of an alias." }
         root: { type: string, description: Directory of a static host, relative to the projects root. }
         spa: { type: boolean }
-        websocket: { type: boolean, description: "Proxy host: forwards the WebSocket connections." }
+        websocket: { type: boolean, description: "Proxy host or Node.js app: forwards the WebSocket connections." }
+        node: { $ref: "#/components/schemas/NodeHost" }
+
+    NodeHost:
+      type: object
+      required: [directory, version, command, port, container]
+      description: How the Node.js app of a host runs.
+      properties:
+        directory: { type: string, description: "The project, relative to the projects root." }
+        version: { type: string, description: Major version of Node.js. }
+        command: { type: string, description: "Run by a shell in the directory, with `PORT` and `HOST` set." }
+        port: { type: integer, description: Port of 127.0.0.1 the app listens on. }
+        container: { type: string, description: "Its container, for its logs, statistics and actions." }
+
+    NodeInput:
+      type: object
+      description: |
+        How a Node.js app runs. The fields left out are read from the project when the app
+        is added, and unchanged when it is edited.
+      properties:
+        directory: { type: string, description: "The project, relative to the projects root. Default: the domain without its TLD." }
+        version: { type: string, description: "Major version of Node.js. Default: the one of `.nvmrc`, `.node-version` or `package.json`, otherwise `DEFAULT_NODE_VERSION`." }
+        command: { type: string, description: "Default: the `dev` script of the project, otherwise `start` (`start` only in production)." }
+        port: { type: integer, minimum: 1024, maximum: 65535, description: "Default: a free port." }
 
     Service:
       type: object
@@ -2410,6 +2452,25 @@ components:
           type: [array, "null"]
           items: { type: string }
         php: { type: string }
+
+    NodeResult:
+      type: object
+      required: [app]
+      properties:
+        app:
+          description: The app, null when nothing was done.
+          nullable: true
+          allOf: [{ $ref: "#/components/schemas/NodeApp" }]
+
+    NodeApp:
+      type: object
+      required: [domain, directory, version, command, port]
+      properties:
+        domain: { type: string }
+        directory: { type: string }
+        version: { type: string }
+        command: { type: string }
+        port: { type: integer }
 
     ProxyResult:
       type: object

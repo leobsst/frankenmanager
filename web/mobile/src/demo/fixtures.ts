@@ -22,6 +22,10 @@ export const HOSTS = (): Host[] => [
   { name: 'www.shop.test', kind: 'alias', target: 'shop.test' },
   { name: 'api.test', kind: 'php', php: '8.5', root: 'monorepo/apps/api/public' },
   { name: 'legacy.test', kind: 'php', php: '8.2', root: 'legacy/public' },
+  {
+    name: 'shop-front.test', kind: 'node', target: '127.0.0.1:13000', websocket: true,
+    node: { directory: 'shop-front', version: '24', command: 'npm run dev', port: 13000, container: 'franken-node-shop-front.test' },
+  },
   { name: 'studio.test', kind: 'proxy', target: '127.0.0.1:3000', websocket: true },
   { name: 'front.test', kind: 'static', root: 'front/apps/web/dist', spa: true },
   { name: 'docs.test', kind: 'static', root: 'docs', spa: false },
@@ -38,6 +42,7 @@ const ROWS: Row[] = [
   ['CLI_LANGUAGE', 'auto', 'auto', 'Language of the messages: auto follows the system language (LANG, LC_ALL...)', ['auto', 'en', 'fr'], false, 'now'],
   ['DEFAULT_PROJECT_PATH', '~/Sites', '~/Sites', 'Projects root used when start has no --path', undefined, false, 'now'],
   ['DEFAULT_PHP_VERSION', '8.4', '8.3', 'PHP version of new domains when --php is not given', ['8.2', '8.3', '8.4', '8.5'], false, 'now'],
+  ['DEFAULT_NODE_VERSION', '24', '24', 'Node.js version of the projects that do not tell theirs', ['18', '20', '22', '24', '26'], false, 'now'],
   ['EXPOSE_SERVICES', 'false', 'false', 'Expose the service ports to the network instead of 127.0.0.1', B, false, 'recreate'],
   ['WEB_HTTP_PORT', '80', '80', 'HTTP port of the web server', undefined, false, 'recreate'],
   ['WEB_HTTPS_PORT', '443', '443', 'HTTPS port of the web server', undefined, false, 'recreate'],
@@ -217,7 +222,7 @@ export const ACCESS_LOG = (): Schema<'AccessEntry'>[] => [
 /** Container → [base CPU %, base memory MiB]. */
 export const LOAD: Record<string, [number, number]> = {
   'frankenphp-8.5': [3, 380], 'frankenphp-8.4': [4, 420], 'frankenphp-8.3': [2, 350], 'frankenphp-8.2': [1, 310],
-  'franken-caddy-proxy': [1, 64], franken_redis: [0.6, 24], franken_soketi: [0.4, 48], franken_s3: [0.8, 96],
+  'franken-node-shop-front.test': [2, 240], 'franken-caddy-proxy': [1, 64], franken_redis: [0.6, 24], franken_soketi: [0.4, 48], franken_s3: [0.8, 96],
   franken_s3_gateway: [0.2, 12], franken_mariadb: [2, 780], franken_postgresql: [0.5, 390], franken_phpmyadmin: [0.1, 40],
 }
 
@@ -246,6 +251,7 @@ export const LOG_LINES: Record<string, string[]> = {
     'legacy.test "GET /admin HTTP/2.0" 200 112ms',
     'PHP Deprecated: Creation of dynamic property Cart::$total is deprecated in /projects/legacy/src/Cart.php on line 48',
   ],
+  'franken-node-shop-front.test': ['Nuxt 4.2.1 with Nitro 2.12.9, Vite 7.1.5 and Vue 3.5.21', 'Local: http://127.0.0.1:13000/', 'Vite client warmed up in 412ms', 'Nitro server built in 486ms'],
   franken_redis: ['1:M Background saving started by pid 42', '1:M DB saved on disk', '1:M 100 changes in 300 seconds. Saving...'],
   franken_mariadb: ['[Note] InnoDB: Buffer pool(s) load completed', '[Note] Health check: OK', '[Warning] Aborted connection 118 to db: shop (Got timeout reading communication packets)'],
   franken_postgresql: ['LOG: checkpoint starting: time', 'LOG: checkpoint complete: wrote 42 buffers (0.3%)'],

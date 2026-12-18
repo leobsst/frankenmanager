@@ -12,6 +12,7 @@ import (
 
 	"github.com/leobsst/frankenmanager/internal/core/access"
 	"github.com/leobsst/frankenmanager/internal/core/mail"
+	"github.com/leobsst/frankenmanager/internal/core/node"
 	"github.com/leobsst/frankenmanager/internal/core/phpversions"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -349,6 +350,8 @@ func buildDefinitions() []Definition {
 			Default: platform.DefaultProjectsDir, Apply: ApplyNow},
 		{Key: "DEFAULT_PHP_VERSION", Description: i18n.N("PHP version of new domains when --php is not given"),
 			Default: static(phpversions.Default), Values: phpversions.Supported, Apply: ApplyNow},
+		{Key: "DEFAULT_NODE_VERSION", Description: i18n.N("Node.js version of the projects that do not tell theirs"),
+			Default: static(node.Default), Values: node.Supported, Apply: ApplyNow},
 		{Key: "CADDY_DIR", Description: i18n.N("Caddy files directory (relative to the data directory, or absolute)"),
 			Default: static("./caddy"), Apply: ApplyRecreate},
 		{Key: "DATABASE_DIR", Description: i18n.N("Database data directory (relative to the data directory, or absolute)"),

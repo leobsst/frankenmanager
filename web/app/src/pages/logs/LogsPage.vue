@@ -12,6 +12,7 @@ import { LIVE_NOISE, state, toast, type LogLevel } from '../../composables/useFm
 import { formatNumber } from '../../i18n'
 import { shell } from '../../lib/shell'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 
 /** Name of the exported log file. */
 const LOG_FILE = 'frankenmanager.log'
@@ -24,11 +25,13 @@ const tabs = computed(() => [{ label: t('logs.tabs.live'), value: 'live' }, { la
 const levels = computed(() => [{ label: t('logs.levels.info'), value: 'INFO' }, { label: t('logs.levels.warn'), value: 'WARN' }, { label: t('logs.levels.error'), value: 'ERROR' }])
 const periods = computed(() => [{ label: t('logs.periods.last30'), value: '30' }, { label: t('logs.periods.lastHour'), value: '60' }, { label: t('logs.periods.last24'), value: '1440' }])
 
-const draft = reactive({ service: 'all', level: 'INFO' as LogLevel, period: '30', q: '', autoscroll: true })
+// Opened on a source: the logs of a Node.js app, from its project.
+const asked = useRoute().query.source
+const draft = reactive({ service: typeof asked === 'string' && asked ? asked : 'all', level: 'INFO' as LogLevel, period: '30', q: '', autoscroll: true })
 const applied = reactive({ ...draft })
 const pausedAt = ref<number | null>(null) // last visible log when paused
 
-const sources = computed(() => [{ label: t('logs.allServices'), value: 'all' }, ...[...new Set(state.logs.map((l) => l.source))].sort().map((s) => ({ label: s, value: s }))])
+const sources = computed(() => [{ label: t('logs.allServices'), value: 'all' }, ...[...new Set([...state.logs.map((l) => l.source), ...(draft.service === 'all' ? [] : [draft.service])])].sort().map((s) => ({ label: s, value: s }))])
 const warnings = computed(() => state.logs.filter((l) => l.level === 'WARN'))
 const errors = computed(() => state.logs.filter((l) => l.level === 'ERROR'))
 const live = computed(() => tab.value === 'live' && applied.autoscroll && state.prefs.autoRefresh)

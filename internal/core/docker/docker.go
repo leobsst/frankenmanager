@@ -157,10 +157,11 @@ type Containers struct {
 	Redis      bool
 	Websocket  bool
 	S3         bool
+	Nodes      []string // the containers of the Node.js apps
 }
 
 // AllContainers returns the container names of the stack: PHP versions
-// (sorted), reverse proxy, Redis, Soketi, S3, databases in DB_ENGINES order,
+// (sorted), Node.js apps, reverse proxy, Redis, Soketi, S3, databases in DB_ENGINES order,
 // then phpMyAdmin and pgAdmin (when enabled, development only) and the DNS
 // server.
 func AllContainers(c Containers) []string {
@@ -172,7 +173,7 @@ func AllContainers(c Containers) []string {
 	for _, v := range slices.Sorted(slices.Values(c.PHPVersions)) {
 		names = append(names, phpversions.ContainerName(v))
 	}
-	names = append(names, compose.ReverseProxyContainer)
+	names = append(append(names, c.Nodes...), compose.ReverseProxyContainer)
 	if c.Redis {
 		names = append(names, compose.RedisContainer)
 	}
@@ -397,14 +398,26 @@ func (m *Manager) BuildLocalImage(ctx context.Context, image, hash, contextDir s
 	if m.IsImageCurrent(ctx, image, hash) {
 		return false, nil
 	}
-	res, err := m.run(ctx, "build", "--quiet", "--rm", "--tag", image, "--label", BuildHashLabel+"="+hash, contextDir)
+	err := m.buildLocal(ctx, image, hash, contextDir)
+	return err == nil, err
+}
+
+// RebuildLocalImage is BuildLocalImage whatever the image there is, on the
+// latest base image.
+func (m *Manager) RebuildLocalImage(ctx context.Context, image, hash, contextDir string) error {
+	return m.buildLocal(ctx, image, hash, contextDir, "--pull")
+}
+
+func (m *Manager) buildLocal(ctx context.Context, image, hash, contextDir string, options ...string) error {
+	args := append([]string{"build", "--quiet", "--rm"}, options...)
+	res, err := m.run(ctx, append(args, "--tag", image, "--label", BuildHashLabel+"="+hash, contextDir)...)
 	if err == nil && res.ExitCode != 0 {
 		err = errors.New(strings.TrimSpace(string(res.Stderr)))
 	}
 	if err != nil {
-		return false, &Error{i18n.Tf("Failed to build image %s: %v", image, err)}
+		return &Error{i18n.Tf("Failed to build image %s: %v", image, err)}
 	}
-	return true, nil
+	return nil
 }
 
 // composeArgs prefixes a compose subcommand on the generated file.

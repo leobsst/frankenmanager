@@ -124,7 +124,7 @@ func (s *Service) ApplyOptional(ctx context.Context, name string) (OptionalResul
 		if err != nil {
 			return OptionalResult{}, err
 		}
-		if err := GenerateCompose(s.Dir, e, active); err != nil {
+		if err := GenerateCompose(s.Dir, e, st, active); err != nil {
 			return OptionalResult{}, err
 		}
 		customPath, err := ProjectPath(e, st)

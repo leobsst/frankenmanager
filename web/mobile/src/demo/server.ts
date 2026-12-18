@@ -70,6 +70,7 @@ function containerNames() {
   const engines = world.servers.map((s) => (s.engine === 'postgresql' ? 'franken_postgresql' : `franken_${s.engine}`))
   return [
     ...php.map((v) => `frankenphp-${v}`),
+    ...world.hosts.flatMap((h) => h.node?.container ?? []),
     'franken-caddy-proxy',
     ...(enabled('redis') ? ['franken_redis'] : []),
     ...(enabled('soketi') ? ['franken_soketi'] : []),
@@ -346,6 +347,19 @@ interface OpSpec {
  * Queues an operation like the daemon does (202): running shortly after, then succeeded (or failed) once `ms` has
  * elapsed. The progress is followed by polling `GET /api/v1/operations/{id}` and announced on the event stream.
  */
+/** A Node.js app, its empty fields read from a project that has a dev script. */
+function nodeHost(name: string, input: Schema<'NodeInput'>): Host {
+  const used = world.hosts.flatMap((h) => h.node?.port ?? [])
+  const port = input.port || Math.max(12_999, ...used) + 1
+  return {
+    name, kind: 'node', target: `127.0.0.1:${port}`, websocket: true,
+    node: {
+      directory: input.directory || defaultRoot(name, true), version: input.version || world.settings.DEFAULT_NODE_VERSION || '24',
+      command: input.command || 'npm run dev', port, container: `franken-node-${name}`,
+    },
+  }
+}
+
 function operation(kind: string, spec: OpSpec = {}): Operation {
   const id = `demo-${++opSeq}`
   const op: Operation = { id, kind, status: 'queued', events: [], created: new Date().toISOString() }
@@ -556,7 +570,7 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
     case 'POST /api/v1/stack/restart': {
       const targets = (body.targets ?? []) as string[]
       const affected = targets.includes('caddy') && body.build
-        ? containerNames().filter((n) => n.startsWith('frankenphp-') || n === 'franken-caddy-proxy')
+        ? containerNames().filter((n) => n.startsWith('frankenphp-') || n.startsWith('franken-node-') || n === 'franken-caddy-proxy')
         : targets.length ? ['franken-caddy-proxy'] : containerNames()
       return operation('restart', {
         ms: body.build ? 3_200 : 2_000,
@@ -569,7 +583,9 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
       const [name] = names
       if (!name) throw new ApiError(400, 'no domain given')
       if (world.hosts.some((h) => h.name === name)) conflict(`${name} is already registered`)
-      const h: Host = body.target
+      const h: Host = body.node
+        ? nodeHost(name, body.node as Schema<'NodeInput'>)
+        : body.target
         ? { name, kind: 'proxy', target: String(body.target), websocket: !!body.websocket }
         : body.static
           ? { name, kind: 'static', root: String(body.root || defaultRoot(name, true)), spa: !!body.spa }
@@ -723,7 +739,7 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
       },
     })
   }
-  if ((m = /^\/api\/v1\/hosts\/([^/]+)\/(aliases|php|certificate|websocket|caddyfile|caddyfile\/validate|caddyfile\/reset)$/.exec(path))) {
+  if ((m = /^\/api\/v1\/hosts\/([^/]+)\/(aliases|php|node|certificate|websocket|caddyfile|caddyfile\/validate|caddyfile\/reset)$/.exec(path))) {
     const h = host(m[1]!)
     switch (`${method} ${m[2]}`) {
       case 'POST aliases': {
@@ -738,6 +754,16 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
           start: () => world.restarting.add(`frankenphp-${php}`),
           apply: () => { h.php = php; world.restarting.delete(`frankenphp-${php}`) },
           log: [`frankenphp-${php}`, `${h.name} now served by PHP ${php}`],
+        })
+      }
+      case 'PUT node': {
+        if (!h.node) throw new ApiError(400, `${h.name} is not a Node.js app`)
+        const container = h.node.container
+        return operation('set-node', {
+          ms: 1_800,
+          start: () => world.restarting.add(container),
+          apply: () => { Object.assign(h, nodeHost(h.name, { ...h.node, ...body })); world.restarting.delete(container) },
+          log: [container, 'Local: ready'],
         })
       }
       case 'POST certificate':

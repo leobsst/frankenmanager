@@ -37,7 +37,7 @@
   "Restarting %s...": "Redémarrage de %s...",
   "Generating SSL certificates...": "Génération des certificats SSL...",
   "No project path known: set DEFAULT_PROJECT_PATH (frankenmanager configuration set) or use 'stop' then 'start --build --path <path>'.": "Aucun chemin de projet connu : définissez DEFAULT_PROJECT_PATH (frankenmanager configuration set) ou utilisez « stop » puis « start --build --path <path> ».",
-  "No PHP domain registered: no image to build.": "Aucun domaine PHP enregistré : aucune image à construire.",
+  "No PHP domain nor Node.js app registered: no image to build.": "Aucun domaine PHP ni app Node.js enregistré : aucune image à construire.",
   "Redis is disabled: run 'frankenmanager service enable redis' to use it.": "Redis est désactivé : lancez « frankenmanager service enable redis » pour l'utiliser.",
   "Soketi is disabled: run 'frankenmanager service enable soketi' to use it.": "Soketi est désactivé : lancez « frankenmanager service enable soketi » pour l'utiliser.",
   "The LAN DNS server is disabled: run 'frankenmanager service enable dns'.": "Le serveur DNS du réseau local est désactivé : lancez « frankenmanager service enable dns ».",

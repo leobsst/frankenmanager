@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { actions, active } from '../../composables/useFm'
+import { actions, active, envLabel } from '../../composables/useFm'
 
 const props = defineProps<{ target?: string }>()
 const { t } = useI18n()
 const open = defineModel<boolean>('open', { default: false })
 
-// Possible targets: PHP projects and proxy hosts.
+// Possible targets: PHP projects, Node.js apps and proxy hosts.
 const targets = computed(() => active.value
-  .filter((d) => d.kind === 'php' || d.kind === 'proxy')
-  .map((d) => ({ label: d.kind === 'proxy' ? t('aliasModal.targetProxy', { name: d.name, target: d.target }) : `${d.name} · PHP ${d.php}`, value: d.name })))
+  .filter((d) => ['php', 'node', 'proxy'].includes(d.kind))
+  .map((d) => ({ label: d.kind === 'proxy' ? t('aliasModal.targetProxy', { name: d.name, target: d.target }) : `${d.name} · ${envLabel(d)}`, value: d.name })))
 const target = ref('')
 const alias = ref('')
 const error = ref<string | null>(null)

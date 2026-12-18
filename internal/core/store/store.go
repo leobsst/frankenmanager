@@ -154,6 +154,15 @@ var schema = []string{
 		domain TEXT PRIMARY KEY,
 		websocket INTEGER NOT NULL DEFAULT 1
 	)`,
+	// The Node.js apps (see NodeApp), which earlier releases see as the
+	// proxy hosts they also are
+	`CREATE TABLE IF NOT EXISTS node_apps (
+		domain TEXT PRIMARY KEY,
+		directory TEXT NOT NULL,
+		version TEXT NOT NULL,
+		command TEXT NOT NULL,
+		port INTEGER NOT NULL
+	)`,
 	// The sessions of the dashboard: the SHA-256 of their token, never the
 	// token. Times in Unix seconds. Unknown to earlier releases
 	`CREATE TABLE IF NOT EXISTS dashboard_sessions (
@@ -568,11 +577,13 @@ func (s *Store) AddProxies(domains []string, target string) error {
 	return s.execEach("INSERT OR IGNORE INTO proxies (domain, target) VALUES (?, ?)", domains, target)
 }
 
-// RemoveProxies removes proxy hosts. Their aliases are left (see
-// RemoveAliasesForTargets).
+// RemoveProxies removes proxy hosts, the Node.js apps among them. Their
+// aliases are left (see RemoveAliasesForTargets).
 func (s *Store) RemoveProxies(domains []string) error {
-	if err := s.execEach("DELETE FROM proxy_options WHERE domain = ?", domains); err != nil {
-		return err
+	for _, table := range []string{"proxy_options", "node_apps"} {
+		if err := s.execEach("DELETE FROM "+table+" WHERE domain = ?", domains); err != nil {
+			return err
+		}
 	}
 	return s.execEach("DELETE FROM proxies WHERE domain = ?", domains)
 }
@@ -705,7 +716,7 @@ func (s *Store) Reset() error {
 }
 
 // resetTables are the tables Reset empties.
-var resetTables = []string{"domains", "aliases", "proxies", "static_hosts", "certificates", "workers", "dns_clients"}
+var resetTables = []string{"domains", "aliases", "proxies", "proxy_options", "node_apps", "static_hosts", "certificates", "workers", "dns_clients"}
 
 // --- Helpers -----------------------------------------------------------------
 

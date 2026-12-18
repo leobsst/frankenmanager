@@ -813,8 +813,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Add PHP, proxy or static hosts (stack running)
-         * @description Operation `hosts.add`. With `target`: proxy hosts, result `ProxyResult`.
+         * Add PHP, Node.js, proxy or static hosts (stack running)
+         * @description Operation `hosts.add`. With `node`: a Node.js app, one domain, result
+         *     `NodeResult`. With `target`: proxy hosts, result `ProxyResult`.
          *     With `static`: static hosts, result `StaticResult`. Otherwise PHP domains,
          *     result `PHPResult`. Hosts already registered are skipped: an empty result
          *     means nothing was added.
@@ -1102,6 +1103,45 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["PHPRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hosts/{name}/node": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change how a Node.js app runs (stack running)
+         * @description Operation `hosts.node`, result `NodeResult`. The fields left out are unchanged. The
+         *     container of the app is recreated; a failure puts the app back as it was.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NodeInput"];
                 };
             };
             responses: {
@@ -4693,16 +4733,44 @@ export interface components {
         Host: {
             name: string;
             /** @enum {string} */
-            kind: "php" | "proxy" | "static" | "alias";
+            kind: "php" | "node" | "proxy" | "static" | "alias";
             /** @description PHP version of a PHP domain. */
             php?: string;
-            /** @description Upstream of a proxy host */
+            /** @description Upstream of a proxy host or Node.js app, target of an alias. */
             target?: string;
             /** @description Directory of a static host */
             root?: string;
             spa?: boolean;
-            /** @description Proxy host: forwards the WebSocket connections. */
+            /** @description Proxy host or Node.js app: forwards the WebSocket connections. */
             websocket?: boolean;
+            node?: components["schemas"]["NodeHost"];
+        };
+        /** @description How the Node.js app of a host runs. */
+        NodeHost: {
+            /** @description The project, relative to the projects root. */
+            directory: string;
+            /** @description Major version of Node.js. */
+            version: string;
+            /** @description Run by a shell in the directory, with `PORT` and `HOST` set. */
+            command: string;
+            /** @description Port of 127.0.0.1 the app listens on. */
+            port: number;
+            /** @description Its container, for its logs, statistics and actions. */
+            container: string;
+        };
+        /**
+         * @description How a Node.js app runs. The fields left out are read from the project when the app
+         *     is added, and unchanged when it is edited.
+         */
+        NodeInput: {
+            /** @description The project, relative to the projects root. Default: the domain without its TLD. */
+            directory?: string;
+            /** @description Major version of Node.js. Default: the one of `.nvmrc`, `.node-version` or `package.json`, otherwise `DEFAULT_NODE_VERSION`. */
+            version?: string;
+            /** @description Default: the `dev` script of the project, otherwise `start` (`start` only in production). */
+            command?: string;
+            /** @description Default: a free port. */
+            port?: number;
         };
         Service: {
             /** @enum {string} */
@@ -4787,6 +4855,17 @@ export interface components {
         PHPResult: {
             domains: string[] | null;
             php: string;
+        };
+        NodeResult: {
+            /** @description The app, null when nothing was done. */
+            app: components["schemas"]["NodeApp"] | null;
+        };
+        NodeApp: {
+            domain: string;
+            directory: string;
+            version: string;
+            command: string;
+            port: number;
         };
         ProxyResult: {
             domains: string[] | null;

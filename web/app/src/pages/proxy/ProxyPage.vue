@@ -16,7 +16,7 @@ import TablePagination from '../../components/shared/TablePagination.vue'
 import { usePagination } from '../../composables/usePagination'
 import { focusField } from '../../composables/focus'
 import { simpleDomain } from '../../composables/caddyfile'
-import { actions, active, aliasTarget, caddyfilePathOf, containerFor, domainStatus, hasSiteCaddyfile, isCaddyfileCustom, isProxied, servedPath, state, type Domain, type FieldErrors } from '../../composables/useFm'
+import { actions, active, aliasTarget, caddyfilePathOf, containerFor, domainStatus, envLabel, hasSiteCaddyfile, isCaddyfileCustom, isProxied, servedPath, state, type Domain, type FieldErrors } from '../../composables/useFm'
 import { formatNumber } from '../../i18n'
 import { useI18n } from 'vue-i18n'
 
@@ -28,7 +28,8 @@ const tabs = computed(() => [{ label: t('proxy.tabs.routes'), value: 'routes' },
 const form = reactive({ source: '', target: 'http://127.0.0.1:5173', type: 'address', protocol: 'https', websocket: true })
 const errors = ref<FieldErrors>({})
 const archive = ref<string | null>(null)
-const archivedKind = computed(() => state.domains.find((d) => d.name === archive.value)?.kind)
+/** The domain to remove is a route alone, without a Caddyfile to archive. */
+const removesRoute = computed(() => state.domains.some((d) => d.name === archive.value && relayed(d)))
 
 const caddyUp = computed(() => state.containers.find((c) => c.kind === 'caddy')?.status === 'running')
 const stats = computed(() => [
@@ -39,16 +40,19 @@ const stats = computed(() => [
     sub: t('proxy.stats.latency'),
   },
 ])
-// Alias targets: PHP projects and proxy hosts.
+// Alias targets: PHP projects, Node.js apps and proxy hosts.
 const aliasTargets = computed(() => active.value
-  .filter((d) => d.kind === 'php' || d.kind === 'proxy')
-  .map((d) => ({ label: d.kind === 'proxy' ? `${d.name} · proxy` : `${d.name} · PHP ${d.php}`, value: d.name })))
+  .filter((d) => ['php', 'node', 'proxy'].includes(d.kind))
+  .map((d) => ({ label: d.kind === 'proxy' ? `${d.name} · proxy` : `${d.name} · ${envLabel(d)}`, value: d.name })))
 
-const dest = (d: Domain) => (d.kind === 'proxy' ? d.target : d.kind === 'alias' ? `→ ${d.aliasOf}` : d.kind === 'static' ? t('proxy.dest.files') : `127.0.0.1:${containerFor(d)?.port ?? '—'}`)
+const dest = (d: Domain) => (d.kind === 'proxy' || d.kind === 'node' ? d.target : d.kind === 'alias' ? `→ ${d.aliasOf}` : d.kind === 'static' ? t('proxy.dest.files') : `127.0.0.1:${containerFor(d)?.port ?? '—'}`)
 // A proxy route relays WebSocket by default (Caddy); when refused, an upgrade gets a 403 (v0.11.0).
 const wsAllowed = (d: Domain) => d.websocket !== false
+/** Forwarded to an address: a proxy host, or a Node.js app on its port. */
+const relayed = (d: Domain) => d.kind === 'proxy' || d.kind === 'node'
 const kind = (d: Domain) => {
   if (d.kind === 'proxy') return wsAllowed(d) ? t('proxy.kind.proxy') : t('proxy.kind.proxyNoWs')
+  if (d.kind === 'node') return wsAllowed(d) ? t('proxy.kind.node') : t('proxy.kind.nodeNoWs')
   if (d.kind === 'alias') return isProxied(d) ? t('proxy.kind.proxyAlias') : t('proxy.kind.alias')
   if (d.kind === 'static') return d.spa ? t('proxy.kind.spa') : t('proxy.kind.static')
   return t('proxy.kind.php')
@@ -59,8 +63,8 @@ function caddyBlock(d: Domain) {
   // A static host is imported from its own file, served by the reverse proxy (projects folder mounted read-only).
   if (d.kind === 'static') return `# ${d.name} → ${servedPath(d)}\nimport /etc/caddy/sites/static/${simpleDomain(d.name)}_Caddyfile`
   const up = aliasTarget(d)
-  const upstream = d.kind === 'proxy' ? d.target : up?.kind === 'proxy' ? `${up.target} {\n    header_up Host ${up.name}\n  }` : `frankenphp-${d.php}:80`
-  const noWs = d.kind === 'proxy' && !wsAllowed(d)
+  const upstream = relayed(d) ? d.target : up && relayed(up) ? `${up.target} {\n    header_up Host ${up.name}\n  }` : `frankenphp-${d.php}:80`
+  const noWs = relayed(d) && !wsAllowed(d)
     ? '  @websocket {\n    header Connection *Upgrade*\n    header Upgrade websocket\n  }\n  respond @websocket "WebSocket connections are disabled for this host" 403\n'
     : ''
   return `${d.name} {\n  tls internal\n${noWs}  reverse_proxy ${upstream}\n}`
@@ -118,13 +122,13 @@ const columns = computed<TableColumn<Domain>[]>(() => [
           :items="[
             [
               ...(hasSiteCaddyfile(row.original) ? [{ label: t('proxy.menu.editCaddyfile'), icon: 'i-lucide-file-code', onSelect: () => edit(row.original.name) }] : []),
-              ...(row.original.kind === 'proxy' ? [{
+              ...(relayed(row.original) ? [{
                 label: wsAllowed(row.original) ? t('proxy.menu.refuseWs') : t('proxy.menu.allowWs'), icon: 'i-lucide-radio',
                 onSelect: () => actions.setWebsocket(row.original.name, !wsAllowed(row.original)),
               }] : []),
               { label: t('proxy.menu.reload'), icon: 'i-lucide-rotate-cw', onSelect: () => actions.restartContainer('caddy') },
             ],
-            [{ label: row.original.kind === 'proxy' ? t('proxy.menu.deleteRoute') : t('proxy.menu.archive'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => { archive = row.original.name } }],
+            [{ label: relayed(row.original) ? t('proxy.menu.deleteRoute') : t('proxy.menu.archive'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => { archive = row.original.name } }],
           ]"
         >
           <UButton color="neutral" variant="ghost" icon="i-lucide-ellipsis" :aria-label="t('common.actions')" />
@@ -188,8 +192,8 @@ const columns = computed<TableColumn<Domain>[]>(() => [
     :open="!!archive"
     :eyebrow="t('nav.proxy')"
     :title="t('proxy.confirm.title', { name: archive })"
-    :description="archivedKind === 'proxy' ? t('proxy.confirm.descriptionRoute') : t('proxy.confirm.descriptionSite')"
-    :confirm="archivedKind === 'proxy' ? t('proxy.menu.deleteRoute') : t('proxy.confirm.removeSite')"
+    :description="removesRoute ? t('proxy.confirm.descriptionRoute') : t('proxy.confirm.descriptionSite')"
+    :confirm="removesRoute ? t('proxy.menu.deleteRoute') : t('proxy.confirm.removeSite')"
     @update:open="(v: boolean) => { if (!v) archive = null }"
     @confirm="actions.archiveDomain(archive!)"
   />

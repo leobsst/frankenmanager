@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/compose"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
 	"github.com/leobsst/frankenmanager/internal/core/env"
+	"github.com/leobsst/frankenmanager/internal/core/node"
 	"github.com/leobsst/frankenmanager/internal/core/s3"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -37,7 +39,8 @@ func ProjectPath(e *env.Env, s *store.Store) (string, error) {
 }
 
 // ComposeOptions returns what the compose file describes, from the
-// configuration. staticSites mounts the static hosts in the reverse proxy.
+// configuration, but the Node.js apps (see GenerateCompose). staticSites
+// mounts the static hosts in the reverse proxy.
 func ComposeOptions(e *env.Env, phpVersions []string, staticSites bool) compose.Options {
 	return compose.Options{
 		StaticSites: staticSites,
@@ -53,17 +56,27 @@ func ComposeOptions(e *env.Env, phpVersions []string, staticSites bool) compose.
 	}
 }
 
-// GenerateCompose rewrites the compose file from the configuration. The
-// static hosts are mounted when their site files exist.
-func GenerateCompose(dataDir string, e *env.Env, phpVersions []string) error {
+// GenerateCompose rewrites the compose file from the configuration and the
+// Node.js apps of the store. The static hosts are mounted when their site
+// files exist.
+func GenerateCompose(dataDir string, e *env.Env, st *store.Store, phpVersions []string) error {
 	if e.S3Enabled() {
 		dir := e.ResolveDir(s3.DirKey, s3.DefaultDir, dataDir)
 		if err := s3.WriteConfig(dataDir, dir, e, e.IsProduction()); err != nil {
 			return err
 		}
 	}
-	static := caddyfile.HasStaticSites(e.ResolveDir("CADDY_DIR", "./caddy", dataDir))
-	_, err := compose.Write(dataDir, ComposeOptions(e, phpVersions, static))
+	apps, err := st.NodeApps()
+	if err != nil {
+		return err
+	}
+	o := ComposeOptions(e, phpVersions, caddyfile.HasStaticSites(e.ResolveDir("CADDY_DIR", "./caddy", dataDir)))
+	if len(apps) > 0 {
+		o.NodeApps, o.NPMConfig = apps, node.UserConfig()
+		_, err := os.Stat(filepath.Join(e.CertsDir(dataDir), "rootCA.pem"))
+		o.RootCA = err == nil
+	}
+	_, err = compose.Write(dataDir, o)
 	return err
 }
 
@@ -85,10 +98,11 @@ func ComposeDown(ctx context.Context, d *docker.Manager, e *env.Env, s *store.St
 }
 
 // ComposeUp regenerates the compose file and brings the whole stack up to
-// date, customPath being the projects root mounted in the PHP containers.
-func ComposeUp(ctx context.Context, d *docker.Manager, e *env.Env, phpVersions []string,
+// date, customPath being the projects root mounted in the PHP containers and
+// those of the Node.js apps.
+func ComposeUp(ctx context.Context, d *docker.Manager, e *env.Env, st *store.Store, phpVersions []string,
 	customPath string) error {
-	if err := GenerateCompose(d.Dir, e, phpVersions); err != nil {
+	if err := GenerateCompose(d.Dir, e, st, phpVersions); err != nil {
 		return err
 	}
 	vars, err := e.ComposeEnvVars(d.Dir, customPath, e.DBEngines())
@@ -99,6 +113,9 @@ func ComposeUp(ctx context.Context, d *docker.Manager, e *env.Env, phpVersions [
 		if err := BuildS3Gateway(ctx, d); err != nil {
 			return err
 		}
+	}
+	if err := BuildNodeImages(ctx, d, st, false); err != nil {
+		return err
 	}
 	if err := OwnProxyFiles(ctx, d, e); err != nil {
 		return err

@@ -138,5 +138,6 @@
   "Run phpMyAdmin when MariaDB or MySQL is enabled (dev only)": "Lancer phpMyAdmin quand MariaDB ou MySQL est activé (dev uniquement)",
   "Run pgAdmin when PostgreSQL is enabled (dev only)": "Lancer pgAdmin quand PostgreSQL est activé (dev uniquement)",
   "pgAdmin only runs in development, with PostgreSQL in DB_ENGINES.": "pgAdmin ne tourne qu'en développement, avec PostgreSQL dans DB_ENGINES.",
-  "phpMyAdmin only runs in development, with MariaDB or MySQL in DB_ENGINES.": "phpMyAdmin ne tourne qu'en développement, avec MariaDB ou MySQL dans DB_ENGINES."
+  "phpMyAdmin only runs in development, with MariaDB or MySQL in DB_ENGINES.": "phpMyAdmin ne tourne qu'en développement, avec MariaDB ou MySQL dans DB_ENGINES.",
+  "Node.js version of the projects that do not tell theirs": "Version de Node.js des projets qui n'indiquent pas la leur"
 }

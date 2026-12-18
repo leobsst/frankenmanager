@@ -116,5 +116,7 @@
   "FrankenManager %s is available": "FrankenManager %s est disponible",
   "This machine runs version %s: open the dashboard to see what is new.": "Cette machine utilise la version %s : ouvrez le dashboard pour voir les nouveautés.",
   "%s runs version %s: open the dashboard to see what is new.": "%s utilise la version %s : ouvrez le dashboard pour voir les nouveautés.",
-  "Give either keys or a prefix, not both.": "Indiquez soit des clés, soit un préfixe, pas les deux."
+  "Give either keys or a prefix, not both.": "Indiquez soit des clés, soit un préfixe, pas les deux.",
+  "A Node.js app has no target, root nor PHP version, and is not static.": "Une app Node.js n'a ni cible, ni dossier servi, ni version de PHP, et n'est pas statique.",
+  "A Node.js app has one domain: give it others as alternate hosts.": "Une app Node.js a un seul domaine : donnez-lui-en d'autres sous forme d'alias."
 }
