@@ -19,6 +19,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
 	"github.com/leobsst/frankenmanager/internal/core/databases"
 	"github.com/leobsst/frankenmanager/internal/core/domains"
+	"github.com/leobsst/frankenmanager/internal/core/dotenv"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
 	"github.com/leobsst/frankenmanager/internal/core/store"
@@ -255,7 +256,7 @@ func (s *Service) configure(ctx context.Context, p *Plan) error {
 		return err
 	}
 	// The .env files to adapt, by directory
-	envs := map[string]map[string]*dotenv{}
+	envs := map[string]map[string]*dotenv.File{}
 	modes := map[string]fs.FileMode{}
 	var dirs, asIs []string
 	for _, name := range untracked {
@@ -274,10 +275,10 @@ func (s *Service) configure(ctx context.Context, p *Plan) error {
 		}
 		if base == envFile || base == envFileLocal {
 			if envs[dir] == nil {
-				envs[dir] = map[string]*dotenv{}
+				envs[dir] = map[string]*dotenv.File{}
 				dirs = append(dirs, dir)
 			}
-			envs[dir][base], modes[name] = parseDotenv(string(data)), mode
+			envs[dir][base], modes[name] = dotenv.Parse(string(data)), mode
 			continue
 		}
 		if err := writeFile(target, data, mode); err != nil {

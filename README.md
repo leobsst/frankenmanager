@@ -26,6 +26,7 @@
 - Multi-site management with custom local domains (`.test`) and **several PHP versions at once** (8.2, 8.3, 8.4, 8.5), switchable per domain
 - PHP hosts, **Node.js apps**, **static hosts**, **proxy hosts** and **aliases**, from one command each
 - **Clones** of a project: several branches served at once from one Git repository, each with its own domain, `.env` and database
+- **Secrets** of the projects, encrypted on your machine, and their `.env` files written from a template you can commit
 - **Passwords encrypted** in the configuration, with a key kept in the keychain of your session
 - Trusted HTTPS for every domain (mkcert, or a certificate of your own), including inside the PHP containers
 - MariaDB, MySQL and PostgreSQL, with phpMyAdmin and pgAdmin at `https://phpmyadmin.frankenmanager.test` and `https://pgadmin.frankenmanager.test` (on by default, each one can be turned off); optional Redis, Soketi (WebSocket), an S3 server ([Garage](https://garagehq.deuxfleurs.fr)) and a local mail server (SMTP) that keeps every message for the dashboard to show, and optionally reads it in a mail client over IMAP, without Docker

@@ -59,6 +59,54 @@ func (s *Store) AddDBPassword(engine, password string, repeated ...int64) error 
 	})
 }
 
+// Secret is a secret of a project, which its .env file gets (package
+// secrets). Its value is always encrypted.
+type Secret struct {
+	Project, Name, Value string
+	Updated              time.Time
+}
+
+// Secrets returns the secrets of every project, by project and name.
+func (s *Store) Secrets() ([]Secret, error) {
+	return queryList(s.db, "SELECT project, name, value, updated FROM secrets ORDER BY project, name", func(r *sql.Rows) (Secret, error) {
+		var v Secret
+		var updated int64
+		err := r.Scan(&v.Project, &v.Name, &v.Value, &updated)
+		v.Updated = time.Unix(updated, 0)
+		return v, err
+	})
+}
+
+// SetSecrets stores secrets, all or none, at the current time.
+func (s *Store) SetSecrets(secrets []Secret) error {
+	return s.inTx(func(tx *sql.Tx) error {
+		for _, v := range secrets {
+			if _, err := tx.Exec("INSERT OR REPLACE INTO secrets (project, name, value, updated) VALUES (?, ?, ?, ?)",
+				v.Project, v.Name, v.Value, time.Now().Unix()); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func removeSecret(tx *sql.Tx, project, name string) error {
+	_, err := tx.Exec("DELETE FROM secrets WHERE project = ? AND name = ?", project, name)
+	return err
+}
+
+// RemoveSecrets deletes secrets of a project, all or none.
+func (s *Store) RemoveSecrets(project string, names []string) error {
+	return s.inTx(func(tx *sql.Tx) error {
+		for _, name := range names {
+			if err := removeSecret(tx, project, name); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // Replacement is a value written another way: encrypted, or decrypted.
 type Replacement struct{ Old, New string }
 
@@ -67,10 +115,15 @@ type SecretChanges struct {
 	Config      map[string]Replacement
 	Settings    map[string]Replacement
 	DBPasswords map[int64]Replacement
+	// Secrets are those of the projects, by project and name: never
+	// rewritten, only forgotten
+	Secrets map[[2]string]Replacement
 }
 
 // Len returns the number of values.
-func (c SecretChanges) Len() int { return len(c.Config) + len(c.Settings) + len(c.DBPasswords) }
+func (c SecretChanges) Len() int {
+	return len(c.Config) + len(c.Settings) + len(c.DBPasswords) + len(c.Secrets)
+}
 
 // RewriteSecrets applies changes and stores the setting key=value with them,
 // in one transaction. A value changed in the meantime is left alone.
@@ -109,6 +162,11 @@ func (s *Store) ForgetSecrets(c SecretChanges, settings ...string) error {
 		}
 		for id := range c.DBPasswords {
 			if _, err := tx.Exec("DELETE FROM db_password_history WHERE id = ?", id); err != nil {
+				return err
+			}
+		}
+		for k := range c.Secrets {
+			if err := removeSecret(tx, k[0], k[1]); err != nil {
 				return err
 			}
 		}

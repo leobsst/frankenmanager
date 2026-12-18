@@ -8,6 +8,7 @@ import (
 
 	"github.com/leobsst/frankenmanager/internal/core/caddyfile"
 	"github.com/leobsst/frankenmanager/internal/core/compose"
+	"github.com/leobsst/frankenmanager/internal/core/dotenv"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/i18n"
 )
@@ -62,10 +63,10 @@ type adapted struct {
 
 // adapt edits the .env files of a directory, by name, so that the clone runs
 // next to its source: its own address, databases and cache keys.
-func (p project) adapt(files map[string]*dotenv) adapted {
+func (p project) adapt(files map[string]*dotenv.File) adapted {
 	var res adapted
 	// The local file first: it overrides the other
-	var present []*dotenv
+	var present []*dotenv.File
 	for _, name := range []string{envFileLocal, envFile} {
 		if f := files[name]; f != nil {
 			present = append(present, f)
@@ -77,7 +78,7 @@ func (p project) adapt(files map[string]*dotenv) adapted {
 	get := func(keys ...string) string {
 		for _, f := range present {
 			for _, k := range keys {
-				if v, ok := f.get(k); ok {
+				if v, ok := f.Get(k); ok {
 					return v
 				}
 			}
@@ -86,7 +87,7 @@ func (p project) adapt(files map[string]*dotenv) adapted {
 	}
 	edit := func(fn func(key, value string) string) {
 		for _, f := range present {
-			f.edit(fn)
+			f.Edit(fn)
 		}
 	}
 	// missing are the variables no file sets
@@ -94,7 +95,7 @@ func (p project) adapt(files map[string]*dotenv) adapted {
 	set := func(key, value string) {
 		found := false
 		for _, f := range present {
-			found = f.set(key, value) || found
+			found = f.Set(key, value) || found
 		}
 		if !found {
 			missing = append(missing, [2]string{key, value})
@@ -127,7 +128,7 @@ func (p project) adapt(files map[string]*dotenv) adapted {
 		res.warnings = append(res.warnings, i18n.Tf("The clone uses the same S3 bucket as its source: %s", bucket))
 	}
 
-	present[len(present)-1].add(i18n.T("Added by FrankenManager for this clone"), missing)
+	present[len(present)-1].Add(i18n.T("Added by FrankenManager for this clone"), missing)
 	return res
 }
 

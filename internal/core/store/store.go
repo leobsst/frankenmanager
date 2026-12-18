@@ -247,6 +247,14 @@ var schema = []string{
 		password TEXT NOT NULL,
 		added INTEGER NOT NULL
 	)`,
+	// The secrets of the projects (see Secret), updated in Unix seconds
+	`CREATE TABLE IF NOT EXISTS secrets (
+		project TEXT NOT NULL,
+		name TEXT NOT NULL,
+		value TEXT NOT NULL,
+		updated INTEGER NOT NULL,
+		PRIMARY KEY (project, name)
+	)`,
 	// The clones of the projects (see Clone). Unknown to earlier releases,
 	// which leave it alone
 	`CREATE TABLE IF NOT EXISTS clones (

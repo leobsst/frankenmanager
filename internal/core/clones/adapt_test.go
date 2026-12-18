@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/leobsst/frankenmanager/internal/core/dotenv"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 )
 
@@ -19,8 +20,8 @@ func testProject() project {
 }
 
 func adaptOne(p project, content string) (string, adapted) {
-	f := parseDotenv(content)
-	res := p.adapt(map[string]*dotenv{envFile: f})
+	f := dotenv.Parse(content)
+	res := p.adapt(map[string]*dotenv.File{envFile: f})
 	return f.String(), res
 }
 

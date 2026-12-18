@@ -3,6 +3,7 @@ package env
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/leobsst/frankenmanager/internal/core/dbpasswords"
 	"github.com/leobsst/frankenmanager/internal/core/store"
@@ -13,6 +14,11 @@ import (
 
 // PushKeyName is what the key of the push notifications is encrypted as.
 const PushKeyName = "settings:" + store.SettingPushKey
+
+// SecretName is what a secret of a project is encrypted as.
+func SecretName(project, name string) string { return secretPrefix + project + "/" + name }
+
+const secretPrefix = "secret:"
 
 // configName is what the value of a setting is encrypted as.
 func configName(key string) string { return "configuration:" + key }
@@ -31,6 +37,7 @@ func database(dataDir string) store.ConfigDB {
 func eachSecret(s *store.Store, fn func(label, name, value string) (string, error)) (store.SecretChanges, error) {
 	c := store.SecretChanges{
 		Config: map[string]store.Replacement{}, Settings: map[string]store.Replacement{}, DBPasswords: map[int64]store.Replacement{},
+		Secrets: map[[2]string]store.Replacement{},
 	}
 	config, err := s.Config()
 	if err != nil {
@@ -73,6 +80,19 @@ func eachSecret(s *store.Store, fn func(label, name, value string) (string, erro
 		}
 		if now != p.Password {
 			c.DBPasswords[p.ID] = store.Replacement{Old: p.Password, New: now}
+		}
+	}
+	projects, err := s.Secrets()
+	if err != nil {
+		return c, err
+	}
+	for _, p := range projects {
+		now, err := fn(p.Project+"/"+p.Name, SecretName(p.Project, p.Name), p.Value)
+		if err != nil {
+			return c, err
+		}
+		if now != p.Value {
+			c.Secrets[[2]string{p.Project, p.Name}] = store.Replacement{Old: p.Value, New: now}
 		}
 	}
 	return c, nil
@@ -151,11 +171,17 @@ func Encrypt(dataDir string) error {
 }
 
 // Decrypt puts the secrets back in clear, as earlier releases read them, and
-// keeps them so.
+// keeps them so. Those of the projects, which these do not know, stay
+// encrypted.
 func Decrypt(dataDir string) error {
 	return database(dataDir).With(func(s *store.Store) error {
 		v := vault.New(s)
-		changes, err := eachSecret(s, func(_, name, value string) (string, error) { return v.Open(name, value) })
+		changes, err := eachSecret(s, func(_, name, value string) (string, error) {
+			if strings.HasPrefix(name, secretPrefix) {
+				return value, nil
+			}
+			return v.Open(name, value)
+		})
 		if err != nil {
 			return err
 		}
