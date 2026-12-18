@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/leobsst/frankenmanager/internal/core/dashboard"
 	"github.com/leobsst/frankenmanager/internal/core/dns"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
 	"github.com/leobsst/frankenmanager/internal/core/env"
@@ -128,12 +129,12 @@ func (a *app) start(ctx context.Context, domains []string, o startOptions) error
 	}
 	// The daemon of the dashboard, handed to the service manager: it then
 	// runs at login (DAEMON_AUTOSTART=false: on demand only)
-	dashboard := ""
+	dashboardAddr := ""
 	if e.Get(env.DaemonAutostartKey) != "false" {
 		if _, _, err := a.ensureDaemon(ctx, dir); err != nil {
 			a.log.Warning(i18n.Tf("The dashboard daemon did not start: %v", err))
-		} else {
-			dashboard = a.dashboardURL(e, dir)
+		} else if dashboard.Enabled(e) {
+			dashboardAddr = a.dashboardURL(e, dir)
 		}
 	}
 
@@ -165,8 +166,8 @@ func (a *app) start(ctx context.Context, domains []string, o startOptions) error
 	if mail.Enabled(e) {
 		a.logMail(e)
 	}
-	if dashboard != "" {
-		a.log.Info(i18n.Tf("Dashboard: %s", dashboard))
+	if dashboardAddr != "" {
+		a.log.Info(i18n.Tf("Dashboard: %s", dashboardAddr))
 	}
 	if res.DNSListen != "" {
 		ips, err := dns.ResolveIPs(e)

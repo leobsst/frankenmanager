@@ -43,6 +43,12 @@ type Server struct {
 	OpenStore  func() (*store.Store, error)
 	LoadAccess func() (AccessConfig, error)
 	RemoteCert func(cfg AccessConfig) (certFile, keyFile string, err error)
+	// OpenLocal opens the listeners of this machine again (see Serve), once
+	// the dashboard is turned back on; nil: they stay as Serve got them
+	OpenLocal func() (local, dashboard net.Listener, err error)
+	// ReloadLanguage selects the language of the messages again: on start,
+	// then regularly and when CLI_LANGUAGE changes. Nil: it stays the same.
+	ReloadLanguage func()
 	// LANIP returns the address of the host on the local network
 	LANIP func() string
 	// InterfaceIPs returns the addresses of the host on each of its network
@@ -81,6 +87,7 @@ type Server struct {
 	launches  pairingCodes // the launch codes of the dashboard (launch.go)
 	approvals approvals    // the sign-in requests waiting for an answer (approval.go)
 	streams   streamSet
+	local     localAccess
 	remote    remoteListener
 	updates   updateCache
 	push      pushState
@@ -120,7 +127,8 @@ func (s *Server) Handler() http.Handler { return s.routes() }
 // Serve runs the queue and serves the API on the socket listener (CLI, no
 // token), the HTTP one (127.0.0.1:DASHBOARD_PORT, token and headers
 // checked) and the HTTPS one of the dashboard (127.0.0.1:DASHBOARD_HTTPS_PORT,
-// see dashboardGuard) until ctx is done. Any listener may be nil.
+// see dashboardGuard) until ctx is done. Any listener may be nil: the last two
+// are while the dashboard is turned off.
 func (s *Server) Serve(ctx context.Context, socket, local, dashboard net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -137,6 +145,7 @@ func (s *Server) Serve(ctx context.Context, socket, local, dashboard net.Listene
 	s.mu.Lock()
 	s.serveCtx = ctx
 	s.mu.Unlock()
+	s.reloadLanguage()
 	s.ReloadAccess()
 	defer s.remote.stop()
 	// A change made without the daemon (a command run in its own process)
@@ -149,29 +158,31 @@ func (s *Server) Serve(ctx context.Context, socket, local, dashboard net.Listene
 			case <-ctx.Done():
 				return
 			case <-tick.C:
+				s.reloadLanguage()
 				s.ReloadAccess()
 			}
 		}
 	}()
 
-	api := s.routes()
 	var servers []*http.Server
-	errs := make(chan error, 3)
-	serve := func(ln net.Listener, h http.Handler) {
-		srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second,
-			BaseContext: func(net.Listener) context.Context { return ctx }}
-		servers = append(servers, srv)
-		go func() { errs <- srv.Serve(ln) }()
+	errs := make(chan error, 1)
+	fail := func(err error) {
+		select {
+		case errs <- err:
+		default: // already ending
+		}
 	}
 	if socket != nil {
-		serve(socket, api)
+		srv := &http.Server{Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second,
+			BaseContext: func(net.Listener) context.Context { return ctx }}
+		servers = append(servers, srv)
+		go func() { fail(srv.Serve(socket)) }()
 	}
-	if local != nil {
-		serve(local, s.guard(api))
-	}
-	if dashboard != nil {
-		serve(dashboard, s.dashboardGuard(api))
-	}
+	s.local.mu.Lock()
+	s.local.fail = fail
+	s.local.mu.Unlock()
+	s.serveLocal(ctx, local, dashboard)
+	defer s.local.stop()
 
 	select {
 	case <-ctx.Done():
@@ -184,6 +195,12 @@ func (s *Server) Serve(ctx context.Context, socket, local, dashboard net.Listene
 	}
 	s.shutdown(servers)
 	return nil
+}
+
+func (s *Server) reloadLanguage() {
+	if s.ReloadLanguage != nil {
+		s.ReloadLanguage()
+	}
 }
 
 // Stop ends Serve, after the requests in progress.

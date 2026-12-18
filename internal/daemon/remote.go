@@ -52,9 +52,9 @@ func (s *Server) logf(format string, args ...any) {
 	}
 }
 
-// ReloadAccess reads the access settings again and starts, stops or
-// restarts the remote access to match them: on at start, then after a
-// change of a DASHBOARD_* setting. The remote access needs a password: it
+// ReloadAccess reads the access settings again and opens or closes the
+// access of this machine, and starts, stops or restarts the remote access to
+// match them: on at start, then after a change of a DASHBOARD_* setting. The remote access needs a password: it
 // stays off without one.
 func (s *Server) ReloadAccess() {
 	ctx := s.serveContext()
@@ -67,7 +67,8 @@ func (s *Server) ReloadAccess() {
 		return
 	}
 	s.accessCfg.Store(&cfg)
-	if !access.Remote(cfg.Mode) {
+	s.applyLocal(ctx, cfg)
+	if cfg.Disabled || !access.Remote(cfg.Mode) {
 		s.remote.stop()
 		return
 	}

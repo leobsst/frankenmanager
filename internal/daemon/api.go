@@ -764,6 +764,10 @@ func cutsRemote(cfg AccessConfig, addr netip.Addr, key string, v *string) string
 		value = strings.TrimSpace(*v)
 	}
 	switch key {
+	case env.DashboardEnabledKey:
+		if strings.EqualFold(value, "false") {
+			return i18n.T("This change would close the remote access this device uses: make it from this machine.")
+		}
 	case env.DashboardAccessKey:
 		mode := strings.ToLower(value)
 		if !access.Remote(mode) {
@@ -840,7 +844,15 @@ func (s *Server) setSetting(w http.ResponseWriter, r *http.Request) {
 				s.approvals.clear()
 			}
 			s.ReloadAccess()
+			if d.Key == env.DashboardEnabledKey {
+				if err := ws.Stack.ApplyDashboard(ctx); err != nil {
+					return nil, err
+				}
+			}
 			res.Hint = ""
+		}
+		if d.Key == env.LanguageKey {
+			s.reloadLanguage()
 		}
 		if d.Apply == env.ApplyLive {
 			o, err := ws.Stack.ApplyOptional(ctx, d.Service)

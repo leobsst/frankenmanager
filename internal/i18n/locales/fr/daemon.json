@@ -1,5 +1,8 @@
 {
   "Dashboard API listening on http://%s (token: %s)": "API du dashboard à l'écoute sur http://%s (jeton : %s)",
+  "The dashboard is turned off (DASHBOARD_ENABLED): only the CLI reaches the daemon.": "Le dashboard est désactivé (DASHBOARD_ENABLED) : seule la CLI accède au daemon.",
+  "dashboard turned off": "dashboard désactivé",
+  "The dashboard is turned off: turn it on with 'frankenmanager configuration set %s true'.": "Le dashboard est désactivé : activez-le avec « frankenmanager configuration set %s true ».",
   "CLI socket: %s": "Socket du CLI : %s",
   "Dashboard API stopped.": "API du dashboard arrêtée.",
   "A daemon is already running (%s).": "Un daemon est déjà lancé (%s).",

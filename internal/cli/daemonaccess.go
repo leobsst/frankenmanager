@@ -29,6 +29,7 @@ func loadAccess(dir string) (daemon.AccessConfig, error) {
 		return daemon.AccessConfig{}, err
 	}
 	cfg := daemon.AccessConfig{
+		Disabled:     !dashboard.Enabled(e),
 		Mode:         e.Get(env.DashboardAccessKey),
 		PasswordHash: e.Get(env.DashboardPasswordKey),
 		LocalAuth:    e.Get(env.DashboardLocalAuthKey) == "true",

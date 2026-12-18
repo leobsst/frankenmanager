@@ -23,6 +23,9 @@ import (
 
 // AccessConfig is the access to the dashboard, read from the settings.
 type AccessConfig struct {
+	// Disabled: the dashboard is turned off (DASHBOARD_ENABLED=false), the
+	// daemon answers on its socket only
+	Disabled     bool
 	Mode         string // access.Local, LAN or Internet
 	RemotePort   int
 	PasswordHash string

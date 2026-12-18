@@ -51,6 +51,7 @@ const ROWS: Row[] = [
   ['PMA_ENABLED', 'true', 'true', 'Run phpMyAdmin when MariaDB or MySQL is enabled (dev only)', B, false, 'live'],
   ['PGADMIN_ENABLED', 'false', 'true', 'Run pgAdmin when PostgreSQL is enabled (dev only)', B, false, 'live'],
   ['PMA_PORT', '8080', '8080', 'phpMyAdmin port (dev only)', undefined, false, 'recreate'],
+  ['DASHBOARD_ENABLED', 'true', 'true', 'Serve the dashboard; false: CLI only, no dashboard on this machine nor from the other devices (turn it back on with the CLI)', B, false, 'daemon'],
   ['DASHBOARD_PORT', '9081', '9081', 'Port of the dashboard API (frankenmanager daemon), on 127.0.0.1', undefined, false, 'now'],
   ['DASHBOARD_ACCESS', 'lan', 'local', 'Who reaches the dashboard: local (this machine), lan (also the local networks) or internet (also any address); lan and internet need DASHBOARD_PASSWORD', ['local', 'lan', 'internet'], false, 'daemon'],
   ['DASHBOARD_REMOTE_PORT', String(DEMO_REMOTE_PORT), '9443', 'HTTPS port of the remote access to the dashboard (lan, internet)', undefined, false, 'daemon'],

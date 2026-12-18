@@ -12,7 +12,7 @@ import (
 func osLanguage() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "defaults", "read", "-g", "AppleLocale").Output()
+	out, err := exec.CommandContext(ctx, "/usr/bin/defaults", "read", "-g", "AppleLocale").Output()
 	if err != nil {
 		return ""
 	}

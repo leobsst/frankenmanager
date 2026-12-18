@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 
@@ -23,6 +24,25 @@ func selectLanguage(system func() string) {
 		setting, _, _ = store.ReadConfigValue(filepath.Join(dir, "db.sqlite"), env.LanguageKey)
 	}
 	i18n.SetLanguage(i18n.Resolve(setting, system))
+}
+
+// followLanguage returns a function selecting the language again, for the
+// daemon: it picks up a change of CLI_LANGUAGE, and the system language when
+// it could not be read yet (started at login, the preferences of macOS may
+// not answer in time). Once read, the system language is kept.
+func followLanguage(system func() string) func() {
+	var mu sync.Mutex
+	known := ""
+	return func() {
+		mu.Lock()
+		defer mu.Unlock()
+		selectLanguage(func() string {
+			if known == "" {
+				known = system()
+			}
+			return known
+		})
+	}
 }
 
 // translateHelp translates what cobra adds itself: the help command and

@@ -31,6 +31,13 @@ func TestDomains(t *testing.T) {
 	if got := Domains(env.FromMap(map[string]string{env.AliasKey: ""})); !slices.Equal(got, []string{"frankenmanager.test"}) {
 		t.Errorf("no alias: %v", got)
 	}
+	off := env.FromMap(map[string]string{env.DashboardEnabledKey: "false"})
+	if got := Domains(off); got != nil {
+		t.Errorf("turned off: %v", got)
+	}
+	if got := Names(off); !slices.Equal(got, []string{"frankenmanager.test", "fkm.test"}) {
+		t.Errorf("names once turned off: %v", got)
+	}
 }
 
 func TestOrigins(t *testing.T) {

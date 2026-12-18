@@ -92,6 +92,7 @@
   "phpMyAdmin port (dev only)": "Port de phpMyAdmin (dev uniquement)",
   "pgAdmin port (dev only)": "Port de pgAdmin (dev uniquement)",
   "Port of the dashboard API (frankenmanager daemon), on 127.0.0.1": "Port de l'API du dashboard (frankenmanager daemon), sur 127.0.0.1",
+  "Serve the dashboard; false: CLI only, no dashboard on this machine nor from the other devices (turn it back on with the CLI)": "Servir le dashboard ; false : CLI uniquement, aucun dashboard ni sur cette machine ni depuis les autres appareils (à réactiver avec la CLI)",
   "HTTPS port of the dashboard on 127.0.0.1, behind https://frankenmanager.test": "Port HTTPS du dashboard sur 127.0.0.1, derrière https://frankenmanager.test",
   "Run the daemon (dashboard API, LAN DNS server) at login, through the OS service manager": "Lancer le daemon (API du dashboard, serveur DNS LAN) à l'ouverture de session, via le gestionnaire de services du système",
   "Run a Redis cache server": "Lancer un serveur de cache Redis",

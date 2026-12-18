@@ -53,3 +53,32 @@ func TestLanguageSetting(t *testing.T) {
 		t.Errorf("FRANKENMANAGER_LANG=en:\n%s", out)
 	}
 }
+
+// The daemon asks for the system language again until it is known, then
+// follows CLI_LANGUAGE.
+func TestFollowLanguage(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(platform.DataDirEnv, dir)
+	t.Setenv(i18n.EnvVar, "")
+	t.Cleanup(func() { i18n.SetLanguage(i18n.Default) })
+	system := "" // not readable yet, at login
+	reload := followLanguage(func() string { return system })
+
+	for _, step := range []struct{ system, setting, want string }{
+		{"", "", "en"},
+		{"fr_FR", "", "fr"},
+		{"", "", "fr"}, // kept
+		{"", "en", "en"},
+		{"", "auto", "fr"},
+	} {
+		system = step.system
+		if step.setting != "" {
+			if err := (store.ConfigDB{Path: filepath.Join(dir, "db.sqlite")}).SetConfig(map[string]string{env.LanguageKey: step.setting}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if reload(); i18n.Language() != step.want {
+			t.Errorf("%+v: %s", step, i18n.Language())
+		}
+	}
+}

@@ -1278,7 +1278,11 @@ export interface paths {
          * @description Operation `settings.set`, result `SettingResult`. An optional service is
          *     applied at once; the other changes tell how to apply them (`hint`).
          *
+         *     `DASHBOARD_ENABLED` at `false` closes every access but the socket of the CLI, the
+         *     one of the client included, a second later.
+         *
          *     `409` on the remote access for a change that would cut off the device making it:
+         *     `DASHBOARD_ENABLED` turned off;
          *     `DASHBOARD_ACCESS` back to `local` (or reset), or to `lan` for a device outside the
          *     local networks; `DASHBOARD_PASSWORD` emptied; another `DASHBOARD_REMOTE_PORT`; a
          *     `DASHBOARD_ALLOWED_IPS` that leaves its address out. Only this machine may make them.

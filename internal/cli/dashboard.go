@@ -55,6 +55,9 @@ func (a *app) openDashboard(ctx context.Context, printOnly bool) error {
 	if err != nil {
 		return err
 	}
+	if !dashboard.Enabled(e) {
+		return i18n.Errorf("The dashboard is turned off: turn it on with 'frankenmanager configuration set %s true'.", env.DashboardEnabledKey)
+	}
 	// The daemon serves the dashboard: started if it does not run
 	c, _, err := a.ensureDaemon(ctx, dir)
 	if err != nil {

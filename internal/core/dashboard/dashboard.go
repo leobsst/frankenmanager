@@ -26,9 +26,22 @@ const Domain = "frankenmanager.test"
 // aliasLabel is a CLI alias usable as a DNS label.
 var aliasLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 
-// Domains returns frankenmanager.test, then <CLI_ALIAS>.test when the alias
-// is set and makes a valid name.
+// Enabled reports whether the dashboard is served (DASHBOARD_ENABLED).
+func Enabled(e *env.Env) bool { return e.Get(env.DashboardEnabledKey) != "false" }
+
+// Domains returns the names the dashboard is served at, none when it is
+// turned off.
 func Domains(e *env.Env) []string {
+	if !Enabled(e) {
+		return nil
+	}
+	return Names(e)
+}
+
+// Names returns the names of the dashboard, turned off or not:
+// frankenmanager.test, then <CLI_ALIAS>.test when the alias is set and makes
+// a valid name.
+func Names(e *env.Env) []string {
 	domains := []string{Domain}
 	alias := strings.ToLower(strings.TrimSpace(e.Get(env.AliasKey)))
 	if alias != "" && alias != "frankenmanager" && aliasLabel.MatchString(alias) {
@@ -37,16 +50,21 @@ func Domains(e *env.Env) []string {
 	return domains
 }
 
-// Available returns the dashboard names not taken by a registered host: a
-// project, proxy, static host or alias of that name keeps it, and its pages
-// must never sign in the dashboard without the password.
+// Available returns the names the dashboard is served at that no registered
+// host takes: a project, proxy, static host or alias of that name keeps it,
+// and its pages must never sign in the dashboard without the password.
 func Available(e *env.Env, st *store.Store) ([]string, error) {
+	return Free(st, Domains(e))
+}
+
+// Free returns the names no registered host takes.
+func Free(st *store.Store, names []string) ([]string, error) {
 	taken, err := registered(st)
 	if err != nil {
 		return nil, err
 	}
 	var out []string
-	for _, d := range Domains(e) {
+	for _, d := range names {
 		if !slices.Contains(taken, d) {
 			out = append(out, d)
 		}

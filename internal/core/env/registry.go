@@ -201,6 +201,11 @@ const (
 // DefaultDashboardPort is the default port of the dashboard API.
 const DefaultDashboardPort = "9081"
 
+// DashboardEnabledKey is the key telling whether the daemon serves the
+// dashboard. Off, it opens no port for it: the CLI alone drives
+// FrankenManager, through the socket.
+const DashboardEnabledKey = "DASHBOARD_ENABLED"
+
 // DashboardHTTPSPortKey is the key of the HTTPS port of the dashboard on
 // 127.0.0.1, read when the daemon starts: the page served at
 // https://frankenmanager.test reaches the daemon there (a browser refuses
@@ -378,6 +383,8 @@ func buildDefinitions() []Definition {
 			Default: static("true"), Values: booleans, Apply: ApplyLive, Service: "pgadmin"},
 		{Key: "PMA_PORT", Description: i18n.N("phpMyAdmin port (dev only)"), Default: static("8080"), Validate: validatePort, Apply: ApplyRecreate},
 		{Key: "PGADMIN_PORT", Description: i18n.N("pgAdmin port (dev only)"), Default: static("8081"), Validate: validatePort, Apply: ApplyRecreate},
+		{Key: DashboardEnabledKey, Description: i18n.N("Serve the dashboard; false: CLI only, no dashboard on this machine nor from the other devices (turn it back on with the CLI)"),
+			Default: static("true"), Values: booleans, Apply: ApplyDaemon},
 		{Key: DashboardPortKey, Description: i18n.N("Port of the dashboard API (frankenmanager daemon), on 127.0.0.1"),
 			Default: static(DefaultDashboardPort), Validate: validatePort, Apply: ApplyNow},
 		{Key: DashboardHTTPSPortKey, Description: i18n.N("HTTPS port of the dashboard on 127.0.0.1, behind https://frankenmanager.test"),

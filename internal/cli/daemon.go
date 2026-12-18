@@ -116,6 +116,9 @@ func (a *app) daemonStart(ctx context.Context) error {
 		return err
 	}
 	url := "http://127.0.0.1:" + e.Get(env.DashboardPortKey)
+	if !dashboard.Enabled(e) {
+		url = i18n.T("dashboard turned off")
+	}
 	switch what {
 	case client.AlreadyRunning:
 		a.log.Info(i18n.Tf("The daemon is already running: %s", url))
@@ -190,21 +193,29 @@ func (a *app) runDaemon(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = os.Remove(socketPath) }()
-	local, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if err != nil {
+	httpsPort := dashboard.HTTPSPort(e)
+	openLocal := func() (local, dash net.Listener, err error) {
+		local, err = net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		if err != nil {
+			return nil, nil, err
+		}
+		a.log.Success(i18n.Tf("Dashboard API listening on http://%s (token: %s)", local.Addr(), filepath.Join(dir, daemon.TokenFile)))
+		// The dashboard behind https://frankenmanager.test: HTTPS on 127.0.0.1,
+		// which a page served over HTTPS may call
+		dash, err = a.listenDashboard(ctx, dir, httpsPort)
+		if err != nil {
+			a.log.Warning(i18n.Tf("Dashboard HTTPS on 127.0.0.1 is off: %v", err))
+			return local, nil, nil
+		}
+		a.log.Success(i18n.Tf("Dashboard listening on https://%s", dash.Addr()))
+		return local, dash, nil
+	}
+	var local, dash net.Listener
+	if !dashboard.Enabled(e) {
+		a.log.Info(i18n.T("The dashboard is turned off (DASHBOARD_ENABLED): only the CLI reaches the daemon."))
+	} else if local, dash, err = openLocal(); err != nil {
 		_ = socket.Close()
 		return err
-	}
-
-	a.log.Success(i18n.Tf("Dashboard API listening on http://%s (token: %s)", local.Addr(), filepath.Join(dir, daemon.TokenFile)))
-	// The dashboard behind https://frankenmanager.test: HTTPS on 127.0.0.1,
-	// which a page served over HTTPS may call
-	httpsPort := dashboard.HTTPSPort(e)
-	dash, err := a.listenDashboard(ctx, dir, httpsPort)
-	if err != nil {
-		a.log.Warning(i18n.Tf("Dashboard HTTPS on 127.0.0.1 is off: %v", err))
-	} else {
-		a.log.Success(i18n.Tf("Dashboard listening on https://%s", dash.Addr()))
 	}
 	a.log.Info(i18n.Tf("CLI socket: %s", socketPath))
 	// The background processes of earlier releases: the daemon serves the
@@ -248,6 +259,8 @@ func (a *app) runDaemon(ctx context.Context) error {
 	srv.OpenStore = func() (*store.Store, error) { return a.openStore(dir) }
 	srv.LoadAccess = func() (daemon.AccessConfig, error) { return loadAccess(dir) }
 	srv.RemoteCert = func(cfg daemon.AccessConfig) (string, string, error) { return a.remoteCert(ctx, dir, cfg) }
+	srv.OpenLocal = openLocal
+	srv.ReloadLanguage = followLanguage(a.deps.Language)
 	srv.LANIP = a.deps.LANIP
 	srv.InterfaceIPs = func() []string {
 		var ips []string
