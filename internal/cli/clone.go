@@ -30,8 +30,8 @@ func newCloneCmd(a *app) *cobra.Command {
 
 A clone is a Git worktree next to the project: the tracked files only, on a
 branch of its own, with the history and the remotes of the same repository. It
-gets its own host, a copy of the .env files adapted to it, an empty database
-and its dependencies.
+gets its own host, its .env files adapted to it, an empty database and its
+dependencies.
 
 Examples:
     frankenmanager clone add blog.test feature-x
@@ -61,9 +61,11 @@ Node.js app or a static host. NAME tells the clone from it: blog.test cloned
 as feature-x is served at blog-feature-x.test, from the directory
 blog-feature-x. The server must be running.
 
-The .env files Git does not track are copied. In .env and .env.local, the host
-of the source becomes that of the clone, the database is a new, empty one, and
-the cache keys of a Laravel project get their own prefix.
+The .env files Git does not track are written from their template when they
+have one (see 'frankenmanager secrets'), copied otherwise. In .env and
+.env.local, the host of the source becomes that of the clone, the database is
+a new, empty one, and the cache keys of a Laravel project get their own
+prefix.
 
 The migrations are not run, and the workers of the source are not copied.`),
 		Args: rangeArgs(2, "SOURCE", "NAME"),

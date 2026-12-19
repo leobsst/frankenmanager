@@ -62,6 +62,8 @@ func (s *Store) AddDBPassword(engine, password string, repeated ...int64) error 
 // Secret is a secret of a project, which its .env file gets (package
 // secrets). Its value is always encrypted.
 type Secret struct {
+	// Project is followed by @ and the host of a clone for a secret only this
+	// clone has
 	Project, Name, Value string
 	Updated              time.Time
 }

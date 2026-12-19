@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/dotenv"
 	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/events"
+	"github.com/leobsst/frankenmanager/internal/core/secrets"
 	"github.com/leobsst/frankenmanager/internal/core/store"
 	"github.com/leobsst/frankenmanager/internal/core/validate"
 	"github.com/leobsst/frankenmanager/internal/i18n"
@@ -81,15 +83,16 @@ type Plan struct {
 	// Serve is the directory its host serves, relative to the projects root
 	Serve string
 	// SourceTop and SourceProject are the repository of the source and the
-	// project its host serves, Project is that of the clone
-	SourceTop, SourceProject, Project string
+	// project its host serves
+	SourceTop, SourceProject string
 	// Modified tells that the Caddyfile of the source was edited: the clone
 	// gets the default one
 	Modified bool
 	// Separate tells whether the clone has its own databases
 	Separate bool
 
-	input  Input
+	// suffix tells its databases from those of its source, "" for the same
+	suffix string
 	branch branch
 }
 
@@ -104,8 +107,11 @@ func (s *Service) Plan(ctx context.Context, in Input) (*Plan, error) {
 	if !nameRe.MatchString(in.Name) {
 		return nil, &validate.Error{Msg: i18n.Tf("Invalid clone name '%s': lowercase letters, digits and -, 40 characters at most.", in.Name)}
 	}
-	p := &Plan{input: in, Separate: !in.SameDatabase}
+	p := &Plan{Separate: !in.SameDatabase}
 	p.Source = in.Source
+	if p.Separate {
+		p.suffix = slugify(in.Name)
+	}
 	root, project, err := s.source(p)
 	if err != nil {
 		return nil, err
@@ -157,6 +163,13 @@ func (s *Service) Plan(ctx context.Context, in Input) (*Plan, error) {
 		return nil, err
 	}
 
+	p.OriginHost, p.OriginTop, p.Suffix = p.Source, p.SourceTop, p.suffix
+	if source, ok, err := s.Store.Clone(p.Source); err != nil {
+		return nil, err
+	} else if ok && source.OriginHost != "" {
+		p.OriginHost, p.OriginTop = source.OriginHost, source.OriginTop
+		p.Suffix = strings.Trim(source.Suffix+"_"+p.suffix, "_")
+	}
 	if p.Branch = in.Branch; p.Branch == "" {
 		p.Branch = in.Name
 	}
@@ -235,7 +248,10 @@ func (s *Service) Create(ctx context.Context, p *Plan) error {
 	if err := s.Store.SaveClone(p.Clone); err != nil {
 		return err
 	}
-	err := s.git().addWorktree(ctx, p.SourceTop, p.Path, p.branch)
+	err := secrets.Of(s.Store).CopyClone(p.Source, p.Host)
+	if err == nil {
+		err = s.git().addWorktree(ctx, p.SourceTop, p.Path, p.branch)
+	}
 	if err == nil {
 		err = s.configure(ctx, p)
 	}
@@ -259,9 +275,29 @@ func (s *Service) configure(ctx context.Context, p *Plan) error {
 	envs := map[string]map[string]*dotenv.File{}
 	modes := map[string]fs.FileMode{}
 	var dirs, asIs []string
+	addEnv := func(dir, base, content string, mode fs.FileMode) {
+		if envs[dir] == nil {
+			envs[dir] = map[string]*dotenv.File{}
+			dirs = append(dirs, dir)
+		}
+		envs[dir][base], modes[dir+base] = dotenv.Parse(content), mode
+	}
+	written, err := s.fromTemplates(ctx, p, untracked)
+	if err != nil {
+		return err
+	}
+	for _, name := range slices.Sorted(maps.Keys(written)) {
+		const private = 0o600
+		s.Log.Info(i18n.Tf("Written from its template: %s", name))
+		if dir, base := path.Split(name); base == envFile || base == envFileLocal {
+			addEnv(dir, base, written[name], private)
+		} else if err := writeFile(filepath.Join(p.Path, filepath.FromSlash(name)), []byte(written[name]), private); err != nil {
+			return err
+		}
+	}
 	for _, name := range untracked {
 		source := filepath.Join(p.SourceTop, filepath.FromSlash(name))
-		if !isLocalFile(name) || !isFile(source) {
+		if _, done := written[name]; done || !isLocalFile(name) || !isFile(source) {
 			continue
 		}
 		dir, base := path.Split(name)
@@ -274,11 +310,7 @@ func (s *Service) configure(ctx context.Context, p *Plan) error {
 			return err
 		}
 		if base == envFile || base == envFileLocal {
-			if envs[dir] == nil {
-				envs[dir] = map[string]*dotenv.File{}
-				dirs = append(dirs, dir)
-			}
-			envs[dir][base], modes[name] = dotenv.Parse(string(data)), mode
+			addEnv(dir, base, string(data), mode)
 			continue
 		}
 		if err := writeFile(target, data, mode); err != nil {
@@ -292,14 +324,14 @@ func (s *Service) configure(ctx context.Context, p *Plan) error {
 
 	var wanted []database
 	for _, dir := range dirs {
-		project := s.project(p, dir)
+		project := s.project(p.Clone, dir, p.Source, p.SourceTop, p.suffix)
 		res := project.adapt(envs[dir])
 		for _, base := range []string{envFile, envFileLocal} {
 			if f := envs[dir][base]; f != nil {
 				if err := writeFile(filepath.Join(project.dir, base), []byte(f.String()), modes[dir+base]); err != nil {
 					return err
 				}
-				s.Log.Info(i18n.Tf("Copied and adapted: %s", dir+base))
+				s.Log.Info(i18n.Tf("Adapted to the clone: %s", dir+base))
 			}
 		}
 		for _, w := range res.warnings {
@@ -324,19 +356,96 @@ func (s *Service) configure(ctx context.Context, p *Plan) error {
 }
 
 // project returns what adapting the .env files of a directory of the
-// repository (relative, "" for its top) depends on.
-func (s *Service) project(p *Plan, dir string) project {
-	source := filepath.Join(p.SourceTop, filepath.FromSlash(dir))
+// repository (relative, "" for its top) depends on: files that describe the
+// project served by sourceHost from sourceTop.
+func (s *Service) project(c store.Clone, dir, sourceHost, sourceTop, suffix string) project {
+	source := filepath.Join(sourceTop, filepath.FromSlash(dir))
 	out := project{
-		env: s.Env, sourceHost: p.Source, host: p.Host, sourceTop: p.SourceTop, top: p.Path,
-		dir:    filepath.Join(p.Path, filepath.FromSlash(dir)),
-		suffix: slugify(p.input.Name), sameDatabase: p.input.SameDatabase,
-		laravel: isFile(filepath.Join(source, "artisan")),
-		horizon: isFile(filepath.Join(source, "config", "horizon.php")),
-		sqlite:  isFile(filepath.Join(source, "database", "database.sqlite")),
+		env: s.Env, sourceHost: sourceHost, host: c.Host, sourceTop: sourceTop, top: c.Path,
+		dir:    filepath.Join(c.Path, filepath.FromSlash(dir)),
+		suffix: suffix, sameDatabase: suffix == "",
+		sqlite: isFile(filepath.Join(source, "database", "database.sqlite")),
 	}
-	out.served = out.dir == p.Project
+	// In the clone too: its source may be gone when its .env file is written
+	// again
+	has := func(name ...string) bool {
+		file := filepath.Join(name...)
+		return isFile(filepath.Join(source, file)) || isFile(filepath.Join(out.dir, file))
+	}
+	out.laravel, out.horizon = has("artisan"), has("config", "horizon.php")
+	out.served = out.dir == c.Project
 	return out
+}
+
+// fromTemplates returns the .env files the templates of the repository give
+// with the secrets FrankenManager keeps, by name. One that cannot be used is
+// left out, and the file of the source copied instead.
+func (s *Service) fromTemplates(ctx context.Context, p *Plan, untracked []string) (map[string]string, error) {
+	out, err := s.git().out(ctx, p.Path, "ls-files", "-z", "--", "*"+secrets.TemplateSuffix)
+	if err != nil {
+		return nil, err
+	}
+	// The directory each template is read in: one that is not tracked is not
+	// in the clone yet
+	templates := map[string]string{}
+	for _, name := range untracked {
+		templates[name] = p.SourceTop
+	}
+	for name := range strings.SplitSeq(out, "\x00") {
+		templates[name] = p.Path
+	}
+	svc := secrets.Of(s.Store)
+	svc.Clone = p.Host
+	source, isClone, err := s.Store.Clone(p.Source)
+	if err != nil {
+		return nil, err
+	}
+	written := map[string]string{}
+	for name, top := range templates {
+		target, ok := strings.CutSuffix(name, secrets.TemplateSuffix)
+		file := filepath.Join(top, filepath.FromSlash(name))
+		if !ok || !strings.HasPrefix(path.Base(target), envFile) || !isFile(file) {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(p.Path, filepath.FromSlash(target))); err == nil {
+			continue // tracked by the branch of the clone
+		}
+		data, _, err := readFile(file)
+		if err != nil {
+			return nil, err
+		}
+		content, _, err := svc.Render(string(data))
+		if err == nil && isClone {
+			// As its source has it, then adapted like the files copied from it
+			content, _, err = s.Adapt(source, target, content)
+		}
+		if err != nil {
+			s.Log.Warning(i18n.Tf("The template %s was not used: %v", name, err))
+			continue
+		}
+		written[target] = content
+	}
+	return written, nil
+}
+
+// Adapt returns a .env file given by a template as a clone needs it. name is its path in the repository, with slashes. absent are the
+// databases it names that were not created for the clone.
+func (s *Service) Adapt(c store.Clone, name, content string) (adapted string, absent []string, err error) {
+	dir, base := path.Split(name)
+	if base != envFile && base != envFileLocal {
+		return content, nil, nil // copied as it is when the clone is created too
+	}
+	if c.OriginHost == "" {
+		return "", nil, i18n.Errorf("The clone '%s' was created by an earlier release: create it again to write its .env file.", c.Host)
+	}
+	f := dotenv.Parse(content)
+	res := s.project(c, dir, c.OriginHost, c.OriginTop, c.Suffix).adapt(map[string]*dotenv.File{base: f})
+	for _, db := range res.databases {
+		if !slices.Contains(c.Databases, store.CloneDatabase{Engine: db.engine, Name: db.name}) {
+			absent = append(absent, db.name)
+		}
+	}
+	return f.String(), absent, nil
 }
 
 // createDatabases creates the databases of a clone. One that exists already

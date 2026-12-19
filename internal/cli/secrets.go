@@ -15,6 +15,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/leobsst/frankenmanager/internal/command"
+	"github.com/leobsst/frankenmanager/internal/core/clones"
+	"github.com/leobsst/frankenmanager/internal/core/env"
 	"github.com/leobsst/frankenmanager/internal/core/safefile"
 	"github.com/leobsst/frankenmanager/internal/core/secrets"
 	"github.com/leobsst/frankenmanager/internal/core/store"
@@ -32,6 +34,7 @@ const (
 
 func newSecretsCmd(a *app) *cobra.Command {
 	var project string
+	var cloneOnly bool
 	cmd := &cobra.Command{
 		Use:     "secrets",
 		Aliases: []string{"secret"},
@@ -49,6 +52,9 @@ pull' writes the .env file from it.
 The secrets of the project 'shared' are for those several projects use. Without
 --project, the project is the one the template names, or the directory.
 
+A clone has the secrets of its source, and 'secrets pull' adapts its .env file
+as its creation did. 'secrets set --clone' replaces one for this clone only.
+
 Examples:
     frankenmanager secrets import                         # From the .env of the project
     frankenmanager secrets pull                           # Write .env
@@ -65,15 +71,20 @@ Examples:
 		return c
 	}
 
-	set := withProject(&cobra.Command{
+	withClone := func(c *cobra.Command) *cobra.Command {
+		c.Flags().BoolVar(&cloneOnly, "clone", false, i18n.T("Only for the clone of this directory, instead of the one of its source"))
+		return c
+	}
+
+	set := withClone(withProject(&cobra.Command{
 		Use:   "set NAME",
 		Short: i18n.T("Store a secret, asking for its value."),
 		Long: i18n.T(`Store a secret, asking for its value: given as an argument, it would stay in
 the history of the shell. It can also come from another command or from a file,
 on several lines: frankenmanager secrets set PRIVATE_KEY < key.pem`),
 		Args: rangeArgs(1, "NAME"),
-		RunE: func(_ *cobra.Command, args []string) error { return a.secretsSet(project, args[0]) },
-	})
+		RunE: func(_ *cobra.Command, args []string) error { return a.secretsSet(project, args[0], cloneOnly) },
+	}))
 	show := withProject(&cobra.Command{
 		Use:   "show NAME",
 		Short: i18n.T("Print the value of a secret."),
@@ -92,12 +103,12 @@ on several lines: frankenmanager secrets set PRIVATE_KEY < key.pem`),
 		c.Flags().BoolVarP(&yes, "yes", "y", false, i18n.T("Do not ask for confirmation"))
 		return c
 	}
-	remove := withYes(withProject(&cobra.Command{
+	remove := withYes(withClone(withProject(&cobra.Command{
 		Use:   "remove NAME...",
 		Short: i18n.T("Delete secrets."),
 		Args:  cobra.MinimumNArgs(1),
-		RunE:  func(_ *cobra.Command, args []string) error { return a.secretsRemove(project, args, yes) },
-	}))
+		RunE:  func(_ *cobra.Command, args []string) error { return a.secretsRemove(project, args, yes, cloneOnly) },
+	})))
 	for _, c := range []*cobra.Command{set, show, remove} {
 		c.ValidArgsFunction = a.completeSecretNames(&project)
 	}
@@ -137,21 +148,64 @@ func first(args []string) string {
 	return args[0]
 }
 
-// withSecrets runs fn on the secrets.
-func (a *app) withSecrets(fn func(s *secrets.Service) error) (err error) {
+// secretsEnv is what the secrets commands work with.
+type secretsEnv struct {
+	*secrets.Service
+	env *env.Env
+	// clone is the one that holds the directory, nil for none
+	clone *store.Clone
+}
+
+// withSecrets runs fn on the secrets, as seen from dir: the current directory
+// when "".
+func (a *app) withSecrets(dir string, fn func(s secretsEnv) error) (err error) {
 	if platform.UnderSudo() {
 		return i18n.NewError("Run this command as your user, without sudo.")
 	}
-	dir, _, err := a.prepare()
+	data, e, err := a.prepare()
 	if err != nil {
 		return err
 	}
-	s, err := a.openStore(dir)
+	s, err := a.openStore(data)
 	if err != nil {
 		return err
 	}
 	defer closeStore(s, &err)
-	return fn(secrets.Of(s))
+	out := secretsEnv{Service: secrets.Of(s), env: e}
+	if out.clone, err = cloneOf(s, dir); err != nil {
+		return err
+	}
+	if out.clone != nil {
+		out.Clone = out.clone.Host
+	}
+	return fn(out)
+}
+
+// cloneOf returns the clone that holds dir, the current directory when "", nil
+// when it is in none.
+func cloneOf(s *store.Store, dir string) (*store.Clone, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.Clones()
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range list {
+		if c.Path != "" && isUnder(realPath(dir), realPath(c.Path)) {
+			return &c, nil
+		}
+	}
+	return nil, nil
+}
+
+// errNotClone refuses --clone outside a clone.
+func (s secretsEnv) errNotClone(cloneOnly bool) error {
+	if cloneOnly && s.clone == nil {
+		return i18n.NewError("This directory is not in a clone: see 'frankenmanager clone list'.")
+	}
+	return nil
 }
 
 // findUp returns name in the current directory or the nearest one above it,
@@ -171,6 +225,14 @@ func findUp(name string) (string, error) {
 	}
 }
 
+// pathOr returns given, or name found by findUp when "", absolute.
+func pathOr(given, name string) (string, error) {
+	if given != "" {
+		return filepath.Abs(given)
+	}
+	return findUp(name)
+}
+
 func isRegular(p string) bool {
 	info, err := os.Stat(p)
 	return err == nil && info.Mode().IsRegular()
@@ -178,7 +240,7 @@ func isRegular(p string) bool {
 
 // secretsProject returns the project given, or the one of template: the only
 // one it names, or its directory.
-func secretsProject(given, template string) (string, error) {
+func (s secretsEnv) secretsProject(given, template string) (string, error) {
 	if given != "" {
 		return given, secrets.CheckProject(given)
 	}
@@ -198,7 +260,14 @@ func secretsProject(given, template string) (string, error) {
 	}
 	switch len(named) {
 	case 0:
-		name := secrets.ProjectName(filepath.Base(filepath.Dir(template)))
+		dir := filepath.Dir(template)
+		if s.clone != nil && s.clone.OriginTop != "" {
+			// The secrets are those of the project it comes from
+			if rel, err := filepath.Rel(realPath(s.clone.Path), realPath(dir)); err == nil {
+				dir = filepath.Join(s.clone.OriginTop, rel)
+			}
+		}
+		name := secrets.ProjectName(filepath.Base(dir))
 		if name == "" || name == secrets.Shared {
 			return "", i18n.NewError("No project name can be made from this directory: give one with --project.")
 		}
@@ -210,12 +279,12 @@ func secretsProject(given, template string) (string, error) {
 }
 
 // currentProject is secretsProject for the current directory.
-func currentProject(given string) (string, error) {
+func (s secretsEnv) currentProject(given string) (string, error) {
 	template, err := findUp(envTemplateName)
 	if err != nil {
 		return "", err
 	}
-	return secretsProject(given, template)
+	return s.secretsProject(given, template)
 }
 
 // readSecret asks for a value, or reads all of stdin when it is not a
@@ -235,9 +304,12 @@ func (a *app) readSecret(ref secrets.Ref) (string, error) {
 	return strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r"), err
 }
 
-func (a *app) secretsSet(project, name string) error {
-	return a.withSecrets(func(s *secrets.Service) error {
-		project, err := currentProject(project)
+func (a *app) secretsSet(project, name string, cloneOnly bool) error {
+	return a.withSecrets("", func(s secretsEnv) error {
+		if err := s.errNotClone(cloneOnly); err != nil {
+			return err
+		}
+		project, err := s.currentProject(project)
 		if err != nil {
 			return err
 		}
@@ -252,8 +324,12 @@ func (a *app) secretsSet(project, name string) error {
 		if value == "" {
 			return i18n.NewError("The value is empty: nothing is stored.")
 		}
-		if err := s.Set(map[secrets.Ref]string{ref: value}); err != nil {
+		if err := s.Set(map[secrets.Ref]string{ref: value}, cloneOnly); err != nil {
 			return err
+		}
+		if cloneOnly {
+			a.log.Success(i18n.Tf("Secret stored for the clone %s only: %s", s.Clone, ref))
+			return nil
 		}
 		a.log.Success(i18n.Tf("Secret stored: %s", ref))
 		return nil
@@ -261,8 +337,8 @@ func (a *app) secretsSet(project, name string) error {
 }
 
 func (a *app) secretsShow(project, name string) error {
-	return a.withSecrets(func(s *secrets.Service) error {
-		project, err := currentProject(project)
+	return a.withSecrets("", func(s secretsEnv) error {
+		project, err := s.currentProject(project)
 		if err != nil {
 			return err
 		}
@@ -280,23 +356,24 @@ func (a *app) secretsShow(project, name string) error {
 }
 
 func (a *app) secretsList(project string) error {
-	return a.withSecrets(func(s *secrets.Service) error {
+	return a.withSecrets("", func(s secretsEnv) error {
 		list, err := s.Store.Secrets()
 		if err != nil {
 			return err
 		}
 		if project != "" {
-			list = slices.DeleteFunc(list, func(v store.Secret) bool { return v.Project != project })
+			list = slices.DeleteFunc(list, func(v store.Secret) bool { owner, _ := secrets.Owner(v); return owner != project })
 		}
 		if len(list) == 0 {
 			a.log.Info(i18n.T("No secret. Import those of a project with: frankenmanager secrets import"))
 			return nil
 		}
 		t := ui.Table{Title: i18n.T("Secrets of the projects"), Columns: []ui.Column{
-			{Header: i18n.T("Project"), Color: ui.Cyan}, {Header: i18n.T("Name"), Color: ui.Green}, {Header: i18n.T("Updated"), Faint: true},
+			{Header: i18n.T("Project"), Color: ui.Cyan}, {Header: i18n.T("Name"), Color: ui.Green}, {Header: i18n.T("Clone")}, {Header: i18n.T("Updated"), Faint: true},
 		}}
 		for _, v := range list {
-			t.Rows = append(t.Rows, []string{v.Project, v.Name, v.Updated.Format("2006-01-02 15:04")})
+			owner, clone := secrets.Owner(v)
+			t.Rows = append(t.Rows, []string{owner, v.Name, clone, v.Updated.Format("2006-01-02 15:04")})
 		}
 		a.con.PrintTable(t)
 		return nil
@@ -320,26 +397,20 @@ func (a *app) proceed(yes bool) error {
 	return nil
 }
 
-func (a *app) secretsRemove(project string, names []string, yes bool) error {
-	return a.withSecrets(func(s *secrets.Service) error {
-		project, err := currentProject(project)
-		if err != nil {
+func (a *app) secretsRemove(project string, names []string, yes, cloneOnly bool) error {
+	return a.withSecrets("", func(s secretsEnv) error {
+		if err := s.errNotClone(cloneOnly); err != nil {
 			return err
 		}
-		list, err := s.Store.Secrets()
+		project, err := s.currentProject(project)
 		if err != nil {
 			return err
-		}
-		for _, name := range names {
-			if !slices.ContainsFunc(list, func(v store.Secret) bool { return v.Project == project && v.Name == name }) {
-				return i18n.Errorf("There is no secret %s: see 'frankenmanager secrets list'.", secrets.Ref{Project: project, Name: name})
-			}
 		}
 		a.log.Warning(i18n.Tf("Deleted from %s: %s", project, strings.Join(names, ", ")))
 		if err := a.proceed(yes); err != nil {
 			return err
 		}
-		if err := s.Store.RemoveSecrets(project, names); err != nil {
+		if err := s.Remove(project, names, cloneOnly); err != nil {
 			return err
 		}
 		a.log.Success(i18n.T("Secrets deleted."))
@@ -356,12 +427,11 @@ func (a *app) gitAnswers(ctx context.Context, file string, args ...string) bool 
 }
 
 func (a *app) secretsPull(ctx context.Context, template string, yes bool) error {
-	return a.withSecrets(func(s *secrets.Service) (err error) {
-		if template == "" {
-			if template, err = findUp(envTemplateName); err != nil {
-				return err
-			}
-		}
+	template, err := pathOr(template, envTemplateName)
+	if err != nil {
+		return err
+	}
+	return a.withSecrets(filepath.Dir(template), func(s secretsEnv) error {
 		target, ok := strings.CutSuffix(template, secrets.TemplateSuffix)
 		if !ok || filepath.Base(target) == "." {
 			return i18n.Errorf("The name of a template ends with %s: %s", secrets.TemplateSuffix, template)
@@ -373,23 +443,21 @@ func (a *app) secretsPull(ctx context.Context, template string, yes bool) error 
 		if err != nil {
 			return err
 		}
-		refs, err := secrets.References(string(content))
-		if err != nil {
-			return err
-		}
-		values, missing, err := s.Get(refs)
-		if err != nil {
-			return err
-		}
-		if len(missing) > 0 {
-			for _, ref := range missing {
+		now, count, err := s.Render(string(content))
+		var missing *secrets.MissingError
+		if errors.As(err, &missing) {
+			for _, ref := range missing.Refs {
 				a.log.Error(i18n.Tf("Missing secret: %s (frankenmanager secrets set %s --project %s)", ref, ref.Name, ref.Project))
 			}
 			return i18n.Errorf("%s was not written.", target)
 		}
-		now, err := secrets.Render(string(content), values)
 		if err != nil {
 			return err
+		}
+		if s.clone != nil {
+			if now, err = a.adaptToClone(s, target, now); err != nil {
+				return err
+			}
 		}
 		if a.gitAnswers(ctx, target, "ls-files", "--error-unmatch") {
 			return i18n.Errorf("Git tracks %s: the secrets would be committed. Run 'git rm --cached' on it and ignore it first.", target)
@@ -429,7 +497,7 @@ func (a *app) secretsPull(ctx context.Context, template string, yes bool) error 
 		if err := safefile.WriteFile(target, []byte(now), 0o600); err != nil {
 			return err
 		}
-		a.log.Success(i18n.Tf("%s written, with %d secret(s).", target, len(refs)))
+		a.log.Success(i18n.Tf("%s written, with %d secret(s).", target, count))
 		if a.gitAnswers(ctx, target, "rev-parse") && !a.gitAnswers(ctx, target, "check-ignore", "-q") {
 			a.log.Warning(i18n.Tf("Git does not ignore %s: add it to .gitignore.", target))
 		}
@@ -437,23 +505,36 @@ func (a *app) secretsPull(ctx context.Context, template string, yes bool) error 
 	})
 }
 
+// adaptToClone returns the .env file target as its clone needs it.
+func (a *app) adaptToClone(s secretsEnv, target, content string) (string, error) {
+	rel, err := filepath.Rel(realPath(s.clone.Path), filepath.Join(realPath(filepath.Dir(target)), filepath.Base(target)))
+	if err != nil {
+		return "", err
+	}
+	svc := &clones.Service{Env: s.env, Store: s.Store}
+	content, absent, err := svc.Adapt(*s.clone, filepath.ToSlash(rel), content)
+	if len(absent) > 0 {
+		a.log.Warning(i18n.Tf("Not created for this clone, check that it exists: the database %s", strings.Join(absent, ", ")))
+	}
+	return content, err
+}
+
 func (a *app) secretsImport(project, file string, names []string, yes bool) error {
-	return a.withSecrets(func(s *secrets.Service) (err error) {
-		if file == "" {
-			if file, err = findUp(envFileName); err != nil {
-				return err
-			}
+	file, err := pathOr(file, envFileName)
+	if err != nil {
+		return err
+	}
+	return a.withSecrets(filepath.Dir(file), func(s secretsEnv) error {
+		if s.clone != nil {
+			// Its .env file names its own host and databases
+			return i18n.Errorf("This is the clone '%s': import the .env file of its source, '%s'.", s.clone.Host, s.clone.Source)
 		}
 		content, err := os.ReadFile(file)
 		if err != nil {
 			return err
 		}
 		template := file + secrets.TemplateSuffix
-		// Absolute: its directory may name the project
-		if template, err = filepath.Abs(template); err != nil {
-			return err
-		}
-		if project, err = secretsProject(project, template); err != nil {
+		if project, err = s.secretsProject(project, template); err != nil {
 			return err
 		}
 		base, err := os.ReadFile(template)
@@ -506,7 +587,7 @@ func (a *app) secretsImport(project, file string, names []string, yes bool) erro
 		if err := a.proceed(yes); err != nil {
 			return err
 		}
-		if err := s.Set(values); err != nil {
+		if err := s.Set(values, false); err != nil {
 			return err
 		}
 		now := secrets.Template(string(base), project, keys)
@@ -526,43 +607,50 @@ func (a *app) secretsImport(project, file string, names []string, yes bool) erro
 
 // --- Completion --------------------------------------------------------------
 
-// storedSecrets returns the secrets for the completion, none on an error.
-func (a *app) storedSecrets() (list []store.Secret) {
+// completeSecrets runs fn on the secrets for the completion, silently: nothing
+// is proposed on an error.
+func (a *app) completeSecrets(fn func(s secretsEnv, list []store.Secret)) {
 	dir, err := platform.DataDir()
 	if err != nil || !isRegular(filepath.Join(dir, "db.sqlite")) {
-		return nil
+		return
 	}
 	s, err := a.openStore(dir)
 	if err != nil {
-		return nil
+		return
 	}
 	defer func() { _ = s.Close() }()
-	list, _ = s.Secrets()
-	return list
+	if list, err := s.Secrets(); err == nil {
+		clone, _ := cloneOf(s, "")
+		fn(secretsEnv{Service: secrets.Of(s), clone: clone}, list)
+	}
 }
 
 func (a *app) completeSecretProjects(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
 	names := []string{secrets.Shared}
-	for _, v := range a.storedSecrets() {
-		if !slices.Contains(names, v.Project) {
-			names = append(names, v.Project)
+	a.completeSecrets(func(_ secretsEnv, list []store.Secret) {
+		for _, v := range list {
+			if owner, _ := secrets.Owner(v); !slices.Contains(names, owner) {
+				names = append(names, owner)
+			}
 		}
-	}
+	})
 	return names, cobra.ShellCompDirectiveNoFileComp
 }
 
 func (a *app) completeSecretNames(project *string) cobra.CompletionFunc {
 	return func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
-		current, err := currentProject(*project)
-		if err != nil {
-			return nil, cobra.ShellCompDirectiveNoFileComp
-		}
-		var names []string
-		for _, v := range a.storedSecrets() {
-			if v.Project == current && !slices.Contains(args, v.Name) {
-				names = append(names, v.Name)
+		names := slices.Clone(args)
+		a.completeSecrets(func(s secretsEnv, list []store.Secret) {
+			current, err := s.currentProject(*project)
+			if err != nil {
+				return
 			}
-		}
-		return names, cobra.ShellCompDirectiveNoFileComp
+			for _, v := range list {
+				if owner, _ := secrets.Owner(v); owner == current && !slices.Contains(names, v.Name) {
+					names = append(names, v.Name)
+				}
+			}
+		})
+		return names[len(args):], cobra.ShellCompDirectiveNoFileComp
 	}
 }

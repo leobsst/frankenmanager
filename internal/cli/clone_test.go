@@ -12,6 +12,7 @@ import (
 	"github.com/leobsst/frankenmanager/internal/command"
 	"github.com/leobsst/frankenmanager/internal/core/docker"
 	"github.com/leobsst/frankenmanager/internal/core/store"
+	"github.com/leobsst/frankenmanager/internal/core/vault/vaulttest"
 )
 
 // cloneTestEnv is a started server whose app.test is a Laravel project in a
@@ -240,4 +241,80 @@ func TestCloneRefusals(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Errorf("%v, %v", entries, err)
 	}
+}
+
+// A clone has the secrets of its source, some replaced for it alone, and its
+// .env file follows the template without losing what tells it from its source.
+func TestCloneSecrets(t *testing.T) {
+	vaulttest.Use(t)
+	e, git := cloneTestEnv(t)
+	app := filepath.Join(e.projects(), "app")
+	writeFile(t, filepath.Join(app, ".env"), "APP_URL=https://app.test\nDB_CONNECTION=mariadb\nDB_DATABASE=app\nDB_USERNAME=root\n"+
+		"SESSION_DOMAIN=.app.test\nAPP_KEY=source-key\nAPI_TOKEN=source-token\n")
+	t.Chdir(app)
+	e.mustRun("secrets", "import", "--yes")
+	git(app, "add", ".env.fkm")
+	git(app, "commit", "-q", "-m", "template")
+	e.stdin = "newer-token"
+	e.mustRun("secrets", "set", "API_TOKEN")
+
+	// From the template: the newer token is not in the .env of the source yet
+	e.mustRun("clone", "add", "app.test", "x", "--no-install")
+	dir := filepath.Join(e.projects(), "app-x")
+	mustContain(t, readFile(t, filepath.Join(dir, ".env")),
+		"APP_URL=https://app-x.test\n", "DB_DATABASE=app_x\n", "APP_KEY=source-key\n", "API_TOKEN=newer-token\n")
+	mustContain(t, e.queries(), "CREATE DATABASE `app_x`")
+
+	t.Chdir(dir)
+	if out := e.mustRun("secrets", "pull"); !strings.Contains(out, "up to date") {
+		t.Errorf("pull changes a new clone:\n%s", out)
+	}
+	if code, out, _ := e.run("secrets", "import", "--yes"); code == 0 {
+		t.Errorf("the .env of a clone was imported:\n%s", out)
+	}
+	e.stdin = "clone-token"
+	e.mustRun("secrets", "set", "API_TOKEN", "--clone")
+	e.mustRun("secrets", "pull", "--yes")
+	mustContain(t, readFile(t, filepath.Join(dir, ".env")), "APP_URL=https://app-x.test\n", "DB_DATABASE=app_x\n", "API_TOKEN=clone-token\n")
+
+	// A clone of the clone has it too; the source does not
+	e.mustRun("clone", "add", "app-x.test", "y", "--no-install")
+	mustContain(t, readFile(t, filepath.Join(e.projects(), "app-x-y", ".env")),
+		"APP_URL=https://app-x-y.test\n", "SESSION_DOMAIN=.app-x-y.test\n", "DB_DATABASE=app_x_y\n", "API_TOKEN=clone-token\n")
+	t.Chdir(filepath.Join(e.projects(), "app-x-y"))
+	if out := e.mustRun("secrets", "pull"); !strings.Contains(out, "up to date") {
+		t.Errorf("pull changes a new clone of a clone:\n%s", out)
+	}
+	t.Chdir(app)
+	if out := e.mustRun("secrets", "show", "API_TOKEN"); out != "newer-token\n" {
+		t.Errorf("secret of the source %q", out)
+	}
+
+	// Removed with it, those of the others kept
+	e.mustRun("clone", "remove", "app-x.test", "--yes")
+	list, err := e.store().Secrets()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	for _, s := range list {
+		left = append(left, s.Project+"/"+s.Name)
+	}
+	if want := []string{"app/API_TOKEN", "app/APP_KEY", "app@app-x-y.test/API_TOKEN"}; !slices.Equal(left, want) {
+		t.Errorf("secrets left %v, want %v", left, want)
+	}
+}
+
+// Without one of the secrets, the .env file of the source is copied.
+func TestCloneSecretMissing(t *testing.T) {
+	vaulttest.Use(t)
+	e, git := cloneTestEnv(t)
+	app := filepath.Join(e.projects(), "app")
+	writeFile(t, filepath.Join(app, ".env.fkm"), "APP_URL=https://app.test\nAPP_KEY=fkm://app/APP_KEY\n")
+	git(app, "add", ".env.fkm")
+	git(app, "commit", "-q", "-m", "template")
+	if out := e.mustRun("clone", "add", "app.test", "x", "--no-install"); !strings.Contains(out, "missing secrets: fkm://app/APP_KEY") {
+		t.Errorf("not told:\n%s", out)
+	}
+	mustContain(t, readFile(t, filepath.Join(e.projects(), "app-x", ".env")), "APP_URL=https://app-x.test\n", "DB_DATABASE=app_x\n")
 }

@@ -12,9 +12,9 @@ import (
 	"github.com/leobsst/frankenmanager/internal/core/vault/vaulttest"
 )
 
-// secretsEnv is a project with a .env file, Git answering git: nil is a
+// secretsTestEnv is a project with a .env file, Git answering git: nil is a
 // repository that ignores it.
-func secretsEnv(t *testing.T, git func(args []string) int) (e *testEnv, dir string) {
+func secretsTestEnv(t *testing.T, git func(args []string) int) (e *testEnv, dir string) {
 	t.Helper()
 	vaulttest.Use(t)
 	e = newEnv(t)
@@ -48,7 +48,7 @@ func (e *testEnv) mustRun(args ...string) string {
 }
 
 func TestSecretsImportPull(t *testing.T) {
-	e, dir := secretsEnv(t, nil)
+	e, dir := secretsTestEnv(t, nil)
 	envFile := filepath.Join(dir, ".env")
 	if out := e.mustRun("secrets", "import", "--yes"); strings.Contains(out, "first-secret") {
 		t.Errorf("value shown:\n%s", out)
@@ -98,7 +98,7 @@ func TestSecretsImportPull(t *testing.T) {
 }
 
 func TestSecretsPullTracked(t *testing.T) {
-	e, dir := secretsEnv(t, func([]string) int { return 0 }) // tracked
+	e, dir := secretsTestEnv(t, func([]string) int { return 0 }) // tracked
 	writeFile(t, filepath.Join(dir, ".env.fkm"), "APP_NAME=Other\n")
 	if code, out, _ := e.run("secrets", "pull", "--yes"); code == 0 || !strings.Contains(out, "Git tracks") {
 		t.Errorf("pull = %d\n%s", code, out)
@@ -111,7 +111,7 @@ func TestSecretsPullTracked(t *testing.T) {
 // Putting the configuration back in clear for an earlier release leaves the
 // secrets of the projects encrypted, and refuses new ones.
 func TestSecretsStayEncrypted(t *testing.T) {
-	e, _ := secretsEnv(t, nil)
+	e, _ := secretsTestEnv(t, nil)
 	e.mustRun("secrets", "import", "--yes")
 	e.mustRun("encryption", "decrypt")
 	if data, _ := os.ReadFile(filepath.Join(e.dir, "db.sqlite")); bytes.Contains(data, []byte("first-secret")) {

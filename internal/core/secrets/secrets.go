@@ -69,19 +69,45 @@ func ProjectName(dir string) string {
 type Service struct {
 	Store *store.Store
 	Vault *vault.Vault
+	// Clone is the host of the clone they are for, "" for none: it has those
+	// of its source, but those it replaces
+	Clone string
+}
+
+// space is the project a secret is stored under, for a clone only or for all.
+func space(project, clone string) string {
+	if clone == "" {
+		return project
+	}
+	return project + "@" + clone
+}
+
+// Owner returns the project of a stored secret, and the clone it is only for.
+func Owner(v store.Secret) (project, clone string) {
+	project, clone, _ = strings.Cut(v.Project, "@")
+	return project, clone
 }
 
 // Of returns the secrets kept in s.
 func Of(s *store.Store) *Service { return &Service{Store: s, Vault: vault.New(s)} }
 
-// Set stores secrets, all or none.
-func (s *Service) Set(values map[Ref]string) error {
+// Set stores secrets, all or none, for the clone only or for all.
+func (s *Service) Set(values map[Ref]string, cloneOnly bool) error {
+	clone := ""
+	if cloneOnly {
+		clone = s.Clone
+	}
+	return s.set(values, clone)
+}
+
+func (s *Service) set(values map[Ref]string, clone string) error {
 	var list []store.Secret
 	for ref, value := range values {
 		if err := ref.Check(); err != nil {
 			return err
 		}
-		sealed, err := s.Vault.Seal(env.SecretName(ref.Project, ref.Name), value)
+		project := space(ref.Project, clone)
+		sealed, err := s.Vault.Seal(env.SecretName(project, ref.Name), value)
 		if err != nil {
 			return err
 		}
@@ -89,7 +115,7 @@ func (s *Service) Set(values map[Ref]string) error {
 			// Never in clear, whatever the passwords of the configuration are
 			return i18n.NewError("The encryption is off: run 'frankenmanager encryption encrypt' first, without sudo.")
 		}
-		list = append(list, store.Secret{Project: ref.Project, Name: ref.Name, Value: sealed})
+		list = append(list, store.Secret{Project: project, Name: ref.Name, Value: sealed})
 	}
 	return s.Store.SetSecrets(list)
 }
@@ -102,16 +128,87 @@ func (s *Service) Get(refs []Ref) (values map[Ref]string, missing []Ref, err err
 	}
 	values = map[Ref]string{}
 	for _, ref := range refs {
-		i := slices.IndexFunc(list, func(v store.Secret) bool { return v.Project == ref.Project && v.Name == ref.Name })
+		find := func(project string) int {
+			return slices.IndexFunc(list, func(v store.Secret) bool { return v.Project == project && v.Name == ref.Name })
+		}
+		i := find(space(ref.Project, s.Clone))
+		if i < 0 {
+			i = find(ref.Project)
+		}
 		if i < 0 {
 			if !slices.Contains(missing, ref) {
 				missing = append(missing, ref)
 			}
 			continue
 		}
-		if values[ref], err = s.Vault.Open(env.SecretName(ref.Project, ref.Name), list[i].Value); err != nil {
+		if values[ref], err = s.Vault.Open(env.SecretName(list[i].Project, ref.Name), list[i].Value); err != nil {
 			return nil, nil, err
 		}
 	}
 	return values, missing, nil
+}
+
+// Remove deletes secrets of a project, for the clone only or for all.
+func (s *Service) Remove(project string, names []string, cloneOnly bool) error {
+	list, err := s.Store.Secrets()
+	if err != nil {
+		return err
+	}
+	if cloneOnly {
+		project = space(project, s.Clone)
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(list, func(v store.Secret) bool { return v.Project == project && v.Name == name }) {
+			return i18n.Errorf("There is no secret %s: see 'frankenmanager secrets list'.", Ref{project, name})
+		}
+	}
+	return s.Store.RemoveSecrets(project, names)
+}
+
+// CopyClone gives a clone the secrets only another one has: its source.
+func (s *Service) CopyClone(from, to string) error {
+	list, err := s.Store.Secrets()
+	if err != nil {
+		return err
+	}
+	values := map[Ref]string{}
+	for _, v := range list {
+		project, clone := Owner(v)
+		if clone == "" || clone != from {
+			continue
+		}
+		if values[Ref{project, v.Name}], err = s.Vault.Open(env.SecretName(v.Project, v.Name), v.Value); err != nil {
+			return err
+		}
+	}
+	return s.set(values, to)
+}
+
+// MissingError is raised for a template that names secrets that do not exist.
+type MissingError struct{ Refs []Ref }
+
+func (e *MissingError) Error() string {
+	var names []string
+	for _, r := range e.Refs {
+		names = append(names, r.String())
+	}
+	return i18n.Tf("missing secrets: %s", strings.Join(names, ", "))
+}
+
+// Render returns the .env file of a template and how many secrets it names, a
+// *MissingError when some do not exist.
+func (s *Service) Render(template string) (content string, count int, err error) {
+	refs, err := References(template)
+	if err != nil {
+		return "", 0, err
+	}
+	values, missing, err := s.Get(refs)
+	if err != nil {
+		return "", 0, err
+	}
+	if len(missing) > 0 {
+		return "", 0, &MissingError{missing}
+	}
+	content, err = Render(template, values)
+	return content, len(refs), err
 }

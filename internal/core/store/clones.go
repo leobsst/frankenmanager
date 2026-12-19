@@ -18,6 +18,16 @@ type Clone struct {
 	Branch string `json:"branch"`
 	// Databases are those created for it
 	Databases []CloneDatabase `json:"databases"`
+	// Project is the directory of the project its host serves
+	Project string `json:"project"`
+	// OriginHost and OriginTop are the host and the top directory of the
+	// project it comes from, which the templates of the repository describe:
+	// its source, or the origin of its source when that is a clone too.
+	// Suffix tells its databases from those of the origin, "" when it uses
+	// the same
+	OriginHost string `json:"origin_host"`
+	OriginTop  string `json:"origin_top"`
+	Suffix     string `json:"suffix"`
 }
 
 // CloneDatabase is a database created for a clone.
@@ -29,22 +39,24 @@ type CloneDatabase struct {
 func scanClone(r *sql.Rows) (Clone, error) {
 	var c Clone
 	var databases string
-	if err := r.Scan(&c.Host, &c.Source, &c.Path, &c.GitDir, &c.Branch, &databases); err != nil {
+	if err := r.Scan(&c.Host, &c.Source, &c.Path, &c.GitDir, &c.Branch, &databases,
+		&c.Project, &c.OriginHost, &c.OriginTop, &c.Suffix); err != nil {
 		return c, err
 	}
 	return c, json.Unmarshal([]byte(databases), &c.Databases)
 }
 
-const cloneColumns = "host, source, path, git_dir, branch, databases"
+const selectClones = "SELECT c.host, source, path, git_dir, branch, databases, COALESCE(project, ''), COALESCE(origin_host, ''), " +
+	"COALESCE(origin_top, ''), COALESCE(suffix, '') FROM clones c LEFT JOIN clone_options o ON o.host = c.host"
 
 // Clones returns the clones, by host.
 func (s *Store) Clones() ([]Clone, error) {
-	return queryList(s.db, "SELECT "+cloneColumns+" FROM clones ORDER BY host", scanClone)
+	return queryList(s.db, selectClones+" ORDER BY c.host", scanClone)
 }
 
 // Clone returns the clone served by host and whether it exists.
 func (s *Store) Clone(host string) (Clone, bool, error) {
-	list, err := queryList(s.db, "SELECT "+cloneColumns+" FROM clones WHERE host = ?", scanClone, host)
+	list, err := queryList(s.db, selectClones+" WHERE c.host = ?", scanClone, host)
 	if err != nil || len(list) == 0 {
 		return Clone{}, false, err
 	}
@@ -60,13 +72,29 @@ func (s *Store) SaveClone(c Clone) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec("INSERT OR REPLACE INTO clones ("+cloneColumns+") VALUES (?, ?, ?, ?, ?, ?)",
-		c.Host, c.Source, c.Path, c.GitDir, c.Branch, string(databases))
-	return err
+	return s.inTx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec("INSERT OR REPLACE INTO clones (host, source, path, git_dir, branch, databases) VALUES (?, ?, ?, ?, ?, ?)",
+			c.Host, c.Source, c.Path, c.GitDir, c.Branch, string(databases)); err != nil {
+			return err
+		}
+		_, err := tx.Exec("INSERT OR REPLACE INTO clone_options (host, project, origin_host, origin_top, suffix) VALUES (?, ?, ?, ?, ?)",
+			c.Host, c.Project, c.OriginHost, c.OriginTop, c.Suffix)
+		return err
+	})
 }
 
-// RemoveClone forgets a clone.
+// RemoveClone forgets a clone, with the secrets of its own.
 func (s *Store) RemoveClone(host string) error {
-	_, err := s.db.Exec("DELETE FROM clones WHERE host = ?", host)
-	return err
+	return s.inTx(func(tx *sql.Tx) error {
+		for _, stmt := range []string{
+			"DELETE FROM clones WHERE host = ?",
+			"DELETE FROM clone_options WHERE host = ?",
+			"DELETE FROM secrets WHERE instr(project, '@') > 0 AND substr(project, instr(project, '@') + 1) = ?",
+		} {
+			if _, err := tx.Exec(stmt, host); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

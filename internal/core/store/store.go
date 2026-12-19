@@ -265,6 +265,14 @@ var schema = []string{
 		branch TEXT NOT NULL,
 		databases TEXT NOT NULL DEFAULT '[]'
 	)`,
+	// What writing the .env files of a clone again needs
+	`CREATE TABLE IF NOT EXISTS clone_options (
+		host TEXT PRIMARY KEY,
+		project TEXT NOT NULL,
+		origin_host TEXT NOT NULL,
+		origin_top TEXT NOT NULL,
+		suffix TEXT NOT NULL
+	)`,
 }
 
 // Open opens path, creating the file and the missing tables.
