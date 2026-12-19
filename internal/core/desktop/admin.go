@@ -1,10 +1,6 @@
 package desktop
 
-import (
-	"errors"
-	"strconv"
-	"strings"
-)
+import "errors"
 
 // ErrDenied is returned when the user closed the password window, or is not
 // an administrator.
@@ -24,16 +20,3 @@ func RunAsAdmin(prompt, logPath string, command []string) (output string, code i
 // CanRunAsAdmin reports whether RunAsAdmin can ask here, as far as the
 // environment tells.
 func CanRunAsAdmin() bool { return canRunAsAdmin() }
-
-// exitMarker precedes the exit code, on the last line of a captured output.
-const exitMarker = "fm:exit:"
-
-// splitExit separates an output from the exit code after exitMarker.
-func splitExit(out string) (output string, code int, ok bool) {
-	i := strings.LastIndex(out, exitMarker)
-	if i < 0 {
-		return out, 0, false
-	}
-	code, err := strconv.Atoi(strings.TrimSpace(out[i+len(exitMarker):]))
-	return out[:i], code, err == nil
-}

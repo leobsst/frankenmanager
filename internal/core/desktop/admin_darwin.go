@@ -4,10 +4,24 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 
 	"github.com/leobsst/frankenmanager/internal/platform"
 )
+
+// exitMarker precedes the exit code, on the last line of a captured output.
+const exitMarker = "fm:exit:"
+
+// splitExit separates an output from the exit code after exitMarker.
+func splitExit(out string) (output string, code int, ok bool) {
+	i := strings.LastIndex(out, exitMarker)
+	if i < 0 {
+		return out, 0, false
+	}
+	code, err := strconv.Atoi(strings.TrimSpace(out[i+len(exitMarker):]))
+	return out[:i], code, err == nil
+}
 
 // adminScript runs a command as root after the password window of macOS. Its
 // arguments come quoted one by one, never in the source of the script.
