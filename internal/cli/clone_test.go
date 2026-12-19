@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -243,6 +244,19 @@ func TestCloneRefusals(t *testing.T) {
 	}
 }
 
+// chdir moves to dir, after a t.Chdir that goes back where the test started
+// once it ends. t.Chdir keeps the directory it leaves open until then, and
+// Windows does not delete an open directory: a clone could not be removed.
+func chdir(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		t.Setenv("PWD", dir) // As t.Chdir does: os.Getwd answers with it
+	}
+}
+
 // A clone has the secrets of its source, some replaced for it alone, and its
 // .env file follows the template without losing what tells it from its source.
 func TestCloneSecrets(t *testing.T) {
@@ -265,7 +279,7 @@ func TestCloneSecrets(t *testing.T) {
 		"APP_URL=https://app-x.test\n", "DB_DATABASE=app_x\n", "APP_KEY=source-key\n", "API_TOKEN=newer-token\n")
 	mustContain(t, e.queries(), "CREATE DATABASE `app_x`")
 
-	t.Chdir(dir)
+	chdir(t, dir)
 	if out := e.mustRun("secrets", "pull"); !strings.Contains(out, "up to date") {
 		t.Errorf("pull changes a new clone:\n%s", out)
 	}
@@ -281,11 +295,11 @@ func TestCloneSecrets(t *testing.T) {
 	e.mustRun("clone", "add", "app-x.test", "y", "--no-install")
 	mustContain(t, readFile(t, filepath.Join(e.projects(), "app-x-y", ".env")),
 		"APP_URL=https://app-x-y.test\n", "SESSION_DOMAIN=.app-x-y.test\n", "DB_DATABASE=app_x_y\n", "API_TOKEN=clone-token\n")
-	t.Chdir(filepath.Join(e.projects(), "app-x-y"))
+	chdir(t, filepath.Join(e.projects(), "app-x-y"))
 	if out := e.mustRun("secrets", "pull"); !strings.Contains(out, "up to date") {
 		t.Errorf("pull changes a new clone of a clone:\n%s", out)
 	}
-	t.Chdir(app)
+	chdir(t, app)
 	if out := e.mustRun("secrets", "show", "API_TOKEN"); out != "newer-token\n" {
 		t.Errorf("secret of the source %q", out)
 	}

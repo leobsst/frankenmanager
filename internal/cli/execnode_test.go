@@ -29,7 +29,8 @@ func TestExecNode(t *testing.T) {
 			e, ran := execEnv(t, 0)
 			e.initEnv("DEFAULT_PHP_VERSION=8.4\n")
 			home := t.TempDir()
-			t.Setenv("HOME", home)
+			t.Setenv("HOME", home)        // Unix
+			t.Setenv("USERPROFILE", home) // Windows
 			writeFile(t, filepath.Join(home, ".npmrc"), "")
 			projects := e.projects()
 			if err := e.store().SetSetting(store.SettingProjectPath, projects); err != nil {
