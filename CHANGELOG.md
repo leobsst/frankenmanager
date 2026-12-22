@@ -5,6 +5,12 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The Secrets page of the dashboard and of the mobile app lists the secrets of every project, without their values, stores a new one or a value for a clone only, shows and copies a value, replaces it and deletes a secret. On the remote access, the password is asked again to show, store or delete one. The API has `GET` and `POST /api/v1/secrets`, `POST /api/v1/secrets/reveal` and `POST /api/v1/secrets/delete`, and the `secrets` event
+
 ## [1.7.0] - 2026-12-19
 
 ### Added
@@ -15,7 +21,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `clone list` lists the clones, and `clone remove` removes one, its host and its directory: it refuses while there are changes not committed or commits in no branch, and keeps the branch, and the database without `--drop-database`
 - `secrets` keeps the secrets of the projects, encrypted in `db.sqlite`, and writes their `.env` files: `set` (asking for the value, or reading it from the standard input), `show`, `list`, `remove`, `pull` and `import`. A project has a template, `.env.fkm`, that names its secrets (`APP_KEY=fkm://blog/APP_KEY`) instead of holding them and can be committed; the secrets of the project `shared` are for those several projects use. `secrets pull` shows what changes before writing `.env`, and writes nothing when a secret is missing or when Git tracks the file. `secrets import` takes the secrets of an existing `.env` and writes its template, warning when one of them is still in it
 - A clone has the secrets of its source: its `.env` is written from `.env.fkm` when the project has one (copied as before, with a warning, when a secret is missing), and `secrets pull` keeps its own domain, database and cache prefixes, also for the clone of a clone. `secrets set --clone` and `secrets remove --clone` handle a value only this clone uses, removed with the clone; `secrets import` is refused in a clone
-- The Secrets page of the dashboard and of the mobile app lists the secrets of every project, without their values, stores a new one or a value for a clone only, shows and copies a value, replaces it and deletes a secret. On the remote access, the password is asked again to show, store or delete one. The API has `GET` and `POST /api/v1/secrets`, `POST /api/v1/secrets/reveal` and `POST /api/v1/secrets/delete`, and the `secrets` event
 - `exec` without a version or a domain runs with the PHP or Node.js version of the project of the current directory. For PHP: `.php-version`, the version of the domain serving the project, `composer.lock`, otherwise `composer.json`, then `DEFAULT_PHP_VERSION`. For Node.js: `.nvmrc` or `.node-version`, the version of the app served from there, `package.json`, then `DEFAULT_NODE_VERSION`
 - `node`, `npm`, `npx`, `corepack`, `pnpm`, `pnpx`, `yarn` and `yarnpkg` run with `exec` in the Node.js image, built on the first use, with caches shared between runs and the root certificate of the local CA; with `node@VERSION` or the domain of a Node.js app, any command does
 - The "updates available" notice of the dashboard installs the release: `POST /api/v1/update` runs the update as an administrator, the password being asked on the machine of the daemon (a window on macOS, `pkexec` on Linux), and reports its progress through `update` events. A remote device only sees the notice and is told to update from the machine
