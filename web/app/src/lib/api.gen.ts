@@ -417,7 +417,7 @@ export interface paths {
          *     `event: docker` with a `DockerState` when Docker stops or comes back answering
          *     (checked every 5 s while it does not answer), and `event: s3.objects` with
          *     `{bucket}` after an upload, `event: cron` when a scheduled task changes, starts
-         *     or ends, and `event: paired` with a `PairedEvent` when a device
+         *     or ends, `event: secrets` with `{kind, project}` when a secret is stored or deleted, and `event: paired` with a `PairedEvent` when a device
          *     uses a pairing code, and `event: update` when an update asked through the API
          *     starts or fails. Comments (`: ping`) keep
          *     the stream open every 25 s.
@@ -2320,6 +2320,156 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The secrets of the projects, without their values
+         * @description The secrets kept encrypted in db.sqlite, which `frankenmanager secrets pull` writes in the `.env` file of a project from its template, `.env.fkm` (`APP_KEY=fkm://blog/APP_KEY`). Those of the project `shared` are for those several projects use. The `secrets` event of `/api/v1/events` tells when one is stored or deleted.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The secrets, by project and name. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecretList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Store a secret
+         * @description Operation `secrets.set`, result `Secret`. Replaces the value it had. Refused while the encryption is off. Asks for the password again on the remote access: the value replaced is lost.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecretRequest"];
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+                428: components["responses"]["Confirm"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/secrets/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The value of a secret
+         * @description The value kept for this project, or for this clone only with `clone`: never the one of the source. Asks for the password again on the remote access.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecretRef"];
+                };
+            };
+            responses: {
+                /** @description Its value. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            value: string;
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                428: components["responses"]["Confirm"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/secrets/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete secrets of a project
+         * @description Operation `secrets.delete`, result `{deleted}`. All or none, refused when one of them does not exist.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        project: string;
+                        names: string[];
+                        /** @description The host of a clone: deletes the values of this clone only. */
+                        clone?: string;
+                    };
+                };
+            };
+            responses: {
+                202: components["responses"]["Queued"];
+                400: components["responses"]["Error"];
+                428: components["responses"]["Confirm"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5658,6 +5808,44 @@ export interface components {
         CronPreview: {
             next: string[];
             timezone: string;
+        };
+        SecretRef: {
+            /**
+             * @description The project, `shared` for the secrets several projects use.
+             * @example blog
+             */
+            project: string;
+            /**
+             * @description As a variable of a .env file.
+             * @example APP_KEY
+             */
+            name: string;
+            /** @description The host of a clone, for a value this clone only uses; absent, the value of the project and of the clones that have none of their own. */
+            clone?: string;
+        };
+        SecretRequest: components["schemas"]["SecretRef"] & {
+            /** @description May hold several lines. */
+            value: string;
+        };
+        Secret: {
+            project: string;
+            name: string;
+            /** @description The host of the clone it is only for, absent when it is for all. */
+            clone?: string;
+            /** Format: date-time */
+            updated: string;
+        };
+        SecretList: {
+            secrets: components["schemas"]["Secret"][];
+            /** @description Those that have secrets, and `shared`. */
+            projects: string[];
+            /** @description The clones a value can be kept for. */
+            clones: {
+                host: string;
+                /** @description The host it was cloned from. */
+                source: string;
+                branch: string;
+            }[];
         };
         MailboxRequest: {
             address: string;

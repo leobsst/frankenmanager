@@ -169,6 +169,11 @@ const blank = () => ({
    * saved, started, ended…): an open history reads its runs again. `supported`: false with a daemon older than them.
    */
   cron: { supported: true, list: [] as CronTask[], timezone: '', home: '', changes: 0 },
+  /**
+   * Secrets of the projects (`GET /api/v1/secrets`), without their values: `projects` are those that have some, and
+   * `shared`; `clones` those a value can be kept for. `supported`: false with a daemon older than them.
+   */
+  secrets: { supported: true, list: [] as Secret[], projects: [] as string[], clones: [] as SecretClone[] },
   access: { sessions: [] as Session[], log: [] as AccessEvent[], passwordSet: false, remoteActive: false, remoteUrl: '', remoteUrls: [] as string[] },
   /** Site Caddyfiles read by the editor (`GET /api/v1/hosts/{name}/caddyfile`). */
   siteFiles: {} as Record<string, { path: string; content: string; template: string; modified: boolean }>,
@@ -407,6 +412,7 @@ let timers: ReturnType<typeof setInterval>[] = []
 let refreshSoon: ReturnType<typeof setTimeout> | undefined
 let mailSoon: ReturnType<typeof setTimeout> | undefined
 let cronSoon: ReturnType<typeof setTimeout> | undefined
+let secretsSoon: ReturnType<typeof setTimeout> | undefined
 /** Retry after a failed refresh (daemon gone): sooner than the 30 s poll, backing off up to RETRY_MAX. */
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 let retryDelay = 0
@@ -651,6 +657,11 @@ function openEvents() {
       state.cron.changes++
       void loadCron().catch(() => {})
     }, 200)
+  })
+  // A secret stored or deleted, from here, another device or the CLI's daemon.
+  es.addEventListener('secrets', () => {
+    clearTimeout(secretsSoon)
+    secretsSoon = setTimeout(() => { if (state.pageData.secrets) void loadSecrets().catch(() => {}) }, 200)
   })
   // An update asked from the dashboard started, or failed (a successful one replaces the daemon).
   es.addEventListener('update', () => void loadUpdates())
@@ -979,6 +990,7 @@ export async function loadPage(name: string) {
     machine: loadSystem,
     projects: loadWorkers,
     cron: loadCron,
+    secrets: loadSecrets,
   }
   const failed = await loaders[name]?.().then(() => null, (e: unknown) => e)
   if (failed instanceof ApiError && failed.status === 0) {
@@ -1377,6 +1389,52 @@ async function cronAction(task: CronTask, action: 'run' | 'stop'): Promise<strin
   return err
 }
 
+// ---------- Secrets of the projects (written in their .env files by `secrets pull`) ----------
+export type Secret = Schema<'Secret'>
+export type SecretClone = Schema<'SecretList'>['clones'][number]
+export type SecretInput = Schema<'SecretRequest'>
+/** As a variable of a .env file; the project as a template names it (`fkm://blog/APP_KEY`). */
+export const SECRET_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+export const SECRET_PROJECT_RE = /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/
+/** The project of the secrets several projects use. */
+export const SHARED_PROJECT = 'shared'
+
+async function loadSecrets() {
+  if (!api) return
+  try {
+    const r = await api.get<ApiResponse<'/api/v1/secrets'>>('/api/v1/secrets')
+    Object.assign(state.secrets, { supported: true, list: r.secrets, projects: r.projects, clones: r.clones })
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 404)) throw e
+    state.secrets.supported = false
+  }
+}
+/** The reference a template gives a secret, with the clone it is only for. */
+export const secretRef = (s: { project: string; name: string; clone?: string }) => `fkm://${s.project}/${s.name}${s.clone ? ` (${s.clone})` : ''}`
+const secretTarget = (s: { project: string; name: string; clone?: string }) => ({ project: s.project, name: s.name, ...(s.clone ? { clone: s.clone } : {}) })
+
+/** Stores a secret, replacing its value. Remotely, the daemon asks for the password again. */
+async function saveSecret(input: SecretInput): Promise<string | null> {
+  const err = await operate(t('store.secret.save'), (c) =>
+    c.post('/api/v1/secrets', { ...secretTarget(input), value: input.value }, { action: t('store.secret.saveAction', { ref: secretRef(input) }) }), secretRef(input))
+  await loadSecrets().catch(() => {})
+  return err
+}
+async function deleteSecret(secret: Secret): Promise<string | null> {
+  const password = takePassword()
+  const { name: _name, ...target } = secretTarget(secret)
+  const err = await operate(t('store.secret.delete'), (c) =>
+    c.post('/api/v1/secrets/delete', { ...target, names: [secret.name] }, { action: t('store.secret.deleteAction', { ref: secretRef(secret) }), password }), secretRef(secret))
+  await loadSecrets().catch(() => {})
+  return err
+}
+/** The value of a secret (remotely, after the password); an Error says why it cannot be read. */
+export async function revealSecret(secret: Secret): Promise<string> {
+  if (!api) throw new Error(t('errors.noInstance'))
+  const r = await api.post<ApiResponse<'/api/v1/secrets/reveal', 'post'>>('/api/v1/secrets/reveal', secretTarget(secret), { action: t('store.secret.revealAction', { ref: secretRef(secret) }) })
+  return r.value
+}
+
 /** `PUT /api/v1/settings/{key}`; a service key (REDIS_ENABLED…) acts as service enable|disable. */
 async function setConfig(key: string, raw: string): Promise<string | null> {
   const def = CONFIG_DEFS.find((d) => d.key === key)
@@ -1572,6 +1630,7 @@ export const actions = {
   saveMailbox, deleteMailbox, sendMail, resendMail, deleteMails,
   loadWorkers, saveWorker, deleteWorker, workerAction,
   saveCronTask, deleteCronTask, enableCronTask, cronAction,
+  saveSecret, deleteSecret,
   setConfig, resetConfig, setAccess, uploadAccessCertificate, setPassword, revokeSession,
   /** With the app, sign-in happens from the instance list. */
   signIn: async (_password: string): Promise<string | null> => null,

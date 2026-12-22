@@ -63,6 +63,7 @@ tags:
   - name: mail
   - name: workers
   - name: cron
+  - name: secrets
   - name: data
   - name: auth
 
@@ -267,7 +268,7 @@ paths:
         `event: docker` with a `DockerState` when Docker stops or comes back answering
         (checked every 5 s while it does not answer), and `event: s3.objects` with
         `{bucket}` after an upload, `event: cron` when a scheduled task changes, starts
-        or ends, and `event: paired` with a `PairedEvent` when a device
+        or ends, `event: secrets` with `{kind, project}` when a secret is stored or deleted, and `event: paired` with a `PairedEvent` when a device
         uses a pairing code, and `event: update` when an update asked through the API
         starts or fails. Comments (`: ping`) keep
         the stream open every 25 s.
@@ -1085,6 +1086,83 @@ paths:
               schema: { $ref: "#/components/schemas/CronRun" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+
+  /api/v1/secrets:
+    get:
+      tags: [secrets]
+      summary: The secrets of the projects, without their values
+      description: >-
+        The secrets kept encrypted in db.sqlite, which `frankenmanager secrets pull` writes in the `.env` file of a
+        project from its template, `.env.fkm` (`APP_KEY=fkm://blog/APP_KEY`). Those of the project `shared` are for
+        those several projects use. The `secrets` event of `/api/v1/events` tells when one is stored or deleted.
+      responses:
+        "200":
+          description: The secrets, by project and name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecretList" }
+    post:
+      tags: [secrets]
+      summary: Store a secret
+      description: >-
+        Operation `secrets.set`, result `Secret`. Replaces the value it had. Refused while the encryption is off.
+        Asks for the password again on the remote access: the value replaced is lost.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecretRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+        "428": { $ref: "#/components/responses/Confirm" }
+
+  /api/v1/secrets/reveal:
+    post:
+      tags: [secrets]
+      summary: The value of a secret
+      description: >-
+        The value kept for this project, or for this clone only with `clone`: never the one of the source. Asks for
+        the password again on the remote access.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SecretRef" }
+      responses:
+        "200":
+          description: Its value.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [value]
+                properties:
+                  value: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "428": { $ref: "#/components/responses/Confirm" }
+
+  /api/v1/secrets/delete:
+    post:
+      tags: [secrets]
+      summary: Delete secrets of a project
+      description: Operation `secrets.delete`, result `{deleted}`. All or none, refused when one of them does not exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [project, names]
+              properties:
+                project: { type: string }
+                names: { type: array, items: { type: string } }
+                clone: { type: string, description: "The host of a clone: deletes the values of this clone only." }
+      responses:
+        "202": { $ref: "#/components/responses/Queued" }
+        "400": { $ref: "#/components/responses/Error" }
+        "428": { $ref: "#/components/responses/Confirm" }
 
   /api/v1/s3/keys:
     get:
@@ -3424,6 +3502,56 @@ components:
       properties:
         next: { type: array, items: { type: string, format: date-time } }
         timezone: { type: string }
+
+    SecretRef:
+      type: object
+      required: [project, name]
+      properties:
+        project:
+          type: string
+          description: "The project, `shared` for the secrets several projects use."
+          pattern: "^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$"
+          examples: [blog]
+        name: { type: string, description: As a variable of a .env file., pattern: "^[A-Za-z_][A-Za-z0-9_]*$", examples: [APP_KEY] }
+        clone:
+          type: string
+          description: >-
+            The host of a clone, for a value this clone only uses; absent, the value of the project and of the clones
+            that have none of their own.
+
+    SecretRequest:
+      allOf:
+        - $ref: "#/components/schemas/SecretRef"
+        - type: object
+          required: [value]
+          properties:
+            value: { type: string, minLength: 1, description: May hold several lines. }
+
+    Secret:
+      type: object
+      required: [project, name, updated]
+      properties:
+        project: { type: string }
+        name: { type: string }
+        clone: { type: string, description: "The host of the clone it is only for, absent when it is for all." }
+        updated: { type: string, format: date-time }
+
+    SecretList:
+      type: object
+      required: [secrets, projects, clones]
+      properties:
+        secrets: { type: array, items: { $ref: "#/components/schemas/Secret" } }
+        projects: { type: array, items: { type: string }, description: "Those that have secrets, and `shared`." }
+        clones:
+          type: array
+          description: The clones a value can be kept for.
+          items:
+            type: object
+            required: [host, source, branch]
+            properties:
+              host: { type: string }
+              source: { type: string, description: The host it was cloned from. }
+              branch: { type: string }
 
     MailboxRequest:
       type: object

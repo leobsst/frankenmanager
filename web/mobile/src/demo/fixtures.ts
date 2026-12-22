@@ -305,3 +305,18 @@ export const CRON_TASKS = (): DemoCronTask[] => [
   },
   { id: 3, name: 'cleanup', schedule: '30 9 * * 1', command: 'docker image prune -f', directory: '', enabled: false, catch_up: false, timeout: 0, runs: [] },
 ]
+
+/** A secret of the demo, with its value (the daemon keeps it encrypted). `project` is followed by @ and the host of a clone for a value only this clone has. */
+export interface DemoSecret { project: string; name: string; value: string; updated: string }
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
+export const SECRETS = (): DemoSecret[] => [
+  { project: 'api', name: 'APP_KEY', value: 'base64:Zm9yIHRoZSBkZW1vIG9ubHksIG5vdCBhIHJlYWwga2V5IQ==', updated: daysAgo(12) },
+  { project: 'api', name: 'DB_PASSWORD', value: 'demo-api-db-password', updated: daysAgo(12) },
+  { project: 'shared', name: 'STRIPE_SECRET', value: 'sk_test_demo_0000000000000000', updated: daysAgo(30) },
+  { project: 'shared', name: 'SENTRY_DSN', value: 'https://demo@sentry.example/1', updated: daysAgo(30) },
+  { project: 'shop', name: 'APP_KEY', value: 'base64:ZGVtbyBrZXkgb2YgdGhlIHNob3AsIG5vdCByZWFsIQ==', updated: daysAgo(5) },
+  { project: 'shop', name: 'MAIL_PASSWORD', value: 'demo-mail-password', updated: daysAgo(5) },
+  { project: 'shop@shop-checkout.test', name: 'STRIPE_WEBHOOK_SECRET', value: 'whsec_demo_checkout', updated: daysAgo(1) },
+]
+/** The clones of the demo, which a secret can be kept for. */
+export const CLONES = (): Schema<'SecretList'>['clones'] => [{ host: 'shop-checkout.test', source: 'shop.test', branch: 'feature/checkout' }]

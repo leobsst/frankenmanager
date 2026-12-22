@@ -46,6 +46,7 @@
     "s3": "S3 storage",
     "websocket": "WebSocket",
     "databases": "Databases",
+    "secrets": "Secrets",
     "configuration": "Configuration",
     "machine": "Machine",
     "access": "Remote access",
@@ -839,6 +840,71 @@
       "eyebrow": "Delete a task",
       "title": "Delete {name}?",
       "description": "Its run in progress stops, its history and logs are deleted."
+    }
+  },
+  "secrets": {
+    "subtitle": "The secrets of the projects, kept encrypted on the machine and written in their .env files.",
+    "add": "Add a secret",
+    "banner": "A project names its secrets in its template, .env.fkm (APP_KEY=fkm://blog/APP_KEY), which can be committed. On the machine, frankenmanager secrets pull writes its .env file from it, and frankenmanager secrets import takes the secrets of an existing .env file.",
+    "copied": "Value copied",
+    "copyFailed": "The value could not be copied",
+    "cloneOnly": "Only for the clone {host}",
+    "stats": {
+      "secrets": "Secrets",
+      "projects": "In {n} project | In {n} projects",
+      "shared": "Shared",
+      "sharedSub": "Project shared, for several projects",
+      "cloneOnly": "Clone only",
+      "clones": "{n} clone | {n} clones"
+    },
+    "table": {
+      "title": "Secrets",
+      "empty": "No secret yet: add one with the form, or import those of a project with frankenmanager secrets import."
+    },
+    "columns": {
+      "name": "Secret",
+      "project": "Project",
+      "updated": "Updated"
+    },
+    "actions": {
+      "show": "Show the value",
+      "replace": "Replace the value"
+    },
+    "form": {
+      "title": "New secret",
+      "titleEdit": "Replace {name}",
+      "description": "Kept encrypted in db.sqlite, never in clear.",
+      "descriptionEdit": "The new value of {ref}: the current one is lost.",
+      "hint": "The .env files already written keep the old value until the next frankenmanager secrets pull.",
+      "project": "Project",
+      "projectArg": "PROJECT",
+      "projectHelp": "The one its template names, otherwise the name of its directory. shared: for the secrets several projects use.",
+      "nameHelp": "As a variable of a .env file: letters, digits and _.",
+      "clone": "For",
+      "cloneHelp": "A clone has the secrets of its source, unless it has a value of its own.",
+      "allClones": "The project and its clones",
+      "cloneItem": "{host} only ({branch})",
+      "value": "Value",
+      "valueHelp": "It may hold several lines (a key, a certificate).",
+      "valueNew": "The new value",
+      "exists": "This secret already exists: its value is replaced.",
+      "templateLine": "In .env.fkm:",
+      "store": "Store the secret",
+      "replace": "Replace the value"
+    },
+    "errors": {
+      "project": "Lowercase letters, digits, ., _ and -.",
+      "name": "Letters, digits and _, not starting with a digit.",
+      "value": "The value is empty."
+    },
+    "reveal": {
+      "description": "Its value, as frankenmanager secrets pull writes it in the .env file."
+    },
+    "delete": {
+      "eyebrow": "Delete a secret",
+      "title": "Delete {ref}?",
+      "description": "The .env files already written keep it, but frankenmanager secrets pull refuses the templates that name it.",
+      "descriptionClone": "The clone {host} then has the value of its source."
     }
   },
   "containers": {
@@ -2144,6 +2210,13 @@
       "disable": "Disabling the task",
       "run": "Starting the task",
       "stop": "Stopping the task"
+    },
+    "secret": {
+      "save": "Storing the secret",
+      "saveAction": "Store the secret {ref}, replacing its value",
+      "delete": "Deleting the secret",
+      "deleteAction": "Delete the secret {ref}",
+      "revealAction": "Show the value of the secret {ref}"
     },
     "node": {
       "added": "{name} is starting: follow it in the logs.",

@@ -148,6 +148,25 @@ func (s *Service) Get(refs []Ref) (values map[Ref]string, missing []Ref, err err
 	return values, missing, nil
 }
 
+// Stored returns the value kept for ref, for the clone only or for all,
+// without falling back on the one of the source as Get does.
+func (s *Service) Stored(ref Ref, cloneOnly bool) (value string, found bool, err error) {
+	list, err := s.Store.Secrets()
+	if err != nil {
+		return "", false, err
+	}
+	project := ref.Project
+	if cloneOnly {
+		project = space(project, s.Clone)
+	}
+	i := slices.IndexFunc(list, func(v store.Secret) bool { return v.Project == project && v.Name == ref.Name })
+	if i < 0 {
+		return "", false, nil
+	}
+	value, err = s.Vault.Open(env.SecretName(project, ref.Name), list[i].Value)
+	return value, err == nil, err
+}
+
 // Remove deletes secrets of a project, for the clone only or for all.
 func (s *Service) Remove(project string, names []string, cloneOnly bool) error {
 	list, err := s.Store.Secrets()

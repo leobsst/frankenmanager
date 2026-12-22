@@ -46,6 +46,7 @@
     "s3": "Stockage S3",
     "websocket": "WebSocket",
     "databases": "Bases de données",
+    "secrets": "Secrets",
     "configuration": "Configuration",
     "machine": "Machine",
     "access": "Accès distant",
@@ -839,6 +840,71 @@
       "eyebrow": "Supprimer une tâche",
       "title": "Supprimer {name} ?",
       "description": "Son exécution en cours est arrêtée, son historique et ses journaux sont supprimés."
+    }
+  },
+  "secrets": {
+    "subtitle": "Les secrets des projets, gardés chiffrés sur la machine et écrits dans leurs fichiers .env.",
+    "add": "Ajouter un secret",
+    "banner": "Un projet nomme ses secrets dans son modèle, .env.fkm (APP_KEY=fkm://blog/APP_KEY), qui peut être commité. Sur la machine, frankenmanager secrets pull en écrit son fichier .env, et frankenmanager secrets import reprend les secrets d'un fichier .env existant.",
+    "copied": "Valeur copiée",
+    "copyFailed": "La valeur n'a pas pu être copiée",
+    "cloneOnly": "Seulement pour le clone {host}",
+    "stats": {
+      "secrets": "Secrets",
+      "projects": "Dans {n} projet | Dans {n} projets",
+      "shared": "Partagés",
+      "sharedSub": "Projet shared, pour plusieurs projets",
+      "cloneOnly": "Propres à un clone",
+      "clones": "{n} clone | {n} clones"
+    },
+    "table": {
+      "title": "Secrets",
+      "empty": "Aucun secret pour l'instant : ajoutez-en un avec le formulaire, ou importez ceux d'un projet avec frankenmanager secrets import."
+    },
+    "columns": {
+      "name": "Secret",
+      "project": "Projet",
+      "updated": "Modifié"
+    },
+    "actions": {
+      "show": "Afficher la valeur",
+      "replace": "Remplacer la valeur"
+    },
+    "form": {
+      "title": "Nouveau secret",
+      "titleEdit": "Remplacer {name}",
+      "description": "Gardé chiffré dans db.sqlite, jamais en clair.",
+      "descriptionEdit": "La nouvelle valeur de {ref} : l'actuelle est perdue.",
+      "hint": "Les fichiers .env déjà écrits gardent l'ancienne valeur jusqu'au prochain frankenmanager secrets pull.",
+      "project": "Projet",
+      "projectArg": "PROJET",
+      "projectHelp": "Celui que nomme son modèle, sinon le nom de son dossier. shared : pour les secrets que plusieurs projets utilisent.",
+      "nameHelp": "Comme une variable d'un fichier .env : lettres, chiffres et _.",
+      "clone": "Pour",
+      "cloneHelp": "Un clone a les secrets de sa source, sauf s'il a sa propre valeur.",
+      "allClones": "Le projet et ses clones",
+      "cloneItem": "{host} seulement ({branch})",
+      "value": "Valeur",
+      "valueHelp": "Elle peut tenir sur plusieurs lignes (une clé, un certificat).",
+      "valueNew": "La nouvelle valeur",
+      "exists": "Ce secret existe déjà : sa valeur est remplacée.",
+      "templateLine": "Dans .env.fkm :",
+      "store": "Enregistrer le secret",
+      "replace": "Remplacer la valeur"
+    },
+    "errors": {
+      "project": "Lettres minuscules, chiffres, ., _ et -.",
+      "name": "Lettres, chiffres et _, sans commencer par un chiffre.",
+      "value": "La valeur est vide."
+    },
+    "reveal": {
+      "description": "Sa valeur, telle que frankenmanager secrets pull l'écrit dans le fichier .env."
+    },
+    "delete": {
+      "eyebrow": "Supprimer un secret",
+      "title": "Supprimer {ref} ?",
+      "description": "Les fichiers .env déjà écrits le gardent, mais frankenmanager secrets pull refuse les modèles qui le nomment.",
+      "descriptionClone": "Le clone {host} a alors la valeur de sa source."
     }
   },
   "containers": {
@@ -2144,6 +2210,13 @@
       "disable": "Désactivation de la tâche",
       "run": "Démarrage de la tâche",
       "stop": "Arrêt de la tâche"
+    },
+    "secret": {
+      "save": "Enregistrement du secret",
+      "saveAction": "Enregistrer le secret {ref}, en remplaçant sa valeur",
+      "delete": "Suppression du secret",
+      "deleteAction": "Supprimer le secret {ref}",
+      "revealAction": "Afficher la valeur du secret {ref}"
     },
     "node": {
       "added": "{name} démarre : suivez son lancement dans les journaux.",

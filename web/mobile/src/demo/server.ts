@@ -3,8 +3,8 @@ import { defaultRoot, generateSiteCaddyfile, generateStaticCaddyfile, siteCaddyf
 import { fromRules, toRules } from '@app/composables/s3policy'
 import { t } from '@app/i18n'
 import {
-  ACCESS_LOG, ARCHIVED, BUCKETS, CRON_TASKS, DATABASES, DEMO_HOSTNAME, DEMO_LAN_IP, DEMO_REMOTE_PORT, DEMO_VERSION, DNS_CLIENTS, HOSTS,
-  LOAD, LOG_LINES, MAILBOXES, MAILS, REDIS_KEYS, S3_KEYS, SESSIONS, SETTINGS, WORKERS, type DemoBucket, type DemoCronTask, type DemoMail,
+  ACCESS_LOG, ARCHIVED, BUCKETS, CLONES, CRON_TASKS, DATABASES, DEMO_HOSTNAME, DEMO_LAN_IP, DEMO_REMOTE_PORT, DEMO_VERSION, DNS_CLIENTS, HOSTS,
+  LOAD, LOG_LINES, MAILBOXES, MAILS, REDIS_KEYS, S3_KEYS, SECRETS, SESSIONS, SETTINGS, WORKERS, type DemoBucket, type DemoCronTask, type DemoMail,
 } from './fixtures'
 import { DemoEventStream } from './stream'
 import { PAIR_LINK_HOST } from '../lib/pairing'
@@ -52,6 +52,8 @@ function createWorld() {
     /** Workers whose processes were stopped (or never started: no autostart). */
     stoppedWorkers: new Set(WORKERS().filter((w) => !w.autostart).map((w) => w.id)),
     cronTasks: CRON_TASKS(),
+    secrets: SECRETS(),
+    clones: CLONES(),
   }
 }
 let world = createWorld()
@@ -390,6 +392,20 @@ function operation(kind: string, spec: OpSpec = {}): Operation {
   return { ...op }
 }
 
+// ---------- Secrets ----------
+/** Where a secret is kept: its project, followed by @ and the host of the clone it is only for. */
+const secretSpace = (body: Record<string, unknown>) => `${String(body.project ?? '')}${body.clone ? `@${String(body.clone)}` : ''}`
+function secretsList(): Schema<'SecretList'> {
+  const secrets = world.secrets.map((v) => {
+    const [project = '', clone] = v.project.split('@')
+    return { project, name: v.name, ...(clone ? { clone } : {}), updated: v.updated }
+  })
+  return { secrets, projects: [...new Set(['shared', ...secrets.map((v) => v.project)])], clones: world.clones }
+}
+function storedSecret(body: Record<string, unknown>) {
+  return world.secrets.find((v) => v.project === secretSpace(body) && v.name === body.name) ?? notFound('/api/v1/secrets/reveal')
+}
+
 const caddyLog = (msg: string): [string, string] => ['franken-caddy-proxy', JSON.stringify({ level: 'info', msg })]
 
 // ---------- Routes ----------
@@ -474,6 +490,7 @@ function get(path: string, q: URLSearchParams): unknown {
     case '/api/v1/mail/messages': return mailPage(q)
     case '/api/v1/workers': return workersList()
     case '/api/v1/cron': return cronList()
+    case '/api/v1/secrets': return secretsList()
     case '/api/v1/cron/next': return { next: cronNext(q.get('schedule') ?? '', 5), timezone: DEMO_TIMEZONE }
     case '/api/v1/certificates':
       // Nothing is read in the demo: every provided certificate looks the same.
@@ -707,6 +724,29 @@ function act(method: string, path: string, body: Record<string, unknown>): unkno
     case 'POST /api/v1/cron/delete': {
       const ids = (body.ids ?? []) as number[]
       return operation('cron.delete', { ms: 400, apply: () => { world.cronTasks = world.cronTasks.filter((x) => !ids.includes(x.id)) } })
+    }
+    case 'POST /api/v1/secrets':
+      return operation('secrets.set', {
+        ms: 400,
+        apply: () => {
+          const space = secretSpace(body)
+          world.secrets = world.secrets.filter((v) => !(v.project === space && v.name === body.name))
+          world.secrets.push({ project: space, name: String(body.name ?? ''), value: String(body.value ?? ''), updated: new Date().toISOString() })
+          world.secrets.sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name))
+          broadcast('/api/v1/events', 'secrets', { kind: 'secrets.set', project: body.project })
+        },
+      })
+    case 'POST /api/v1/secrets/reveal':
+      return { value: storedSecret(body).value }
+    case 'POST /api/v1/secrets/delete': {
+      const space = secretSpace(body)
+      return operation('secrets.delete', {
+        ms: 400,
+        apply: () => {
+          world.secrets = world.secrets.filter((v) => !(v.project === space && names.includes(v.name)))
+          broadcast('/api/v1/events', 'secrets', { kind: 'secrets.delete', project: body.project })
+        },
+      })
     }
     case 'POST /api/v1/mail/mailboxes/delete':
       return operation('mail.mailboxes.delete', { ms: 400, apply: () => { world.mailboxes = world.mailboxes.filter((b) => !(body.ids as number[]).includes(b.id)) } })

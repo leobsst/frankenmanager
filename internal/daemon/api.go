@@ -191,6 +191,10 @@ func (s *Server) routeTable() []route {
 		{"POST /api/v1/cron/{id}/stop", s.stopCronTask},
 		{"GET /api/v1/cron/{id}/runs", s.listCronRuns},
 		{"GET /api/v1/cron/{id}/runs/{run}", s.cronRun},
+		{"GET /api/v1/secrets", s.listSecrets},
+		{"POST /api/v1/secrets", s.setSecret},
+		{"POST /api/v1/secrets/reveal", s.revealSecret},
+		{"POST /api/v1/secrets/delete", s.deleteSecrets},
 		{"GET /api/v1/s3/keys", s.listKeys},
 		{"POST /api/v1/s3/keys", s.createKey},
 		{"GET /api/v1/s3/keys/{id}", s.showKey},
@@ -251,6 +255,11 @@ var destructive = map[string]func(*http.Request) bool{
 	"POST /api/v1/cron":        always,
 	"PUT /api/v1/cron/{id}":    always,
 	"POST /api/v1/cron/delete": always,
+	// The secrets of the projects: a stolen session alone must neither read
+	// them nor replace one, whose value would be lost
+	"POST /api/v1/secrets":        always,
+	"POST /api/v1/secrets/reveal": always,
+	"POST /api/v1/secrets/delete": always,
 	// A pairing code opens a session without the password
 	"POST /api/v1/auth/pairing": always,
 	// Like DASHBOARD_TLS_CERT below: the certificate of the remote access
