@@ -5,6 +5,39 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-19
+
+### Added
+
+- Node.js apps (Nuxt, Next.js, Vite, Express...) are served as hosts, next to the PHP projects: `add-host app.test --node`, or from the dashboard. Each one runs in a container of its own, built from the official Node.js image and restarted by Docker when the app stops, and the reverse proxy serves it over HTTPS on its domain, with its certificate, DNS record, aliases and routes like any host. The Node.js version is read from the project (`.nvmrc`, `.node-version`, Volta, `engines`), otherwise `DEFAULT_NODE_VERSION` (24); the command is the `dev` script of `package.json`, otherwise `start`, unless `--command` gives one. The dependencies are installed on the first start
+- `set-node` changes the version, command, directory or port of a Node.js app; `list`, `status`, the containers and the logs show the apps, and the API has `PUT /api/v1/hosts/{name}/node`. The dashboard and the mobile app create and edit them
+- A project can be cloned to run several branches at once: `clone add blog.test feature-x` creates a Git worktree next to the project, on a branch of its own, served at `blog-feature-x.test` like its source (PHP domain, Node.js app or static host), the history and the remotes staying those of a single repository. The `.env` files Git does not track, `auth.json` and `.npmrc` are copied; in `.env` and `.env.local`, the host, the database and the cache prefixes of a Laravel project become those of the clone, comments, order and quotes kept. A new empty database is created for it, with access for the user of the project (`--same-database` keeps the one of the source), and its dependencies are installed with Composer and the package manager of the project (`--no-install` skips them). `--branch`, `--from` and `--host` choose its branch, its starting point and its host. A creation that fails leaves nothing behind
+- `clone list` lists the clones, and `clone remove` removes one, its host and its directory: it refuses while there are changes not committed or commits in no branch, and keeps the branch, and the database without `--drop-database`
+- `secrets` keeps the secrets of the projects, encrypted in `db.sqlite`, and writes their `.env` files: `set` (asking for the value, or reading it from the standard input), `show`, `list`, `remove`, `pull` and `import`. A project has a template, `.env.fkm`, that names its secrets (`APP_KEY=fkm://blog/APP_KEY`) instead of holding them and can be committed; the secrets of the project `shared` are for those several projects use. `secrets pull` shows what changes before writing `.env`, and writes nothing when a secret is missing or when Git tracks the file. `secrets import` takes the secrets of an existing `.env` and writes its template, warning when one of them is still in it
+- A clone has the secrets of its source: its `.env` is written from `.env.fkm` when the project has one (copied as before, with a warning, when a secret is missing), and `secrets pull` keeps its own domain, database and cache prefixes, also for the clone of a clone. `secrets set --clone` and `secrets remove --clone` handle a value only this clone uses, removed with the clone; `secrets import` is refused in a clone
+- The Secrets page of the dashboard and of the mobile app lists the secrets of every project, without their values, stores a new one or a value for a clone only, shows and copies a value, replaces it and deletes a secret. On the remote access, the password is asked again to show, store or delete one. The API has `GET` and `POST /api/v1/secrets`, `POST /api/v1/secrets/reveal` and `POST /api/v1/secrets/delete`, and the `secrets` event
+- `exec` without a version or a domain runs with the PHP or Node.js version of the project of the current directory. For PHP: `.php-version`, the version of the domain serving the project, `composer.lock`, otherwise `composer.json`, then `DEFAULT_PHP_VERSION`. For Node.js: `.nvmrc` or `.node-version`, the version of the app served from there, `package.json`, then `DEFAULT_NODE_VERSION`
+- `node`, `npm`, `npx`, `corepack`, `pnpm`, `pnpx`, `yarn` and `yarnpkg` run with `exec` in the Node.js image, built on the first use, with caches shared between runs and the root certificate of the local CA; with `node@VERSION` or the domain of a Node.js app, any command does
+- The "updates available" notice of the dashboard installs the release: `POST /api/v1/update` runs the update as an administrator, the password being asked on the machine of the daemon (a window on macOS, `pkexec` on Linux), and reports its progress through `update` events. A remote device only sees the notice and is told to update from the machine
+- `DASHBOARD_ENABLED=false` runs FrankenManager from the CLI alone: the daemon only answers on its socket, opens no port for the dashboard, serves no dashboard name and refuses the remote access. Turned back on from the CLI, the daemon opens its ports again without restarting
+- `encryption` shows what is encrypted and where the key is (`status`), exports and imports the key for another machine (`export-key`, `import-key`), puts the passwords back in clear before installing an earlier release (`decrypt`, then `encrypt`), and forgets the passwords that cannot be decrypted when the key is lost (`reset`)
+
+### Changed
+
+- The version given to `exec` is written `php@8.4` or `node@22`; the bare form (`exec 8.4 ...`) is refused with a message pointing to `php@8.4`
+- The history of the database passwords is an encrypted table of `db.sqlite`, the last 10 passwords of each server, instead of the `.db_password_history` files
+- The daemon selects its language again regularly and when `CLI_LANGUAGE` changes
+- Android: the release build of the mobile app is minified and shrunk, and keeps only the ARM native libraries (about 12 MB less)
+
+### Fixed
+
+- A daemon started at login stayed in English: it reads the system language by its absolute path
+
+### Security
+
+- The passwords and secrets of the configuration kept in `db.sqlite` are encrypted with AES-256-GCM, with a key kept in the keychain of the session, or in a file of the user where there is none: a copy or a backup of the file no longer gives them away. An existing database is encrypted at the first command, then compacted so that nothing is left in clear in its unused pages. The key of the push notifications is encrypted too
+- A password that cannot be decrypted stops the command, rather than being taken for one not set yet and replaced by a new one
+
 ## [1.6.0] - 2026-12-14
 
 ### Added
@@ -437,6 +470,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.7.0]: https://git.frankenmanager.dev/releases/tag/v1.7.0
 [1.6.0]: https://git.frankenmanager.dev/releases/tag/v1.6.0
 [1.5.0]: https://git.frankenmanager.dev/releases/tag/v1.5.0
 [1.4.0]: https://git.frankenmanager.dev/releases/tag/v1.4.0
