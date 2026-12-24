@@ -20,5 +20,10 @@ overrides:
   # GHSA-4x64-245j-54h4 (fixed in 8.1.0). It only uses parse() and
   # SelectorType, unchanged; 8 is ESM, required from CJS (Node >= 20.19)
   css-what: 8.1.0
+  # css-select 4 also asks for domutils ^2, affected by GHSA-42h4-gpjh-8xhf,
+  # GHSA-67qx-9g9r-35qr, GHSA-5pwf-qwq7-cwxj, GHSA-f3vc-4w2g-4762 and
+  # GHSA-pvqx-4ghw-x6gp (fixed in 4.1.0). It is only its default adapter, and
+  # node-html-parser always gives its own; ESM too, as css-what 8
+  domutils: 4.1.2
 patchedDependencies:
   '@onesignal/capacitor-plugin@1.2.3': patches/@onesignal__capacitor-plugin@1.2.3.patch
