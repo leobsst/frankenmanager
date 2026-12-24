@@ -5,11 +5,15 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-24
 
 ### Added
 
 - The Secrets page of the dashboard and of the mobile app lists the secrets of every project, without their values, stores a new one or a value for a clone only, shows and copies a value, replaces it and deletes a secret. On the remote access, the password is asked again to show, store or delete one. The API has `GET` and `POST /api/v1/secrets`, `POST /api/v1/secrets/reveal` and `POST /api/v1/secrets/delete`, and the `secrets` event
+
+### Security
+
+- `domutils` 4.1.2 fixes GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-5pwf-qwq7-cwxj, GHSA-f3vc-4w2g-4762 and GHSA-pvqx-4ghw-x6gp in the tool generating the icons of the mobile app
 
 ## [1.7.0] - 2026-12-19
 
@@ -475,6 +479,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.8.0]: https://git.frankenmanager.dev/releases/tag/v1.8.0
 [1.7.0]: https://git.frankenmanager.dev/releases/tag/v1.7.0
 [1.6.0]: https://git.frankenmanager.dev/releases/tag/v1.6.0
 [1.5.0]: https://git.frankenmanager.dev/releases/tag/v1.5.0
