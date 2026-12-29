@@ -7,7 +7,7 @@ settings:
 overrides:
   esbuild: 0.28.2
   uuid: 11.1.1
-  tar: 8.0.5
+  tar: 8.2.3
   css-what: 8.1.0
   domutils: 4.1.2
 
@@ -2735,8 +2735,8 @@ packages:
     resolution: {integrity: sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==}
     engines: {node: '>=6'}
 
-  tar@8.0.5:
-    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   through2@4.0.2:
@@ -3244,7 +3244,7 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.4
       semver: 7.8.6
-      tar: 8.0.5
+      tar: 8.2.3
       tslib: 2.9.1
       xcode: 3.0.1
       xml2js: 0.6.2
@@ -5782,7 +5782,7 @@ snapshots:
 
   tapable@2.3.4: {}
 
-  tar@8.0.5: {}
+  tar@8.2.3: {}
 
   through2@4.0.2:
     dependencies:

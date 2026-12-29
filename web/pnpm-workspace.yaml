@@ -13,8 +13,10 @@ overrides:
   # GHSA-w5hq-g745-h8pq (fixed in 11.1.1); it only calls uuid.v4()
   uuid: 11.1.1
   # @capacitor/cli asks for tar ^7, affected by the UnpackSync stream hang
-  # (fixed in 8.0.0); it only calls the async tar.extract({ file, cwd })
-  tar: 8.0.5
+  # (fixed in 8.0.0); 8.0 is affected by GHSA-qxp6-2fh7-hvwj and
+  # GHSA-q6pp-gp3x-fc7h, among others (fixed in 8.1.6, then 8.2.3). It only
+  # calls the async tar.extract({ file, cwd })
+  tar: 8.2.3
   # css-select 4 (node-html-parser, through @capacitor/assets) asks for
   # css-what ^6, affected by GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff and
   # GHSA-4x64-245j-54h4 (fixed in 8.1.0). It only uses parse() and
