@@ -27,5 +27,8 @@ overrides:
   # GHSA-pvqx-4ghw-x6gp (fixed in 4.1.0). It is only its default adapter, and
   # node-html-parser always gives its own; ESM too, as css-what 8
   domutils: 4.1.2
+  # @redocly/openapi-core 1 (openapi-typescript) pins js-yaml 4.3.2, affected
+  # by GHSA-2xrw-5p2q-h55j (fixed in 4.3.3)
+  js-yaml: 4.3.3
 patchedDependencies:
   '@onesignal/capacitor-plugin@1.2.3': patches/@onesignal__capacitor-plugin@1.2.3.patch
