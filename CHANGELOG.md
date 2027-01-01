@@ -5,6 +5,19 @@ All notable changes to FrankenManager will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- `rimraf` 6.1.7, with `glob` 15.0.21 and `minimatch` 11.0.33, fixes GHSA-hp5p-9wvv-f553, GHSA-c2rc-mfgr-7g6v, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3, GHSA-69rp-mmxg-f33g, GHSA-x3pc-7mcg-p4r2, GHSA-p9q2-3w37-w9wr, GHSA-2mvf-44v5-7m6v and GHSA-49wm-jrhm-7jr8 in the tool building the mobile app
+- `js-yaml` 4.3.3 fixes GHSA-2xrw-5p2q-h55j in the tool generating the API types of the dashboard and the mobile app
+
+## [1.8.1] - 2026-12-30
+
+### Security
+
+- `tar` 8.2.3 fixes GHSA-qxp6-2fh7-hvwj, GHSA-q6pp-gp3x-fc7h, GHSA-5vw7-xqq4-x9hg, GHSA-2h56-6pjq-xv8m, GHSA-hjrx-998g-jwmr, GHSA-9pfw-68pj-348w, GHSA-q375-c72j-q2hj, GHSA-h4px-73qx-fmc4 and GHSA-9524-3r95-jqrp in the tool building the mobile app
+
 ## [1.8.0] - 2026-12-24
 
 ### Added
@@ -479,6 +492,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Troubleshooting guide
 - Platform-specific installation instructions
 
+[1.8.1]: https://git.frankenmanager.dev/releases/tag/v1.8.1
 [1.8.0]: https://git.frankenmanager.dev/releases/tag/v1.8.0
 [1.7.0]: https://git.frankenmanager.dev/releases/tag/v1.7.0
 [1.6.0]: https://git.frankenmanager.dev/releases/tag/v1.6.0
